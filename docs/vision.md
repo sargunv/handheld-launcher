@@ -55,8 +55,8 @@ In priority order, for when they conflict:
 1. **Never lose a save.** Sync is explicit about conflicts, keeps history, and
    says what happened in plain words.
 2. **Controller first.** Every screen uses the same controls: confirm, back, the
-   menu for the focused item, search. Focus is always visible, and comes back
-   where you left it.
+   menu for the focused item, the page's options, search. Focus is always
+   visible, and comes back where you left it.
 3. **The server is the truth for what it has; the device can play what it holds
    too.** Everything you've already seen works offline. A game on the device
    that the server doesn't have still plays, and becomes the server's game once
@@ -67,9 +67,9 @@ In priority order, for when they conflict:
 5. **Fast.** It opens instantly, and the home screen never shows a spinner.
 6. **Settings live where they apply.** The menu for a game holds that game's
    options. There's no settings tree with fifty sections.
-7. **Two screens are a feature, one screen is fine.** The Thor's second screen
-   gives context and touch shortcuts. On one screen, the same content becomes a
-   sheet.
+7. **Two screens are a feature, one screen is fine.** The upper screen holds
+   everything a player needs. The Thor's second screen adds context to look at
+   and touch shortcuts, so a device without one misses nothing.
 
 ## How it looks
 
