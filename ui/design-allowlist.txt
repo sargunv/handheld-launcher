@@ -1,0 +1,25 @@
+# Files under ui that predate the design system and still draw for themselves.
+# The screen sessions rebuild them from its components and delete their lines;
+# `ui/scripts/check-design.sh --list` lists the files that break its rules.
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/about/AboutScreen.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/downloads/DownloadsPlace.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/game/GameDialogs.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/game/GameScreen.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/game/GameSecondary.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/game/OpenWithScreen.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/home/HomeScreen.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/library/GameGrid.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/library/LibraryMenus.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/library/LibrarySecondary.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/library/LibraryTabs.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/places/Places.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/play/Achievements.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/play/PlayCompanionScreen.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/play/QuickMenu.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/saves/SaveConflictScreen.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/saves/StillRunningDialog.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/settings/EmulatorsSection.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/settings/RetroAchievementsSection.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/settings/SettingsPage.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/settings/StorageSection.kt
+ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/signin/SignInScreens.kt

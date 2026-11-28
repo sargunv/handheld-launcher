@@ -11,7 +11,10 @@ It sets the scope and the priorities. Before you build a screen, read
 - `apps/desktop/`: the desktop app, for development now and Linux handhelds
   later.
 - `ui/`: the shared Compose Multiplatform interface: design system, focus and
-  navigation, screens.
+  navigation, screens. Only the design system, the `ui.design` package, draws:
+  screens compose its components, and `mise run check` fails on a screen that
+  styles anything itself, except the files `ui/design-allowlist.txt` still
+  lists.
 - `domain/`: the app's model and rules, with no UI or I/O.
 - `data/`: everything that talks to RomM, RetroAchievements or the device's
   storage.
@@ -41,6 +44,8 @@ It sets the scope and the priorities. Before you build a screen, read
   and local games with `onDevice:local:<path>`.
 - After touching the session's Rust, run `mise run check:android`: `check`
   doesn't lint its Android-only code.
+- `mise run catalog` renders the design system's components and sample screens
+  to PNGs, in both themes at several screen sizes, and prints where.
 - session/README.md covers the session's fixtures and its desktop runner.
 
 ## Android dev device
