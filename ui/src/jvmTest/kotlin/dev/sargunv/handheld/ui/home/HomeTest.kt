@@ -395,8 +395,8 @@ class HomeTest {
     press(listOf(Key.DirectionDown, Key.DirectionDown))
     assertFocused("menu:show:Collections")
     press(Key.ButtonA)
-    awaitTag("shelf:Collections")
-    assertEquals(HomeSettings(), settings.value.home)
+    // The shelf is back below the others, which may hold it out of view.
+    waitUntil(timeoutMillis = 5_000) { settings.value.home == HomeSettings() }
   }
 
   @Test

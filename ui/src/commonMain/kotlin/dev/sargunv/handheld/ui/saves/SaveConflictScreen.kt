@@ -19,11 +19,11 @@ import com.composeunstyled.Text
 import dev.sargunv.handheld.data.downloads.formatSize
 import dev.sargunv.handheld.data.saves.SaveCopy
 import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
-import dev.sargunv.handheld.ui.input.HintBar
 import dev.sargunv.handheld.ui.input.onAction
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -59,7 +59,7 @@ fun SaveConflictScreen(
 ) {
   FocusScope(
     modifier =
-      modifier.fillMaxSize().background(Palette.background).onAction { action ->
+      modifier.fillMaxSize().onAction { action ->
         if (action == Action.Back) {
           onCancel()
           true

@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composeunstyled.Text
 import dev.sargunv.handheld.data.downloads.RomStatus
@@ -35,16 +38,19 @@ import dev.sargunv.handheld.data.settings.LibraryTab
 import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.Palette
-import dev.sargunv.handheld.ui.cover.Cover
-import dev.sargunv.handheld.ui.dialog.Dialog
+import dev.sargunv.handheld.ui.design.CoverArt
+import dev.sargunv.handheld.ui.design.CoverTile
+import dev.sargunv.handheld.ui.design.Design
+import dev.sargunv.handheld.ui.design.Dialog
+import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.focus.FocusLazyColumn
 import dev.sargunv.handheld.ui.focus.FocusLazyRow
 import dev.sargunv.handheld.ui.focus.FocusScope
+import dev.sargunv.handheld.ui.focus.LocalFocusScope
 import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.game.OpenWithScope
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
-import dev.sargunv.handheld.ui.input.HintBar
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.library.OpenedFrom
 import dev.sargunv.handheld.ui.library.collectionShelfKey
@@ -57,6 +63,7 @@ import dev.sargunv.handheld.ui.places.coverDescription
 import dev.sargunv.handheld.ui.places.describes
 import dev.sargunv.handheld.ui.places.emptyLabel
 import dev.sargunv.handheld.ui.places.gameCount
+import kotlinx.coroutines.launch
 
 /** How many games a shelf of games holds. */
 private const val SHELF_SIZE = 20
@@ -79,6 +86,9 @@ internal fun HomePlace(state: AppState) {
   val statuses by
     remember(state.data.downloads) { state.data.downloads.statuses() }.collectAsState(emptyMap())
   var menuOpen by remember { mutableStateOf(false) }
+  val shelvesState = rememberLazyListState()
+  // Outlives the menu, which starts work that ends after it closes.
+  val scope = rememberCoroutineScope()
   var gameMenuOpen by remember { mutableStateOf(false) }
   // The shelf with focus, or null while the game being played has it.
   var focusedShelf by rememberSaveable { mutableStateOf<HomeShelf?>(null) }
@@ -153,6 +163,7 @@ internal fun HomePlace(state: AppState) {
           } else {
             FocusLazyColumn(
               modifier = Modifier.fillMaxSize(),
+              state = shelvesState,
               contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
               verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
@@ -167,7 +178,8 @@ internal fun HomePlace(state: AppState) {
                       rom = rom,
                       status = statusOf(rom, statuses),
                       key = "continue:${rom.id}",
-                      modifier = Modifier.padding(start = 48.dp).size(180.dp, 240.dp),
+                      height = Design.metrics.heroCoverHeight,
+                      modifier = Modifier.padding(start = 48.dp),
                       onOpen = ::playGame,
                     )
                   }
@@ -224,11 +236,22 @@ internal fun HomePlace(state: AppState) {
         )
       }
       if (menuOpen) {
+        val homeScope = LocalFocusScope.current
         ShelfMenu(
           settings = settings,
           shelf = menuShelf,
           shown = shown,
-          onChange = { home -> state.data.settings.update { it.copy(home = home) } },
+          onChange = { home ->
+            // A hidden shelf takes its focus with it, so focus goes back to the game being played,
+            // even when the shelves above have scrolled it out of view.
+            if (menuShelf != null && menuShelf in home.hidden && continueKey != null) {
+              scope.launch {
+                shelvesState.scrollToItem(0)
+                homeScope?.focus(continueKey)
+              }
+            }
+            state.data.settings.update { it.copy(home = home) }
+          },
           onDismissRequest = { menuOpen = false },
         )
       }
@@ -276,7 +299,7 @@ private fun GameShelf(
           rom = rom,
           status = statusOf(rom, statuses),
           key = "${shelf.name}:${rom.id}",
-          modifier = Modifier.size(120.dp, 160.dp),
+          height = Design.metrics.shelfCoverHeight,
           onOpen = onOpen,
         )
       }
@@ -290,20 +313,17 @@ private fun GameTile(
   rom: Rom,
   status: RomStatus,
   key: String,
-  modifier: Modifier,
+  height: Dp,
   onOpen: (Rom) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
-  Cover(
-    url = rom.coverSmallUrl,
-    title = rom.title,
-    modifier =
-      modifier
-        .describes(state, Focused.OnGame(rom))
-        .focusItem(
-          key,
-          onConfirm = { onOpen(rom) },
-          description = coverDescription(rom, status),
-        ),
+  CoverTile(
+    key,
+    CoverArt(rom.title, rom.platformSlug, rom.platformSlug.value, rom.coverSmallUrl),
+    height,
+    modifier.describes(state, Focused.OnGame(rom)),
+    onConfirm = { onOpen(rom) },
+    description = coverDescription(rom, status),
   )
 }
 

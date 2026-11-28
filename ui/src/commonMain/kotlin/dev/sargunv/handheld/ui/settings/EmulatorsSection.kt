@@ -10,7 +10,7 @@ import com.composeunstyled.Text
 import dev.sargunv.handheld.data.settings.Settings
 import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.ui.Palette
-import dev.sargunv.handheld.ui.dialog.ConfirmDialog
+import dev.sargunv.handheld.ui.design.ConfirmDialog
 import dev.sargunv.handheld.ui.game.InstalledApp
 import dev.sargunv.handheld.ui.game.OpenWithScope
 import dev.sargunv.handheld.ui.game.chainFor

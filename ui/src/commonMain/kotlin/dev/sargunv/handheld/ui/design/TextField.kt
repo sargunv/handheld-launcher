@@ -1,0 +1,148 @@
+package dev.sargunv.handheld.ui.design
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicSecureTextField
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
+import dev.sargunv.handheld.ui.focus.focusItem
+import dev.sargunv.handheld.ui.input.Action
+
+/**
+ * A text field for a controller, with its [label] above it: an item that focus moves over like any
+ * other, and that opens the system keyboard on [Action.Confirm] or a tap. [Action.Back],
+ * [Action.Confirm] or moving focus away stops editing; the keyboard's action key also calls
+ * [onSubmit].
+ *
+ * @param key the field's focus key; see [focusItem].
+ * @param label names the field, above it and to accessibility services.
+ * @param placeholder shows in the empty field, such as an example of what goes in it.
+ * @param secure hides what's typed, for secrets.
+ */
+@Composable
+fun TextField(
+  key: String,
+  field: TextFieldState,
+  label: String,
+  placeholder: String,
+  keyboardOptions: KeyboardOptions,
+  onSubmit: () -> Unit,
+  modifier: Modifier = Modifier,
+  secure: Boolean = false,
+) {
+  var editing by remember { mutableStateOf(false) }
+  val itemRequester = remember { FocusRequester() }
+  val fieldRequester = remember { FocusRequester() }
+  fun stopEditing() {
+    itemRequester.requestFocus()
+    editing = false
+  }
+  val text = field.text
+  // Shown text that a screen reader would read as dots, or as a placeholder, says nothing; the
+  // label names the field and says what it holds.
+  val value =
+    when {
+      text.isEmpty() -> "empty"
+      secure -> "entered"
+      else -> text.toString()
+    }
+  val colors = Design.colors
+  val textStyle = Design.type[TextRole.Body].copy(color = colors.ink)
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s)) {
+    // The field's description says it, so it's said once.
+    Text(label, Modifier.clearAndSetSemantics {}, role = TextRole.ShelfTitle)
+    Box(
+      Modifier.fillMaxWidth()
+        .focusRequester(itemRequester)
+        .focusItem(
+          key,
+          lift = Lift.Button,
+          onConfirm = { if (editing) stopEditing() else editing = true },
+          description = if (editing) null else "$label: $value",
+          onAction = { action ->
+            if (action == Action.Back && editing) {
+              stopEditing()
+              true
+            } else {
+              false
+            }
+          },
+        )
+        .background(colors.raised, Shapes.control)
+        .then(if (editing) Modifier.border(1.5.dp, colors.ink, Shapes.control) else Modifier)
+        .heightIn(min = 48.dp)
+        .padding(horizontal = 16.dp, vertical = Space.m),
+      contentAlignment = Alignment.CenterStart,
+    ) {
+      if (editing) {
+        var hadFocus by remember { mutableStateOf(false) }
+        val fieldModifier =
+          Modifier.fillMaxWidth().focusRequester(fieldRequester).onFocusChanged {
+            // Focus that moves on, such as with the D-pad, ends editing too.
+            if (it.isFocused) hadFocus = true else if (hadFocus) editing = false
+          }
+        val cursor = SolidColor(colors.ink)
+        val submit = {
+          stopEditing()
+          onSubmit()
+        }
+        if (secure) {
+          BasicSecureTextField(
+            state = field,
+            modifier = fieldModifier,
+            textStyle = textStyle,
+            keyboardOptions = keyboardOptions,
+            onKeyboardAction = { submit() },
+            cursorBrush = cursor,
+            textObfuscationMode = TextObfuscationMode.Hidden,
+          )
+        } else {
+          BasicTextField(
+            state = field,
+            modifier = fieldModifier,
+            textStyle = textStyle,
+            keyboardOptions = keyboardOptions,
+            onKeyboardAction = { submit() },
+            lineLimits = TextFieldLineLimits.SingleLine,
+            cursorBrush = cursor,
+          )
+        }
+        LaunchedEffect(Unit) { fieldRequester.requestFocus() }
+      } else {
+        Text(
+          when {
+            text.isEmpty() -> placeholder
+            secure -> "•".repeat(minOf(text.length, 32))
+            else -> text.toString()
+          },
+          role = TextRole.Body,
+          color = if (text.isEmpty()) colors.quiet else colors.ink,
+          maxLines = 1,
+        )
+      }
+    }
+  }
+}

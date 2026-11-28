@@ -37,12 +37,14 @@ import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.Palette
-import dev.sargunv.handheld.ui.cover.Cover
+import dev.sargunv.handheld.ui.design.Cover
+import dev.sargunv.handheld.ui.design.CoverArt
+import dev.sargunv.handheld.ui.design.Design
+import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.downloads.downloadFailedLabel
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
-import dev.sargunv.handheld.ui.input.HintBar
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.navigation.BackHandler
 import dev.sargunv.handheld.ui.places.AppState
@@ -175,10 +177,13 @@ internal fun GameScreen(state: AppState, screen: Screen.Game) {
           horizontalArrangement = Arrangement.spacedBy(32.dp),
         ) {
           Cover(
-            (current as? Rom)?.let { it.coverLargeUrl ?: it.coverSmallUrl },
-            screen.title,
-            Modifier.size(240.dp, 320.dp),
-            description = null,
+            CoverArt(
+              screen.title,
+              current?.platformSlug,
+              current?.platformSlug?.value.orEmpty(),
+              (current as? Rom)?.let { it.coverLargeUrl ?: it.coverSmallUrl },
+            ),
+            height = Design.metrics.pageCoverHeight,
           )
           Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(

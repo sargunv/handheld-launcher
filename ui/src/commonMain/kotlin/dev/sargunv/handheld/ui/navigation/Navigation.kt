@@ -1,8 +1,5 @@
 package dev.sargunv.handheld.ui.navigation
 
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -10,10 +7,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import dev.sargunv.handheld.ui.design.LocalLights
+import dev.sargunv.handheld.ui.design.closeScreen
+import dev.sargunv.handheld.ui.design.openScreen
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.onAction
@@ -52,7 +53,8 @@ class Navigator<T : Any>(start: T) {
 /**
  * Shows the [navigator]'s current screen. Each screen is a [FocusScope], so returning to a screen
  * puts focus back on the item that opened the next one. [Action.Back] and the system back gesture
- * both leave the current screen. Screens change instantly, without a transition.
+ * both leave the current screen. A screen opens from the focused item that opened it, and closing
+ * one reverses that.
  */
 @Composable
 fun <T : Any> NavigationHost(
@@ -60,6 +62,7 @@ fun <T : Any> NavigationHost(
   modifier: Modifier = Modifier,
   entryProvider: (T) -> NavEntry<T>,
 ) {
+  val lights = LocalLights.current
   val focusScopeDecorator = remember {
     NavEntryDecorator<T> { entry -> FocusScope(Modifier.fillMaxSize()) { entry.Content() } }
   }
@@ -74,11 +77,10 @@ fun <T : Any> NavigationHost(
       },
     onBack = { navigator.back() },
     entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), focusScopeDecorator),
-    transitionSpec = { Instant },
-    popTransitionSpec = { Instant },
-    predictivePopTransitionSpec = { Instant },
+    // The focused item is still the one that opened the screen when its transition starts.
+    transitionSpec = { openScreen(lights?.focusOrigin ?: TransformOrigin.Center) },
+    popTransitionSpec = { closeScreen() },
+    predictivePopTransitionSpec = { closeScreen() },
     entryProvider = entryProvider,
   )
 }
-
-private val Instant = ContentTransform(EnterTransition.None, ExitTransition.None)

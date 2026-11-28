@@ -1,7 +1,7 @@
 package dev.sargunv.handheld.ui.signin
 
 import androidx.compose.runtime.Composable
-import dev.sargunv.handheld.ui.dialog.ConfirmDialog
+import dev.sargunv.handheld.ui.design.ConfirmDialog
 
 /** Why a sign-in that doesn't ask for permission to upload games can't upload them. */
 internal const val UPLOADS_NOT_REQUESTED = "Uploads not allowed by this sign-in"

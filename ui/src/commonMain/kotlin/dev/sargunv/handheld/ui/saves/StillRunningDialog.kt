@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.composeunstyled.Text
 import dev.sargunv.handheld.data.saves.StillRunningChoice
 import dev.sargunv.handheld.ui.Palette
-import dev.sargunv.handheld.ui.dialog.Dialog
+import dev.sargunv.handheld.ui.design.Dialog
 import dev.sargunv.handheld.ui.places.MenuButton
 
 /**

@@ -1,0 +1,483 @@
+package dev.sargunv.handheld.ui.design
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.compose.AsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
+import coil3.disk.DiskCache
+import dev.sargunv.handheld.domain.platform.PlatformSlug
+import dev.sargunv.handheld.ui.focus.focusItem
+import dev.sargunv.handheld.ui.input.Action
+import java.io.File
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+import okio.Path.Companion.toPath
+
+/**
+ * What a cover shows: a game's box art from [url], or when it has none, a cover made for it from
+ * its [title] and its [platform].
+ *
+ * @param platformName the platform's name, for the band of a made cover when the design has no
+ *   short name for it.
+ * @param region a made cover's region label, such as "Japan".
+ */
+@Immutable
+data class CoverArt(
+  val title: String,
+  val platform: PlatformSlug?,
+  val platformName: String,
+  val url: Any? = null,
+  val region: String? = null,
+)
+
+/** A game's state, as its cover shows it. */
+@Immutable
+sealed interface CoverMark {
+  /** On the device: a light dot. */
+  data object OnDevice : CoverMark
+
+  /** Waiting in the download queue: a light ring. */
+  data object Queued : CoverMark
+
+  /** Downloading: a bar along the bottom, with the percentage when it's known. */
+  data class Downloading(val progress: Float?) : CoverMark
+
+  /** Its download failed: a mark in the failure color. */
+  data object Failed : CoverMark
+
+  /** A local game, which the server doesn't have. */
+  data object NotOnServer : CoverMark
+}
+
+/**
+ * A game's cover at its art's true shape: [height] high, and as wide as the art is for that height.
+ * A cover too wide for the room shrinks to fit it. Until the art loads, a quiet placeholder of the
+ * platform's box shape holds its place; without art, or when it fails to load, the cover is made
+ * for the game.
+ *
+ * @param description what accessibility services say for it; null when its title is beside it.
+ */
+@Composable
+fun Cover(
+  art: CoverArt,
+  height: Dp,
+  modifier: Modifier = Modifier,
+  mark: CoverMark? = null,
+  description: String? = null,
+) {
+  val look = PlatformLook.of(art.platform)
+  val painter = art.url?.let { rememberAsyncImagePainter(it) }
+  val state = painter?.state?.collectAsState()?.value
+  val loaded = state as? AsyncImagePainter.State.Success
+  val aspect =
+    loaded
+      ?.painter
+      ?.intrinsicSize
+      ?.takeIf { it.height > 0f && it.width > 0f }
+      ?.let { it.width / it.height } ?: look.boxAspect
+  Box(
+    modifier.coverSize(aspect, height).clip(Shapes.cover).clearAndSetSemantics {
+      description?.let { contentDescription = it }
+    },
+  ) {
+    val generated = painter == null || state is AsyncImagePainter.State.Error
+    val local = mark == CoverMark.NotOnServer
+    when {
+      // A made cover says it in its band; art needs a strip over it.
+      generated -> GeneratedCover(art, band = NotOnServer.takeIf { local })
+      loaded == null -> Box(Modifier.matchParentSize().background(Design.colors.line))
+    }
+    if (painter != null) {
+      Image(
+        painter,
+        contentDescription = null,
+        modifier = Modifier.matchParentSize(),
+        contentScale = ContentScale.Crop,
+      )
+    }
+    if (mark != null && !(generated && local)) CoverMarkView(mark)
+  }
+}
+
+/** Sizes a cover: [height] high at [aspect], narrower and shorter when the room is narrower. */
+private fun Modifier.coverSize(aspect: Float, height: Dp) = layout { measurable, constraints ->
+  var h = height.roundToPx().coerceAtMost(constraints.maxHeight)
+  var w = (h * aspect).roundToInt()
+  if (w > constraints.maxWidth) {
+    w = constraints.maxWidth
+    h = (w / aspect).roundToInt()
+  }
+  val placeable = measurable.measure(Constraints.fixed(w, h))
+  layout(w, h) { placeable.place(0, 0) }
+}
+
+/**
+ * A cover made for a game without art, in its platform's box shape: a band in a deep platform tone
+ * with the platform's name, a field in a color seeded from the title, with two soft circles, and
+ * the title at the bottom. The same title always makes the same cover.
+ *
+ * @param band says this in the band in place of the platform's name.
+ */
+@Composable
+fun GeneratedCover(art: CoverArt, modifier: Modifier = Modifier, band: String? = null) {
+  val look = PlatformLook.of(art.platform)
+  val seed = remember(art.title) { titleHash(art.title) }
+  val palette = remember(seed, look) { GeneratedPalette(seed, look.tone) }
+  BoxWithConstraints(modifier.drawWithCache { onDrawBehind { drawGenerated(palette) } }) {
+    // Text sizes are shares of the cover's height, so a cover looks the same at every size.
+    val height = maxHeight
+    val density = LocalDensity.current
+    fun share(fraction: Float) = with(density) { (height * fraction).toSp() }
+    Layout(
+      content = {
+        CoverText(
+          band ?: look.shortName ?: art.platformName,
+          share(0.055f),
+          600,
+          palette.bandText,
+          1,
+        )
+        CoverText(art.region.orEmpty(), share(0.05f), 500, palette.text.copy(alpha = 0.75f), 1)
+        CoverText(art.title, share(titleSize(art.title, look.boxAspect)), 600, palette.text, 5)
+      },
+    ) { measurables, constraints ->
+      val w = constraints.maxWidth
+      val h = constraints.maxHeight
+      val inset = (w * 0.08f).roundToInt()
+      val band = (h * BandFraction).roundToInt()
+      val field = h - band
+      val loose = Constraints(maxWidth = (w - inset * 2).coerceAtLeast(0))
+      val (platform, region, title) = measurables.map { it.measure(loose) }
+      layout(w, h) {
+        platform.place(inset, (band - platform.height) / 2)
+        region.place(inset, band + (field * 0.07f).roundToInt())
+        title.place(inset, h - (field * 0.08f).roundToInt() - title.height)
+      }
+    }
+  }
+}
+
+/** Draws a made cover's band, its field and the field's two circles. */
+private fun DrawScope.drawGenerated(palette: GeneratedPalette) {
+  val w = size.width
+  val band = size.height * BandFraction
+  val field = size.height - band
+  drawRect(palette.field)
+  clipRect(top = band) {
+    val big = w * 1.1f
+    drawCircle(
+      palette.near,
+      radius = big / 2,
+      center =
+        Offset(
+          w * (palette.a - 60) / 100f + big / 2,
+          band + field * (palette.b - 70) / 100f + big / 2,
+        ),
+    )
+    val small = w * 0.8f
+    drawCircle(
+      palette.far,
+      radius = small / 2,
+      center =
+        Offset(
+          w * (40 + palette.a % 50) / 100f + small / 2,
+          band + field * (20 + palette.b % 40) / 100f + small / 2,
+        ),
+    )
+  }
+  drawRect(palette.band, size = Size(w, band))
+}
+
+/** Text on a made cover. */
+@Composable
+private fun CoverText(text: String, size: TextUnit, weight: Int, color: Color, maxLines: Int) {
+  BasicText(
+    text,
+    style =
+      Design.type[TextRole.Body].copy(
+        fontWeight = FontWeight(weight),
+        color = color,
+        fontSize = size,
+        lineHeight = 1.02.em,
+        letterSpacing = (-0.01).em,
+      ),
+    maxLines = maxLines,
+    overflow = TextOverflow.Ellipsis,
+  )
+}
+
+private const val BandFraction = 0.13f
+
+/** The colors of a made cover, from its title's [seed] and its platform's [tone]. */
+private class GeneratedPalette(seed: UInt, tone: Color) {
+  private val hue = (seed % 360u).toFloat()
+  val a = ((seed shr 3) % 100u).toInt()
+  val b = ((seed shr 9) % 100u).toInt()
+  val field = lerp(oklch(0.42f, 0.06f, hue), tone, 0.45f)
+  val band = lerp(tone, Color.Black, 0.35f)
+  val near = oklch(0.55f, 0.07f, (hue + 40) % 360, 0.55f)
+  val far = oklch(0.30f, 0.05f, (hue + 200) % 360, 0.6f)
+  val text = Color(0xFFF3EEE6)
+  val bandText = Color.White.copy(alpha = 0.82f)
+}
+
+/**
+ * A made cover's title size as a share of its height: smaller for long titles and narrow boxes, and
+ * small enough that its longest word fits across, so no word breaks.
+ */
+private fun titleSize(title: String, aspect: Float): Float {
+  val size =
+    (0.55f / sqrt(title.length + 4f)).coerceIn(0.085f, 0.16f) *
+      minOf(1f, aspect / 0.71f * 0.9f + 0.1f)
+  val longest = title.split(' ').maxOf { it.length }.coerceAtLeast(1)
+  // A bold glyph is about 0.6 of the size wide; the title has 84% of the width.
+  return minOf(size, aspect * 0.84f / (longest * 0.6f))
+}
+
+/**
+ * A hash of [title] that's the same on every run and platform: 32-bit FNV-1a over its code points.
+ * Made covers take their colors and shapes from it.
+ */
+internal fun titleHash(title: String): UInt {
+  var hash = 2166136261u
+  var i = 0
+  while (i < title.length) {
+    val c = title[i]
+    val next = title.getOrNull(i + 1)
+    val codePoint =
+      if (c.isHighSurrogate() && next != null && next.isLowSurrogate()) {
+        i++
+        ((c.code - 0xD800) shl 10) + (next.code - 0xDC00) + 0x10000
+      } else {
+        c.code
+      }
+    hash = (hash xor codePoint.toUInt()) * 16777619u
+    i++
+  }
+  return hash
+}
+
+/** The mark of a game's state, over its cover. */
+@Composable
+private fun BoxScope.CoverMarkView(mark: CoverMark) {
+  val colors = Design.colors
+  val edge = Color.Black.copy(alpha = 0.45f)
+  when (mark) {
+    CoverMark.OnDevice ->
+      Box(
+        Modifier.align(Alignment.BottomEnd).padding(6.dp).size(10.dp).drawBehind {
+          drawCircle(edge, radius = size.minDimension / 2 + 2.dp.toPx())
+          drawCircle(colors.onArt)
+        },
+      )
+    CoverMark.Queued ->
+      Box(
+        Modifier.align(Alignment.BottomEnd).padding(6.dp).size(10.dp).drawBehind {
+          val r = size.minDimension / 2
+          drawCircle(edge, radius = r + 2.dp.toPx(), style = Stroke(2.dp.toPx()))
+          drawCircle(colors.onArt, radius = r - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
+        },
+      )
+    CoverMark.Failed ->
+      Box(
+        Modifier.align(Alignment.BottomEnd).padding(4.dp).size(18.dp).drawBehind {
+          drawCircle(edge, radius = size.minDimension / 2 + 2.dp.toPx())
+          drawCircle(colors.fail)
+        },
+        contentAlignment = Alignment.Center,
+      ) {
+        Text("!", role = TextRole.Glyph, color = Color.White)
+      }
+    is CoverMark.Downloading ->
+      ArtStrip {
+        Column(
+          verticalArrangement = Arrangement.spacedBy(3.dp),
+          horizontalAlignment = Alignment.End,
+        ) {
+          mark.progress?.let {
+            Text("${(it * 100).toInt()}%", role = TextRole.Glyph, color = colors.onArt)
+          }
+          Box(
+            Modifier.fillMaxWidth()
+              .height(3.dp)
+              .background(Color.White.copy(alpha = 0.3f), Shapes.pill),
+          ) {
+            Box(
+              Modifier.fillMaxWidth(mark.progress ?: 0f)
+                .height(3.dp)
+                .background(colors.onArt, Shapes.pill),
+            )
+          }
+        }
+      }
+    // Along the top, where a made cover's band is, since its title is at the bottom.
+    CoverMark.NotOnServer ->
+      ArtStrip(top = true) {
+        Text(NotOnServer, role = TextRole.Glyph, color = colors.onArt, maxLines = 2)
+      }
+  }
+}
+
+/** A strip along a cover's bottom or [top], darkened so what's on it reads over any art. */
+@Composable
+private fun BoxScope.ArtStrip(top: Boolean = false, content: @Composable () -> Unit) {
+  val shade = listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))
+  Box(
+    Modifier.align(if (top) Alignment.TopStart else Alignment.BottomStart)
+      .fillMaxWidth()
+      .background(Brush.verticalGradient(if (top) shade.reversed() else shade))
+      .padding(
+        start = 6.dp,
+        end = 6.dp,
+        top = if (top) 6.dp else 10.dp,
+        bottom = if (top) 10.dp else 6.dp,
+      ),
+  ) {
+    content()
+  }
+}
+
+/** What a local game's cover says. */
+const val NotOnServer = "Not on your server"
+
+/**
+ * A cover that takes focus, for shelves and grids. Its cover lifts while focused, with its label
+ * under it: the [CoverArt.title], and [facts] joined with " · ". The label overflows the tile's
+ * width, over its neighbors' empty label space, but stays on the screen.
+ *
+ * In a grid, the tile takes the cell's width and centers the cover; in a row it's as wide as its
+ * cover. Covers line up along their bottoms.
+ *
+ * @param height the cover's height; the tile adds the room for the label under it.
+ * @param description what accessibility services say for it, the title by default.
+ */
+@Composable
+fun CoverTile(
+  key: String,
+  art: CoverArt,
+  height: Dp,
+  modifier: Modifier = Modifier,
+  facts: String? = null,
+  mark: CoverMark? = null,
+  description: String? = null,
+  stateDescription: String? = null,
+  onConfirm: (() -> Unit)? = null,
+  onAction: (Action) -> Boolean = { false },
+) {
+  val interactions = remember { MutableInteractionSource() }
+  val focused by interactions.collectIsFocusedAsState()
+  val lights = LocalLights.current
+  val metrics = Design.metrics
+  Layout(
+    content = {
+      Cover(art, height, Modifier.lift(focused, Lift.Object, Shapes.cover), mark)
+      if (focused) CoverLabel(art.title, facts)
+    },
+    modifier =
+      modifier.focusItem(
+        key,
+        lift = Lift.None,
+        interactionSource = interactions,
+        onConfirm = onConfirm,
+        description = description ?: art.title,
+        stateDescription = stateDescription,
+        onAction = onAction,
+      ),
+  ) { measurables, constraints ->
+    val area = height.roundToPx()
+    val cover =
+      measurables[0].measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = area))
+    val width = max(cover.width, constraints.minWidth)
+    val label =
+      measurables.getOrNull(1)?.measure(Constraints(maxWidth = max(LabelWidth.roundToPx(), width)))
+    layout(width, area + metrics.coverLabelHeight.roundToPx()) {
+      val coverX = (width - cover.width) / 2
+      cover.place(coverX, area - cover.height)
+      if (label != null) {
+        // Shift a label that would run off the screen's end back onto it.
+        var x = coverX
+        val root = lights?.root
+        val here = coordinates
+        if (root != null && here != null && root.isAttached && here.isAttached) {
+          val left = root.localPositionOf(here, Offset.Zero).x + x
+          val over = left + label.width - (root.size.width - metrics.pageMargin.toPx())
+          if (over > 0) x -= over.roundToInt()
+        }
+        label.place(x, area + LabelGap.roundToPx())
+      }
+    }
+  }
+}
+
+/** The focused cover's label: its title, and its facts under it. */
+@Composable
+private fun CoverLabel(title: String, facts: String?) {
+  Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+    Text(title, role = TextRole.LabelTitle, maxLines = 1)
+    if (!facts.isNullOrEmpty()) Text(facts, role = TextRole.LabelFacts, maxLines = 1)
+  }
+}
+
+private val LabelWidth = 240.dp
+private val LabelGap = 14.dp
+
+/**
+ * The image loader for covers. It keeps the covers it fetched in [cacheDir], so they show offline
+ * and after a restart. The server's covers need no sign-in, so requests carry no token, which also
+ * keeps it from reaching the metadata sources' image hosts.
+ */
+fun coverImageLoader(context: PlatformContext, cacheDir: File): ImageLoader =
+  ImageLoader.Builder(context)
+    .diskCache {
+      DiskCache.Builder().directory(cacheDir.path.toPath()).maxSizeBytes(CACHE_SIZE).build()
+    }
+    .build()
+
+/** Enough for the covers of a large library at the sizes the server keeps. */
+private const val CACHE_SIZE = 512L * 1024 * 1024

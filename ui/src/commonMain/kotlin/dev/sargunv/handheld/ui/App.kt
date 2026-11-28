@@ -1,8 +1,5 @@
 package dev.sargunv.handheld.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -13,7 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import coil3.compose.setSingletonImageLoaderFactory
 import dev.sargunv.handheld.data.HandheldData
-import dev.sargunv.handheld.ui.cover.coverImageLoader
+import dev.sargunv.handheld.ui.design.DesignScreen
+import dev.sargunv.handheld.ui.design.coverImageLoader
 import dev.sargunv.handheld.ui.dualscreen.DualScreen
 import dev.sargunv.handheld.ui.dualscreen.DualScreenLayout
 import dev.sargunv.handheld.ui.focus.FocusRoot
@@ -91,8 +89,8 @@ fun App(
   }
   var mainMenuOpen by remember { mutableStateOf(false) }
   val primary: @Composable () -> Unit = {
-    Box(
-      Modifier.fillMaxSize().onAction { action ->
+    DesignScreen(
+      Modifier.onAction { action ->
         if (action == Action.MainMenu && signedIn != null) {
           mainMenuOpen = true
           true
@@ -102,7 +100,7 @@ fun App(
       },
     ) {
       when (signedIn) {
-        null -> Box(Modifier.fillMaxSize().background(Palette.background))
+        null -> Unit
         false -> SignInPrimary(state)
         true -> MainPrimary(state)
       }
@@ -110,10 +108,12 @@ fun App(
     }
   }
   val secondary: @Composable () -> Unit = {
-    when (signedIn) {
-      null -> Box(Modifier.fillMaxSize().background(Palette.secondaryBackground))
-      false -> SignInSecondary(state)
-      true -> MainSecondary(state)
+    DesignScreen {
+      when (signedIn) {
+        null -> Unit
+        false -> SignInSecondary(state)
+        true -> MainSecondary(state)
+      }
     }
   }
   ActionInputRoot(settings.input, heldKeys, modifier) {

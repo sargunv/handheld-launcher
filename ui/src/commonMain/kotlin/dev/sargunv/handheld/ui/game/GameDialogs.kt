@@ -14,8 +14,8 @@ import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.Palette
-import dev.sargunv.handheld.ui.dialog.ConfirmDialog
-import dev.sargunv.handheld.ui.dialog.Dialog
+import dev.sargunv.handheld.ui.design.ConfirmDialog
+import dev.sargunv.handheld.ui.design.Dialog
 import dev.sargunv.handheld.ui.places.MenuButton
 import dev.sargunv.handheld.ui.places.NOT_ON_SERVER
 

@@ -15,8 +15,9 @@ import dev.sargunv.handheld.data.achievements.RetroAchievementsAccount
 import dev.sargunv.handheld.data.achievements.RetroAchievementsSignIn.Attempt
 import dev.sargunv.handheld.data.settings.AchievementSettings
 import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.TextField
+import dev.sargunv.handheld.ui.focus.help
 import dev.sargunv.handheld.ui.places.AppState
-import dev.sargunv.handheld.ui.widgets.TextEntry
 
 internal fun LazyListScope.retroAchievements(
   state: AppState,
@@ -64,13 +65,11 @@ internal fun LazyListScope.retroAchievements(
     return
   }
   item(key = "username") {
-    TextEntry(
-      view.help,
+    TextField(
       key = "settings:ra:username",
       field = account.usernameField,
       placeholder = "Username",
       label = "Username",
-      help = null,
       keyboardOptions =
         KeyboardOptions(
           autoCorrectEnabled = false,
@@ -78,17 +77,15 @@ internal fun LazyListScope.retroAchievements(
           imeAction = ImeAction.Next,
         ),
       onSubmit = {},
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier.fillMaxWidth().help(view.help, "settings:ra:username", "Username", null),
     )
   }
   item(key = "password") {
-    TextEntry(
-      view.help,
+    TextField(
       key = "settings:ra:password",
       field = account.passwordField,
       placeholder = "Password",
       label = "Password",
-      help = "Sent only to RetroAchievements",
       keyboardOptions =
         KeyboardOptions(
           autoCorrectEnabled = false,
@@ -96,7 +93,9 @@ internal fun LazyListScope.retroAchievements(
           imeAction = ImeAction.Done,
         ),
       onSubmit = account::submit,
-      modifier = Modifier.fillMaxWidth(),
+      modifier =
+        Modifier.fillMaxWidth()
+          .help(view.help, "settings:ra:password", "Password", "Sent only to RetroAchievements"),
       secure = true,
     )
   }

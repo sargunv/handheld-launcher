@@ -1,6 +1,5 @@
 package dev.sargunv.handheld.ui.dualscreen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -10,13 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
-import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.DesignScreen
+import dev.sargunv.handheld.ui.design.frameBackground
+import dev.sargunv.handheld.ui.design.frameScreen
 import kotlin.math.roundToInt
 
 /** How the two screens' content shares the hardware. */
@@ -86,7 +86,7 @@ private fun DualScreenFrame(
   primary: @Composable () -> Unit,
   secondary: @Composable () -> Unit,
 ) {
-  BoxWithConstraints(modifier.fillMaxSize().background(FrameColor)) {
+  BoxWithConstraints(modifier.fillMaxSize().frameBackground()) {
     val gap = top.height / 24
     val frameWidth = maxOf(top.width, bottom.width)
     val frameHeight = top.height + gap + bottom.height
@@ -131,7 +131,7 @@ private fun ScaledScreen(size: ScreenSize, scale: Float, content: @Composable ()
             transformOrigin = TransformOrigin(0f, 0f)
             clip = true
           }
-          .background(ScreenColor),
+          .frameScreen(),
       ) {
         content()
       }
@@ -143,11 +143,8 @@ private fun ScaledScreen(size: ScreenSize, scale: Float, content: @Composable ()
   }
 }
 
-private val FrameColor = Color(0xFF111111)
-private val ScreenColor = Color.Black
-
 /** The second screen with nothing of the app on it, in its usual background. */
 @Composable
 fun EmptySecondaryScreen(modifier: Modifier = Modifier) {
-  Box(modifier.fillMaxSize().background(Palette.secondaryBackground))
+  DesignScreen(modifier) {}
 }
