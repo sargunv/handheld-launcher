@@ -40,6 +40,10 @@ import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.downloads.StorageTarget
 import dev.sargunv.handheld.data.httpClient
 import dev.sargunv.handheld.data.romm.SyncStatus
+import dev.sargunv.handheld.data.saves.SaveCopy
+import dev.sargunv.handheld.data.saves.SaveSyncResult
+import dev.sargunv.handheld.data.saves.builtInGameSave
+import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.ui.App
 import dev.sargunv.handheld.ui.AppPlatform
 import dev.sargunv.handheld.ui.TestServer
@@ -63,6 +67,8 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
 import java.io.File
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -220,6 +226,27 @@ internal class Stage(
       (status(FakeLibrary.Burnout) as? RomStatus.Downloading)?.takeIf {
         it.bytesDownloaded >= (it.totalBytes * DownloadedPart).toLong()
       }
+    }
+  }
+
+  /**
+   * Plays [FakeLibrary.AdvanceWars] in the built-in player on this device, offline, then syncs, so
+   * its save conflicts with RomM's newer one, and keeps RomM's: the save history keeps the device's
+   * copy, from five hours ago.
+   */
+  fun lostASaveConflict(data: HandheldData) {
+    val rom = FakeLibrary.AdvanceWars
+    val sync = await("save sync") { data.saveSync.value }
+    val saves = data.builtInSaveFolders.saves
+    val folder = saves.folderOf(GameKey.Romm(rom.id.toLong()))
+    val saveRam = File(saves.saveRamOf(folder, File(storage.first().root, rom.path).path))
+    saveRam.parentFile.mkdirs()
+    saveRam.writeText("Played on the train")
+    saveRam.setLastModified((Clock.System.now() - 5.hours).toEpochMilliseconds())
+    val save = builtInGameSave(rom.id.toLong(), "mgba_libretro", saveRam)
+    runBlocking {
+      val conflict = sync.sync(save) as SaveSyncResult.Conflict
+      sync.resolve(save, conflict, SaveCopy.Server)
     }
   }
 

@@ -196,6 +196,12 @@ internal val Shots: List<Shot> =
       activate("menu:details")
       awaitTag("details:header")
     },
+    Shot("save-history", "default") { saveHistory() },
+    Shot("save-history", "restore") {
+      saveHistory()
+      press(Key.ButtonA)
+      awaitFocused("restore:cancel")
+    },
     Shot("open-with", "default") {
       advanceWars()
       press(Key.ButtonX)
@@ -356,13 +362,26 @@ private fun Stage.game(rom: FakeRom, primary: String) {
   awaitNode(primary, hasTestTag("primary") and hasText(primary, substring = true))
 }
 
-/** The Game page of the game with everything, once its saves and achievements have loaded. */
+/**
+ * The Game page of the game with everything, once its saves and achievements have loaded. Its
+ * built-in save lost a conflict to RomM's, so the save history keeps the device's copy.
+ */
 private fun Stage.advanceWars(launcher: FakeLauncher = FakeLauncher()) {
-  app(OpenTarget.Game(FakeLibrary.AdvanceWars.id.toLong()), launcher = launcher)
+  val data = app(OpenTarget.Game(FakeLibrary.AdvanceWars.id.toLong()), launcher = launcher)
   awaitFocused("primary")
   awaitNode("Play", hasTestTag("primary") and hasText("Play"))
-  awaitText("Steam Deck")
+  lostASaveConflict(data)
+  awaitText("Saved on Steam Deck")
   awaitText("3 of 6 unlocked")
+}
+
+/** Advance Wars' Save history, with focus on its newest earlier save. */
+private fun Stage.saveHistory() {
+  advanceWars()
+  press(Key.ButtonX)
+  activate("menu:save-history")
+  awaitFocusedPrefix("save:")
+  awaitText("Only on this device")
 }
 
 /** Presses Down until the element tagged [tag] has scrolled to the upper screen's top half. */

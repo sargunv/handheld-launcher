@@ -4,8 +4,11 @@ import dev.sargunv.handheld.data.romm.MockServer
 import dev.sargunv.handheld.data.romm.RommException
 import dev.sargunv.handheld.data.romm.apiPath
 import dev.sargunv.handheld.data.romm.json
+import dev.sargunv.handheld.domain.Adoption
+import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.emulator.EmulatorId
 import dev.sargunv.handheld.domain.platform.PlatformCatalog
+import dev.sargunv.handheld.domain.saves.BuiltInSaves
 import dev.sargunv.handheld.domain.saves.SaveFolders
 import dev.sargunv.handheld.domain.saves.SaveLocations
 import io.ktor.client.engine.mock.respond
@@ -25,6 +28,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -289,6 +293,8 @@ class SaveSyncTest {
   @Test
   fun listsTheCopiesKeptInHistoryNewestFirst() = runTest {
     val (server, sync) = synced()
+    val savedAt = Instant.parse("2025-01-15T00:00:00Z")
+    saveFile.setLastModified(savedAt.toEpochMilliseconds())
     server.push("Pokemon Black [2025].sav", v2, Instant.parse("2025-02-01T00:00:00Z"))
     val pulled = assertIs<SaveSyncResult.Pulled>(sync.sync(game))
     now = Instant.parse("2025-03-02T00:00:00Z")
@@ -306,6 +312,10 @@ class SaveSyncTest {
           SaveCopy.Server,
           "melonds",
           v1.size.toLong(),
+          "Pokemon Black [2025].sav",
+          savedAt = Instant.parse("2025-03-01T00:00:00Z"),
+          from = null,
+          isSave = true,
         ),
         KeptSave(
           pulled.previous!!.path,
@@ -313,12 +323,85 @@ class SaveSyncTest {
           SaveCopy.Device,
           "melonds",
           v1.size.toLong(),
+          "Pokemon Black.sav",
+          savedAt = savedAt,
+          from = SaveOrigin.ThisDevice,
+          isSave = true,
         ),
       ),
       kept,
     )
     assertContentEquals(v1, File(kept.first().path).readBytes())
     assertEquals(emptyList(), keptSaves(File(root, "history"), romId = 70))
+  }
+
+  /**
+   * A device whose save, [mine], lost a conflict to the server's [v2], so the history keeps it, and
+   * the server's slot holds [v1] and then [v2].
+   */
+  private suspend fun lostAConflict(): Pair<FakeRomm, SaveSync> {
+    val (server, sync) = synced()
+    server.push("Pokemon Black [2025].sav", v2, Instant.parse("2025-02-01T00:00:00Z"))
+    saveFile.writeBytes(mine)
+    val conflict = assertIs<SaveSyncResult.Conflict>(sync.sync(game))
+    sync.resolve(game, conflict, SaveCopy.Server)
+    return server to sync
+  }
+
+  @Test
+  fun restoreKeepsTheCurrentSaveAndMakesTheVersionCurrentOnRomm() = runTest {
+    val (server, sync) = lostAConflict()
+    val history = sync.history(game.romId)
+    assertEquals(
+      listOf(v1, mine).map { it.toList() },
+      history.saves
+        .map {
+          when (it) {
+            is EarlierSave.OnRomm -> server.stored.first { s -> s.id == it.save.id }.bytes.toList()
+            is EarlierSave.Kept -> File(it.kept.path).readBytes().toList()
+          }
+        }
+        .sortedBy { it.size },
+      "RomM's earlier save and the device's lost copy, but not the current save",
+    )
+    val version = history.saves.filterIsInstance<EarlierSave.Kept>().single()
+    assertEquals(
+      RestoreResult.OtherApp,
+      sync.restore(GameSave(7, "desmume", FileUnit(listOf(saveFile))), version),
+    )
+    assertContentEquals(v2, saveFile.readBytes(), "Another app's restore changed nothing")
+
+    now = Instant.parse("2025-03-05T00:00:00Z")
+    val restored = assertIs<RestoreResult.Restored>(sync.restore(game, version))
+    assertContentEquals(mine, saveFile.readBytes())
+    assertContentEquals(v2, assertNotNull(restored.previous).readBytes(), "The save it replaced")
+    val upload = server.uploads.last()
+    assertEquals(SAVE_SLOT, upload.query["slot"])
+    assertContentEquals(mine, upload.bytes)
+    val current = server.stored.filter { it.slot == SAVE_SLOT }.maxBy { it.updatedAt }
+    assertEquals(current.id, restored.save?.id, "The restored save is RomM's current save")
+    assertEquals(SaveState.Synced, sync.statuses(game.romId).first().single().state)
+
+    assertIs<SaveSyncResult.UpToDate>(sync.sync(game), "The next sync sees no conflict")
+  }
+
+  @Test
+  fun restoreWithoutRommSendsTheSaveAtTheNextSync() = runTest {
+    val (server, sync) = lostAConflict()
+    val version = sync.history(game.romId).saves.filterIsInstance<EarlierSave.Kept>().single()
+    server.refuseUploads = true
+
+    val restored = assertIs<RestoreResult.Restored>(sync.restore(game, version))
+    assertContentEquals(mine, saveFile.readBytes())
+    assertContentEquals(v2, assertNotNull(restored.previous).readBytes())
+    assertNull(restored.save)
+    assertNotNull(restored.uploadError)
+    assertIs<SaveState.NotSynced>(sync.statuses(game.romId).first().single().state)
+
+    server.refuseUploads = false
+    assertIs<SaveSyncResult.Pushed>(sync.sync(game), "Not a conflict")
+    assertContentEquals(mine, server.uploads.last().bytes)
+    assertIs<SaveSyncResult.UpToDate>(sync.sync(game))
   }
 
   @Test
@@ -633,6 +716,202 @@ class SaveSyncTest {
       )
     gameFolder.mkdirs()
     assertEquals(SaveSyncResult.NoSave, sync(server).sync(builtIn))
+  }
+
+  /** The bytes of [version], from the server or the history. */
+  private fun FakeRomm.bytesOf(version: EarlierSave): List<Byte> =
+    when (version) {
+      is EarlierSave.OnRomm -> stored.first { it.id == version.save.id }.bytes.toList()
+      is EarlierSave.Kept -> File(version.kept.path).readBytes().toList()
+    }
+
+  @Test
+  fun theBuiltInSessionHasOneCurrentSaveAcrossCores() = runTest {
+    val (server, sync) = builtInSynced()
+    val gpsp = builtInGameSave(romId = 7, "gpsp_libretro", saveRam)
+    saveRam.writeBytes(mine)
+    assertIs<SaveSyncResult.Pushed>(sync.sync(gpsp))
+
+    val history = sync.history(game.romId)
+    assertEquals(
+      listOf(mine.toList()),
+      history.current.map { server.bytesOf(it) },
+      "One current save for the built-in session, the newest of any core's",
+    )
+    val earlier = history.saves.filterIsInstance<EarlierSave.OnRomm>().single()
+    assertEquals("builtin-mgba_libretro", earlier.save.emulator)
+    assertEquals(v1.toList(), server.bytesOf(earlier), "The other core's save restores")
+
+    val restored = assertIs<RestoreResult.Restored>(sync.restore(gpsp, earlier))
+    assertContentEquals(v1, saveRam.readBytes())
+    assertContentEquals(mine, assertNotNull(restored.previous).readBytes())
+    assertEquals("builtin-gpsp_libretro", server.uploads.last().query["emulator"])
+    assertIs<SaveSyncResult.UpToDate>(sync.sync(gpsp))
+  }
+
+  @Test
+  fun aKeptSaveIsOnlyHiddenByTheSameAppsSaveOnRomm() = runTest {
+    val (server, sync) = builtInSynced()
+    server.push(
+      "Pokemon Gaia.srm",
+      v2,
+      Instant.parse("2025-02-01T00:00:00Z"),
+      emulator = "builtin-mgba_libretro",
+    )
+    saveRam.writeBytes(mine)
+    val conflict = assertIs<SaveSyncResult.Conflict>(sync.sync(builtIn))
+    sync.resolve(builtIn, conflict, SaveCopy.Server)
+    // A standalone emulator's save that happens to hold the same bytes as the kept copy.
+    server.push(
+      "Pokemon Gaia.srm",
+      mine,
+      Instant.parse("2025-02-15T00:00:00Z"),
+      emulator = "retroarch",
+    )
+
+    val kept = sync.history(game.romId).saves.filterIsInstance<EarlierSave.Kept>().single()
+    assertContentEquals(mine, File(kept.kept.path).readBytes(), "RetroArch's save doesn't hide it")
+    assertIs<RestoreResult.Restored>(sync.restore(builtIn, kept))
+    assertContentEquals(mine, saveRam.readBytes())
+
+    // The same app's save on RomM does: it's the same version, and it's listed.
+    assertTrue(
+      sync.history(game.romId).saves.none {
+        it is EarlierSave.Kept && File(it.kept.path).readBytes().contentEquals(mine)
+      },
+    )
+  }
+
+  @Test
+  fun theHistorysOtherFilesArentListedAndDontRestore() = runTest {
+    val (server, sync) = builtInSynced()
+    // A local game whose ROM had saves already: its files go to the ROM's history.
+    val builtInSaves = BuiltInSaves(File(root, "files/saves").path)
+    val adoption = Adoption(GameKey.Local("/roms/gba/Pokemon Gaia.gba"), GameKey.Romm(7))
+    val local = File(builtInSaves.folderOf(adoption.local)).apply { mkdirs() }
+    File(local, "Pokemon Gaia.srm").writeText("local save")
+    File(local, "Pokemon Gaia.state1").writeText("a state")
+    File(local, "Pokemon Gaia.state1.png").writeText("a picture")
+    File(local, "Pokemon Gaia.srm.1764130000.bak").writeText("a backup")
+    File(local, "core/extra.sav").apply { parentFile.mkdirs() }.writeText("core file")
+    BuiltInSaveFolders(builtInSaves, clock) { File(root, "history") }.adopt(listOf(adoption))
+    assertEquals(5, kept().size, "The history keeps every file")
+
+    val listed = sync.history(game.romId).saves.filterIsInstance<EarlierSave.Kept>()
+    assertEquals(listOf("Pokemon Gaia.srm"), listed.map { it.kept.name }, "Only the save is listed")
+
+    val uploads = server.uploads.size
+    for (other in kept().filterNot { it.isSave }) {
+      // Even when the caller says it's a save, the history's own note decides.
+      for (version in listOf(other, other.copy(isSave = true)).map(EarlierSave::Kept)) {
+        assertEquals(RestoreResult.NotASave, sync.restore(builtIn, version), other.name)
+      }
+    }
+    assertContentEquals(v1, saveRam.readBytes(), "Nothing changed")
+    assertEquals(uploads, server.uploads.size)
+
+    // A copy outside the history, in a folder that looks like the game's, isn't the game's.
+    val outside =
+      File(root, "elsewhere/${builtIn.key}/1-device-Pokemon Gaia.srm").apply {
+        parentFile.mkdirs()
+        writeText("not kept")
+      }
+    val forged = listed.single().kept.copy(path = outside.path)
+    assertEquals(RestoreResult.OtherApp, sync.restore(builtIn, EarlierSave.Kept(forged)))
+    assertContentEquals(v1, saveRam.readBytes())
+
+    assertIs<RestoreResult.Restored>(sync.restore(builtIn, listed.single()))
+    assertEquals("local save", saveRam.readText())
+  }
+
+  /**
+   * Deletes the notes the history keeps beside its copies, as a history from before it noted
+   * anything holds none.
+   */
+  private fun forgetTheHistorysNotes() {
+    val notes = File(root, "history").walk().filter { it.isDirectory && it.name == "about" }
+    notes.toList().forEach { check(it.deleteRecursively()) }
+  }
+
+  @Test
+  fun aCopySaveSyncKeptBeforeTheHistoryNotedItStillRestores() = runTest {
+    val (server, sync) = lostAConflict()
+    forgetTheHistorysNotes()
+
+    // The device's copy that lost the conflict is the only one of it left.
+    val version = sync.history(game.romId).saves.filterIsInstance<EarlierSave.Kept>().single()
+    assertContentEquals(mine, File(version.kept.path).readBytes())
+    assertTrue(version.kept.isSave)
+
+    assertIs<RestoreResult.Restored>(sync.restore(game, version))
+    assertContentEquals(mine, saveFile.readBytes())
+    assertContentEquals(mine, server.uploads.last().bytes)
+  }
+
+  @Test
+  fun anAdoptedFileKeptBeforeTheHistoryNotedItStillDoesntRestore() = runTest {
+    val (server, sync) = builtInSynced()
+    server.push(
+      "Pokemon Gaia.srm",
+      v2,
+      Instant.parse("2025-02-01T00:00:00Z"),
+      emulator = "builtin-mgba_libretro",
+    )
+    saveRam.writeBytes(mine)
+    val conflict = assertIs<SaveSyncResult.Conflict>(sync.sync(builtIn))
+    sync.resolve(builtIn, conflict, SaveCopy.Server)
+    // A local game's state, its picture and a core file, which adoption kept in the same history.
+    val builtInSaves = BuiltInSaves(File(root, "files/saves").path)
+    val adoption = Adoption(GameKey.Local("/roms/gba/Pokemon Gaia.gba"), GameKey.Romm(7))
+    val local = File(builtInSaves.folderOf(adoption.local)).apply { mkdirs() }
+    File(local, "Pokemon Gaia.state1").writeText("a state")
+    File(local, "Pokemon Gaia.state1.png").writeText("a picture")
+    File(local, "core/extra.sav").apply { parentFile.mkdirs() }.writeText("core file")
+    BuiltInSaveFolders(builtInSaves, clock) { File(root, "history") }.adopt(listOf(adoption))
+    forgetTheHistorysNotes()
+
+    val listed = sync.history(game.romId).saves.filterIsInstance<EarlierSave.Kept>()
+    assertEquals(listOf(mine.toList()), listed.map { File(it.kept.path).readBytes().toList() })
+    val others = kept().filterNot { it.isSave }
+    assertEquals(
+      setOf("Pokemon Gaia.state1", "Pokemon Gaia.state1.png", "core_extra.sav"),
+      others.mapTo(mutableSetOf()) { it.name },
+    )
+    for (other in others) {
+      assertEquals(RestoreResult.NotASave, sync.restore(builtIn, EarlierSave.Kept(other)))
+    }
+    assertContentEquals(v2, saveRam.readBytes(), "Nothing changed")
+
+    assertIs<RestoreResult.Restored>(sync.restore(builtIn, listed.single()))
+    assertContentEquals(mine, saveRam.readBytes())
+  }
+
+  @Test
+  fun aFolderGamesSaveMemoryIsNamedForTheFileItLaunches() = runTest {
+    val (server, sync) = builtInSynced()
+    // A game in a folder, launched from its playlist, whose name isn't the folder's.
+    val folder = File(root, "roms/psx/Chrono Cross").apply { mkdirs() }
+    File(folder, "Chrono Cross (Disc 1).chd").writeText("disc 1")
+    File(folder, "Chrono Cross (Disc 2).chd").writeText("disc 2")
+    File(folder, "cc.m3u").writeText("Chrono Cross (Disc 1).chd\nChrono Cross (Disc 2).chd\n")
+    val builtInSaves = BuiltInSaves(File(root, "files/saves").path)
+    val adoption = Adoption(GameKey.Local(folder.path), GameKey.Romm(7))
+    val local = File(builtInSaves.folderOf(adoption.local)).apply { mkdirs() }
+    File(local, "cc.srm").writeText("local save")
+    File(local, "cc.state1").writeText("a state")
+
+    BuiltInSaveFolders(builtInSaves, clock) { File(root, "history") }.adopt(listOf(adoption))
+
+    assertFalse(local.exists())
+    assertEquals(
+      mapOf("cc.srm" to true, "cc.state1" to false),
+      kept().associate { it.name to it.isSave },
+      "Both files are kept, and the save memory is a save",
+    )
+    val version = sync.history(7).saves.filterIsInstance<EarlierSave.Kept>().single()
+    assertIs<RestoreResult.Restored>(sync.restore(builtIn, version))
+    assertEquals("local save", saveRam.readText())
+    assertEquals("local save", server.uploads.last().bytes.decodeToString())
   }
 
   // The emulator that keeps the save, as LaunchedEmulators would report it.

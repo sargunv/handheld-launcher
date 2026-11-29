@@ -119,6 +119,8 @@ private fun GameMenuDialogs(
             actions.askToUpload()
           }
           GameMenuChoice.Manual -> if (game is Rom) push(Screen.Manual(game.id, game.title))
+          GameMenuChoice.SaveHistory ->
+            if (game is Rom) push(Screen.SaveHistory(game.id, game.title))
           GameMenuChoice.Details -> push(Screen.Details(game.key, game.title))
         }
       }
@@ -155,13 +157,14 @@ internal enum class GameMenuChoice(val key: String, val label: String) {
   CancelDownload("cancel", "Cancel download"),
   Upload("upload", "Upload to RomM"),
   Manual("manual", "Manual"),
+  SaveHistory("save-history", "Save history"),
   Details("details", "Details"),
 }
 
 /**
  * What the menu offers for [game] in [status]: Open with, then what its state allows, the manual
- * where RomM has one, and Details. Download and Retry are the primary action, so it doesn't repeat
- * them. Uploads run one at a time, so it offers none while one is [uploading].
+ * where RomM has one, a ROM's save history, and Details. Download and Retry are the primary action,
+ * so it doesn't repeat them. Uploads run one at a time, so it offers none while one is [uploading].
  */
 internal fun gameMenu(
   game: LibraryGame,
@@ -180,6 +183,8 @@ internal fun gameMenu(
   // A disc set's other files would stay behind, since the upload sends one file.
   if (game is LocalGame && game.otherFiles.isEmpty() && !uploading) add(GameMenuChoice.Upload)
   if (game is Rom && game.manualUrl != null) add(GameMenuChoice.Manual)
+  // A local game's saves don't sync, so they have no history.
+  if (game is Rom) add(GameMenuChoice.SaveHistory)
   add(GameMenuChoice.Details)
 }
 

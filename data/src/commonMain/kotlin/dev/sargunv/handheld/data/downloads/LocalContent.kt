@@ -305,6 +305,18 @@ private fun discSets(files: List<File>): Map<File, List<File>> = buildMap {
  */
 fun headerFile(path: String): String? = DiscSets.headerFile(path) { sheetText(File(it)) }
 
+/**
+ * The file to launch for a game at [path]: the path itself for a file, or for a folder, the file an
+ * emulator opens among those in it and its subfolders, as [GameLayout.launchFile] picks it. Null
+ * for an empty folder. The built-in session names a game's save memory and states after this file.
+ */
+fun launchFile(path: String): String? {
+  val folder = File(path)
+  if (!folder.isDirectory) return path
+  val files = folder.walkTopDown().filter { it.isFile }.map { it.relativeTo(folder).path }.toList()
+  return GameLayout.launchFile(files)?.let { File(folder, it).path }
+}
+
 /** The text of [sheet], as [DiscSets.sheetText] reads it, or null when it can't. */
 private fun sheetText(sheet: File): String? {
   if (!sheet.isFile) return null

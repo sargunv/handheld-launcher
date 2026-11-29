@@ -1,13 +1,21 @@
 package dev.sargunv.handheld.ui.game
 
 import dev.sargunv.handheld.data.downloads.RomStatus
-import dev.sargunv.handheld.data.romm.RommDeviceSync
 import dev.sargunv.handheld.data.romm.RommSave
+import dev.sargunv.handheld.data.saves.EarlierSave
+import dev.sargunv.handheld.data.saves.SaveHistory
+import dev.sargunv.handheld.data.saves.SaveOrigin
+import dev.sargunv.handheld.data.saves.SaveState
+import dev.sargunv.handheld.data.saves.SaveStatus
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.domain.platform.PlatformSlug
+import dev.sargunv.handheld.ui.saves.NO_SAVE_YET
+import dev.sargunv.handheld.ui.saves.saveStatusLines
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 class GameModelTest {
@@ -59,31 +67,46 @@ class GameModelTest {
     )
   }
 
-  private fun save(id: Long, day: Int, origin: String?, syncs: List<RommDeviceSync> = emptyList()) =
-    RommSave(
-      id = id,
-      fileName = "Game.sav",
-      fileSizeBytes = 8192,
-      emulator = "mgba",
-      originDeviceId = origin,
-      deviceSyncs = syncs,
-      updatedAt = Instant.parse("2025-01-0${day}T00:00:00Z"),
-    )
-
   @Test
-  fun theSaveHistoryNamesEachSavesDeviceNewestFirst() {
+  fun theSavesSayWhereEachAppsSaveStandsByAppOnlyWhenThereAreSeveral() {
+    val now = Instant.parse("2025-01-10T12:00:00Z")
+    val builtIn =
+      SaveStatus(
+        emulator = "builtin-mgba_libretro",
+        state = SaveState.Synced,
+        checkedAt = now - 2.hours,
+        syncedAt = now - 2.hours,
+        origin = SaveOrigin.OtherDevice("Steam Deck"),
+      )
     // RomM doesn't name the device with the id "gone", as after a reinstall gives it a new one.
-    val deck = RommDeviceSync("deck", "Steam Deck")
+    val pizzaBoy =
+      RommSave(
+        id = 1,
+        fileName = "Game.sav",
+        fileSizeBytes = 8192,
+        emulator = "pizza_boy_gba_pro",
+        originDeviceId = "gone",
+        updatedAt = now - 1.days,
+      )
+    val history = SaveHistory(emptyList(), listOf(EarlierSave.OnRomm(pizzaBoy, null)), null)
+    assertEquals(
+      listOf("Saved on Steam Deck · 2 hours ago · Synced"),
+      saveStatusLines(listOf(builtIn), null, now),
+    )
     assertEquals(
       listOf(
-        ServerSave(THIS_DEVICE, "mgba", Instant.parse("2025-01-03T00:00:00Z"), 8192),
-        ServerSave("Steam Deck", "mgba", Instant.parse("2025-01-02T00:00:00Z"), 8192),
-        ServerSave(ANOTHER_DEVICE, "mgba", Instant.parse("2025-01-01T00:00:00Z"), 8192),
+        "Built-in · Saved on Steam Deck · 2 hours ago · Synced",
+        "Pizza Boy GBA Pro · Save on RomM · from another device",
       ),
-      serverSaveHistory(
-        listOf(save(1, 1, "gone"), save(2, 2, "deck", listOf(deck)), save(3, 3, "thor")),
-        thisDevice = "thor",
-      ),
+      saveStatusLines(listOf(builtIn), history, now),
+    )
+    assertEquals(
+      listOf("Conflict · Choose at the next play"),
+      saveStatusLines(listOf(builtIn.copy(state = SaveState.Conflict)), null, now),
+    )
+    assertEquals(
+      listOf(NO_SAVE_YET),
+      saveStatusLines(emptyList(), SaveHistory(emptyList(), emptyList(), null), now),
     )
   }
 }

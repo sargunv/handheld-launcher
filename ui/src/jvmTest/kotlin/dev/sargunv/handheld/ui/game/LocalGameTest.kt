@@ -223,7 +223,7 @@ class LocalGameTest {
     val launcher = FakeLauncher()
     openHomebrew(launcher)
     onNodeWithText("Game Boy · Not on your server").assertExists()
-    onNodeWithTag("game:saves-local").assert(hasText("Saves kept on this device"))
+    onNodeWithTag("game:saves-local").assert(hasText("On this device only"))
 
     press(Key.ButtonA)
     awaitText("Played")

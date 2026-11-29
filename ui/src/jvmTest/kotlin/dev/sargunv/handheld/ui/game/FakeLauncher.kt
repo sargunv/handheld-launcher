@@ -1,12 +1,13 @@
 package dev.sargunv.handheld.ui.game
 
-import dev.sargunv.handheld.data.saves.KeptSave
+import dev.sargunv.handheld.data.saves.EarlierSave
 import dev.sargunv.handheld.data.saves.SaveCopy
 import dev.sargunv.handheld.data.saves.StillRunningChoice
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.launch.CollectionId
 import dev.sargunv.handheld.domain.launch.LaunchRules
+import dev.sargunv.handheld.ui.saves.RestoreOutcome
 import dev.sargunv.handheld.ui.saves.SaveConflict
 import dev.sargunv.handheld.ui.saves.StillRunning
 import kotlinx.coroutines.CancellationException
@@ -30,7 +31,6 @@ internal class FakeLauncher(
   override val canCloseEmulators: Boolean = false,
   /** Holds each launch, saying it's getting the core, until it completes. */
   private val hold: CompletableDeferred<Unit>? = null,
-  private val keptSaves: List<KeptSave> = emptyList(),
   /** Hears each launch as it starts. */
   private val onPlay: () -> Unit = {},
   /** Holds each play's after-game half until it completes, in a scope of its own. */
@@ -125,5 +125,22 @@ internal class FakeLauncher(
     return listOf("Played")
   }
 
-  override suspend fun keptSaves(game: LibraryGame) = keptSaves
+  /** The versions of saves restored, in order. */
+  val restored = mutableListOf<EarlierSave>()
+
+  override suspend fun restoreSave(
+    game: LibraryGame,
+    path: String,
+    rules: LaunchRules,
+    collections: Set<CollectionId>,
+    version: EarlierSave,
+  ): RestoreOutcome {
+    plays.update { it + game.key }
+    try {
+      restored += version
+      return RestoreOutcome.Restored()
+    } finally {
+      plays.update { it - game.key }
+    }
+  }
 }

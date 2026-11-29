@@ -19,7 +19,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.sargunv.handheld.data.Vault
 import dev.sargunv.handheld.data.auth.RommCredentials
 import dev.sargunv.handheld.data.downloads.StorageTarget
-import dev.sargunv.handheld.data.saves.KeptSave
+import dev.sargunv.handheld.data.saves.EarlierSave
 import dev.sargunv.handheld.data.saves.SaveCopy
 import dev.sargunv.handheld.data.saves.StillRunningChoice
 import dev.sargunv.handheld.domain.GameKey
@@ -60,7 +60,7 @@ class GameTest {
 
   @AfterTest fun cleanUp() = temp.delete()
 
-  /** A server with one game, Game 1 on the Game Boy, and one save of it from another device. */
+  /** A server with one game, Game 1 on the Game Boy, and two saves of it from another device. */
   private val server = fakeRomm { path, _ ->
     json(
       when (path) {
@@ -69,7 +69,7 @@ class GameTest {
         "roms/identifiers" -> "[1]"
         "collections",
         "collections/smart" -> "[]"
-        "saves" -> "[$Save]"
+        "saves" -> "[$Save, $EarlierSave]"
         else -> return@fakeRomm respondError(HttpStatusCode.NotFound)
       },
     )
@@ -365,14 +365,33 @@ class GameTest {
   }
 
   @Test
-  fun thePageShowsTheSaveHistory() = runComposeUiTest {
-    val kept = KeptSave("/kept", Clock.System.now() - 3.hours, SaveCopy.Device, "mgba", 2048)
-    openGame(FakeLauncher(keptSaves = listOf(kept)))
-    awaitText("Steam Deck")
-    onNode(hasText("Steam Deck") and hasText("1 day ago")).assertExists()
-    onNodeWithText("This device's copy").assertExists()
+  fun thePageSaysWhereTheSavesStand() = runComposeUiTest {
+    openGame(FakeLauncher())
+    awaitText("Save on RomM · from Steam Deck")
     // RomM's emulator tag is machinery, and with one emulator there's nothing to tell apart.
     onNodeWithText("mgba", substring = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun restoresAnEarlierSaveFromTheSaveHistory() = runComposeUiTest {
+    val launcher = FakeLauncher()
+    openGame(launcher)
+    press(Key.ButtonX)
+    awaitTag("menu:save-history")
+    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
+    // The current save isn't an earlier one.
+    awaitTag("save:romm:4")
+    onNodeWithTag("save:romm:5").assertDoesNotExist()
+    onNode(hasTestTag("save:romm:4") and hasText("Steam Deck") and hasText("3 days ago"))
+      .assertExists()
+
+    press(Key.ButtonA)
+    awaitText("Restore this save?")
+    onNodeWithText("Saved on Steam Deck, 3 days ago").assertExists()
+    // Cancel has the focus first.
+    press(listOf(Key.DirectionRight, Key.ButtonA))
+    awaitText("Restored · Saved on Steam Deck, 3 days ago")
+    assertEquals(4L, (launcher.restored.single() as EarlierSave.OnRomm).save.id)
   }
 
   @Test
@@ -391,7 +410,7 @@ class GameTest {
 
     press(Key.ButtonX)
     awaitTag("menu:details")
-    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
+    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     awaitTag("details:header")
     onNode(hasText("Title") and hasText("TIC-TAC-TOE")).assertExists()
     onNode(hasText("ROM") and hasText("32 KiB")).assertExists()
@@ -441,6 +460,16 @@ class GameTest {
         "origin_device_id": "deck", "device_syncs": [{"device_id": "deck",
         "device_name": "Steam Deck", "last_synced_at": "$yesterday"}],
         "created_at": "$yesterday", "updated_at": "$yesterday"}"""
+      }
+
+    val EarlierSave: String
+      get() {
+        val earlier = Clock.System.now() - 73.hours
+        return """{"id": 4, "rom_id": 1, "file_name": "Game 1.sav", "file_size_bytes": 8192,
+        "emulator": "mgba", "slot": "autosave", "download_path": "/api/saves/4/content",
+        "origin_device_id": "deck", "device_syncs": [{"device_id": "deck",
+        "device_name": "Steam Deck", "last_synced_at": "$earlier"}],
+        "created_at": "$earlier", "updated_at": "$earlier"}"""
       }
   }
 }

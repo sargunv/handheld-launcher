@@ -358,29 +358,43 @@ internal object FakeLibrary {
   const val LocalGameFile = "ROMs/ngc/Ikaruga (Japan).iso"
 
   /**
-   * The saves of [AdvanceWars] on the server: the newest from the Steam Deck, and the built-in
-   * player's older ones from a device RomM no longer names, as after a reinstall.
+   * The saves of [AdvanceWars] on the server, from two apps: the built-in player's, the newest from
+   * the Steam Deck, then older ones from this device, the Steam Deck and a device RomM no longer
+   * names, as after a reinstall, and Pizza Boy GBA Pro's one, from the Steam Deck.
    */
   fun savesJson(romId: Long): String {
     if (romId != AdvanceWars.id.toLong()) return "[]"
     val now = Clock.System.now()
-    val yesterday = now - 1.days
-    val deck =
-      """{"id": 20, "rom_id": $romId, "file_name": "Advance Wars (USA).sav",
-      "file_size_bytes": 65536, "emulator": "mgba", "slot": "autosave",
-      "download_path": "/api/saves/20/content", "origin_device_id": "deck",
-      "device_syncs": [{"device_id": "deck", "device_name": "Steam Deck",
-      "last_synced_at": "$yesterday"}], "created_at": "$yesterday", "updated_at": "$yesterday"}"""
-    val older =
-      (1..11).map { n ->
-        val at = now - (n + 1).days
-        """{"id": $n, "rom_id": $romId, "file_name": "Advance Wars (USA).srm",
-        "file_size_bytes": 65536, "emulator": "builtin-mgba_libretro", "slot": "autosave",
-        "download_path": "/api/saves/$n/content", "origin_device_id": "gone",
-        "device_syncs": [], "created_at": "$at", "updated_at": "$at"}"""
-      }
-    return (listOf(deck) + older).joinToString(", ", "[", "]")
+    fun save(id: Int, emulator: String, device: String?, at: Instant): String {
+      val name = DeviceNames[device]
+      val syncs = if (name == null) "" else """{"device_id": "$device", "device_name": "$name"}"""
+      return """{"id": $id, "rom_id": $romId, "file_name": "Advance Wars (USA).srm",
+      "file_size_bytes": 65536, "emulator": "$emulator", "slot": "autosave",
+      "download_path": "/api/saves/$id/content", "origin_device_id": ${device?.let { "\"$it\"" }},
+      "device_syncs": [$syncs], "created_at": "$at", "updated_at": "$at"}"""
+    }
+    val builtIn =
+      listOf(save(30, BuiltInMgba, "deck", now - 2.hours)) +
+        (1..7).map { n ->
+          val device = listOf("thor", "deck", "gone")[n % 3]
+          save(n, BuiltInMgba, device, now - n.days - (n * 3).hours)
+        }
+    val pizzaBoy = save(20, "pizza_boy_gba_pro", "deck", now - 1.days)
+    return (builtIn + pizzaBoy).joinToString(", ", "[", "]")
   }
+
+  /** RomM's tag for the built-in player's saves under mGBA, which plays [AdvanceWars]. */
+  const val BuiltInMgba = "builtin-mgba_libretro"
+
+  /** The devices RomM names, by id. This device is "thor", as the app signs in. */
+  private val DeviceNames = mapOf("deck" to "Steam Deck", "thor" to "AYN Thor")
+
+  /** What RomM answers an upload of a save with. */
+  const val UploadedSaveJson =
+    """{"id": 99, "rom_id": 5853, "file_name": "Advance Wars (USA).srm",
+    "file_size_bytes": 65536, "emulator": "$BuiltInMgba", "slot": null,
+    "download_path": "/api/saves/99/content", "origin_device_id": "thor", "device_syncs": [],
+    "created_at": "2025-01-01T00:00:00Z", "updated_at": "2025-01-01T00:00:00Z"}"""
 
   /** The signed-in user, with their RetroAchievements progress in [AdvanceWars]. */
   val userJson =

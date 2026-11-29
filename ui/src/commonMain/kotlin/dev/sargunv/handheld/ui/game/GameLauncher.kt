@@ -1,13 +1,14 @@
 package dev.sargunv.handheld.ui.game
 
 import dev.sargunv.handheld.data.Adopter
-import dev.sargunv.handheld.data.saves.KeptSave
+import dev.sargunv.handheld.data.saves.EarlierSave
 import dev.sargunv.handheld.data.saves.SaveCopy
 import dev.sargunv.handheld.data.saves.StillRunningChoice
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.launch.CollectionId
 import dev.sargunv.handheld.domain.launch.LaunchRules
+import dev.sargunv.handheld.ui.saves.RestoreOutcome
 import dev.sargunv.handheld.ui.saves.SaveConflict
 import dev.sargunv.handheld.ui.saves.StillRunning
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,8 +58,23 @@ interface GameLauncher {
     chooseSave: suspend (SaveConflict) -> SaveCopy?,
   ): List<String>
 
-  /** The copies of [game]'s saves that save sync kept on this device, newest first. */
-  suspend fun keptSaves(game: LibraryGame): List<KeptSave>
+  /**
+   * Makes [version] [game]'s current save, in the save of the app [rules] pick for the game, whose
+   * file or folder is at [path], with save sync's
+   * [restore][dev.sargunv.handheld.data.saves.SaveSync.restore]. [collections] are the collections
+   * [game] is in.
+   *
+   * Like [play], [game] is in [Adopter.unfinished] from before this first suspends until it
+   * returns, so neither a play of it nor the adopt step starts meanwhile. While a launch or game is
+   * under way, or [game]'s last play isn't over, it changes nothing, and says so.
+   */
+  suspend fun restoreSave(
+    game: LibraryGame,
+    path: String,
+    rules: LaunchRules,
+    collections: Set<CollectionId>,
+    version: EarlierSave,
+  ): RestoreOutcome
 
   /** A launcher for platforms that can't play games yet. */
   object Unsupported : GameLauncher {
@@ -73,7 +89,13 @@ interface GameLauncher {
       chooseSave: suspend (SaveConflict) -> SaveCopy?,
     ): List<String> = listOf("Can't play on this device")
 
-    override suspend fun keptSaves(game: LibraryGame): List<KeptSave> = emptyList()
+    override suspend fun restoreSave(
+      game: LibraryGame,
+      path: String,
+      rules: LaunchRules,
+      collections: Set<CollectionId>,
+      version: EarlierSave,
+    ): RestoreOutcome = RestoreOutcome.Failed("Can't restore on this device")
   }
 }
 

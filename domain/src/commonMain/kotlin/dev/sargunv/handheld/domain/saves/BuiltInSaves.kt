@@ -25,7 +25,8 @@ class BuiltInSaves(root: String) {
   /**
    * The save memory file of the game whose saves are in [folder] and whose file is at [romPath].
    */
-  fun saveRamOf(folder: String, romPath: String): String = "${pathOf(folder, romPath)}.srm"
+  fun saveRamOf(folder: String, romPath: String): String =
+    "${pathOf(folder, romPath)}$SAVE_RAM_EXTENSION"
 
   /**
    * The save-state files of the game whose saves are in [folder] and whose file is at [romPath],
@@ -44,6 +45,9 @@ class BuiltInSaves(root: String) {
 
   companion object {
     private val STATE_SLOTS = 1..6
+
+    /** The extension of the save memory files [saveRamOf] names. */
+    const val SAVE_RAM_EXTENSION = ".srm"
 
     /** The picture of the game as the state at [statePath] was saved. */
     fun thumbnailOf(statePath: String): String = "$statePath.png"
