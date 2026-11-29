@@ -98,7 +98,6 @@ fun Modifier.focusItem(
         }
       }
     }
-    .lift(focused, lift, shape)
     .focusRequester(requester)
     .onFocusChanged {
       if (it.isFocused) {
@@ -122,6 +121,10 @@ fun Modifier.focusItem(
       }
     }
     .focusable(interactionSource = interactions)
+    // Inside the focus target, so a lifted item's rise and growth don't move where focus searches
+    // from: lifted, a tile's top is above its neighbors', which Down would otherwise take for
+    // below.
+    .lift(focused, lift, shape)
     // Last, since it clears what the modifiers after it would add, but not what came before.
     .then(
       if (description != null) Modifier.clearAndSetSemantics { contentDescription = description }
