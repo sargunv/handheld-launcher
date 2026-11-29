@@ -87,7 +87,7 @@ internal fun DetailsScreen(state: AppState, screen: Screen.Details) {
       }
       HintBar(
         buildList {
-          if (scroll.maxValue > 0) add(Hint(Action.Down, "Scroll"))
+          if (scroll.maxValue > 0) add(Hint(Action.Down, "Scroll", axis = true))
           add(Hint(Action.Search, "Search"))
           add(Hint(Action.Back, "Back"))
         },

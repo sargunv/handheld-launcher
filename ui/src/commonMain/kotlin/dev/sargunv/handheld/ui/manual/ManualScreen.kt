@@ -93,7 +93,7 @@ internal fun ManualScreen(state: AppState, screen: Screen.Manual) {
           if (reader.isOpen) {
             add(Hint(Action.NextShelf, "Page"))
             add(Hint(Action.Confirm, if (reader.zoomed) "Fit page" else "Zoom"))
-            if (reader.zoomed) add(Hint(Action.Down, "Scroll"))
+            if (reader.zoomed) add(Hint(Action.Down, "Scroll", axis = true))
           }
           add(Hint(Action.Search, "Search"))
           add(Hint(Action.Back, "Back"))

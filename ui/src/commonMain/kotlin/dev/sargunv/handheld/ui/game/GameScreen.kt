@@ -221,7 +221,7 @@ internal fun GameScreen(state: AppState, screen: Screen.Game) {
           buildList {
             if (primary?.isAction == true) add(Hint(Action.Confirm, primary.hint))
             if (hasMenu) add(Hint(Action.Menu, "Menu"))
-            if (sections.maxValue > 0) add(Hint(Action.Down, "Scroll"))
+            if (sections.maxValue > 0) add(Hint(Action.Down, "Scroll", axis = true))
             if (!gameBusy) add(Hint(Action.Search, "Search"))
             add(Hint(Action.Back, "Back"))
           },
