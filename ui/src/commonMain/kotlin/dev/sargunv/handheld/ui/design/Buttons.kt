@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -104,7 +105,7 @@ fun TouchButton(
       .then(if (tag != null) Modifier.testTag(tag) else Modifier)
       .touchOnly(onTap = onTap)
       .background(if (primary) colors.ink else colors.raised, Shapes.control)
-      .height(46.dp)
+      .height(TouchButtonHeight)
       .padding(horizontal = Space.xl),
     contentAlignment = Alignment.Center,
   ) {
@@ -116,5 +117,18 @@ fun TouchButton(
     )
   }
 }
+
+/** A quiet stand-in for a [TouchButton] that isn't known yet, at its size. */
+@Composable
+fun PlaceholderTouchButton(modifier: Modifier = Modifier) {
+  Box(
+    modifier
+      .clearAndSetSemantics {}
+      .height(TouchButtonHeight)
+      .background(Design.colors.line.copy(alpha = 0.6f), Shapes.control),
+  )
+}
+
+private val TouchButtonHeight = 46.dp
 
 internal val ControlHeight = 44.dp

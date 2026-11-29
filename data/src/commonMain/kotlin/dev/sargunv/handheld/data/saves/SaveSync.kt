@@ -196,6 +196,25 @@ class SaveSync(
       .flowOn(Dispatchers.IO)
       .distinctUntilChanged()
 
+  /**
+   * What [statuses] says for each ROM with a save status, by ROM id, read again after each sync.
+   */
+  fun statuses(): Flow<Map<Long, List<SaveStatus>>> =
+    statusWrites
+      .map {
+        File(records, STATUS_FOLDER)
+          .listFiles { file -> file.extension == "json" }
+          .orEmpty()
+          .mapNotNull { file ->
+            val romId = file.name.substringBefore('-').toLongOrNull() ?: return@mapNotNull null
+            JsonFile(file, StoredStatus.serializer()).read()?.toStatus()?.let { romId to it }
+          }
+          .groupBy({ it.first }, { it.second })
+          .mapValues { (_, statuses) -> statuses.sortedByDescending { it.checkedAt } }
+      }
+      .flowOn(Dispatchers.IO)
+      .distinctUntilChanged()
+
   /** Runs [block], a call for [game], and notes how it ended, or that it failed. */
   private suspend fun <T : SaveSyncResult> tracked(game: GameSave, block: suspend () -> T): T {
     val result =

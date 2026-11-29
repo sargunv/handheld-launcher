@@ -2,15 +2,20 @@ package dev.sargunv.handheld.ui.library
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.settings.GridView
@@ -20,16 +25,31 @@ import dev.sargunv.handheld.data.settings.LibrarySort
 import dev.sargunv.handheld.data.settings.LibraryTab
 import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.CollectionKind
+import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.domain.Rom
+import dev.sargunv.handheld.ui.navigation.Navigator
 import dev.sargunv.handheld.ui.places.AppState
+import dev.sargunv.handheld.ui.places.Description
+import dev.sargunv.handheld.ui.places.FocusRest
+import dev.sargunv.handheld.ui.places.Focused
+import dev.sargunv.handheld.ui.places.descriptionOf
+import dev.sargunv.handheld.ui.places.key
+import dev.sargunv.handheld.ui.places.rested
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Where a shelf's games were opened from, which Back on them returns to. */
@@ -86,11 +106,20 @@ internal class GridGames(
 }
 
 /**
- * What Library shows, which its upper and lower screens share: the shelves of [tab], and the grid
- * of games on it or on the shelf open over it, from [data] while [load] runs.
+ * The Library's state holder, which its upper and lower screens share: the shelves of [tab], the
+ * grid of games on it or on the shelf open over it, the focused item, and its description.
+ *
+ * It lives as long as the Places entry is on the back stack, which is the navigator's first and
+ * never leaves it, in the store the [Navigator] keeps for that entry. So it keeps loading while
+ * another place or a screen over the places shows, and the Library comes back as it was. Both
+ * screens get it with [libraryModel], and [AppState] with [AppState.libraryView].
+ *
+ * The upper screen reads its state as snapshot state. The lower screen reads [description], a
+ * [StateFlow] of the focused item's description once focus has rested on it for [FocusRest].
  */
 @Stable
-class LibraryState internal constructor(private val data: HandheldData) {
+class LibraryModel internal constructor(private val data: HandheldData, scope: CoroutineScope) :
+  ViewModel(scope) {
   private var shownTab by mutableStateOf(data.settings.settings.value.library.tab)
 
   /** The tab that shows, which stays between launches. */
@@ -131,10 +160,13 @@ class LibraryState internal constructor(private val data: HandheldData) {
   private var platforms: List<Platform>? by mutableStateOf(null)
   private var romPlatforms: Map<Long, Long>? by mutableStateOf(null)
   private var collectionRoms: Map<Pair<CollectionKind, Long>, Set<Long>>? by mutableStateOf(null)
-  private var statuses: Map<Long, RomStatus>? by mutableStateOf(null)
+  // The data layer's hot state, from its current values, so a new holder starts from them.
+  private var statuses: Map<Long, RomStatus>? by mutableStateOf(data.statuses.value)
   private var local: List<LocalGame>? by mutableStateOf(null)
-  private var platformSummaries: List<ShelfSummary>? by mutableStateOf(null)
-  private var collectionSummaries: List<ShelfSummary>? by mutableStateOf(null)
+  private var platformSummaries: List<ShelfSummary>? by
+    mutableStateOf(data.shelves.platforms.value?.let(::platformSummaries))
+  private var collectionSummaries: List<ShelfSummary>? by
+    mutableStateOf(data.shelves.collections.value?.let(::collectionSummaries))
 
   /** The ROMs of the last source to load. */
   private var loaded: LoadedRoms? by mutableStateOf(null)
@@ -240,24 +272,72 @@ class LibraryState internal constructor(private val data: HandheldData) {
     )
   }
 
+  /** The key of the game that last had focus in a grid, which stays while a dialog has focus. */
+  private var focusedGame: GameKey? by mutableStateOf(null)
+
+  /** Notes that the game [key] has focus. */
+  internal fun focusGame(key: GameKey) {
+    focusedGame = key
+  }
+
+  /**
+   * What has focus, as the lower screen describes it: the focused game while a grid shows it, or on
+   * a tab of platforms or collections the focused one, or inside one, that one until a game has
+   * focus.
+   */
+  internal val focused: Focused? by derivedStateOf {
+    val game = focusedGame?.let { key -> grid?.shown?.find { it.key == key } }
+    val shelf = shelfSummary?.shelf?.takeIf { source == null || openedFrom != null }
+    when {
+      source != null && game != null -> Focused.OnGame(game)
+      shelf is LibraryShelf.OfPlatform -> Focused.OnPlatform(shelf.platform)
+      shelf is LibraryShelf.OfCollection -> Focused.OnCollection(shelf.collection)
+      else -> null
+    }
+  }
+
+  /** The description of what has [focused], once focus has rested on it. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  internal val description: StateFlow<Description> = snapshotFlow {
+    focused
+  }
+    .rested(keyOf = { it?.key })
+    .flatMapLatest { data.descriptionOf(it) }
+    .stateIn(viewModelScope, SharingStarted.Eagerly, Description.None)
+
+  init {
+    viewModelScope.launch { load() }
+  }
+
   /** Keeps what Library shows up to date with [data]. It runs until cancelled. */
-  internal suspend fun load() = coroutineScope {
+  private suspend fun load() = coroutineScope {
     val cache = data.library
     launch { data.settings.settings.collect { settings = it.library } }
     launch { cache.platforms().collect { platforms = it } }
-    launch { data.shelves.platforms().collect { platformSummaries = platformSummaries(it) } }
     launch {
-      data.shelves.collections().collect { collectionSummaries = collectionSummaries(it) }
+      data.shelves.platforms.filterNotNull().collect { platformSummaries = platformSummaries(it) }
+    }
+    launch {
+      data.shelves.collections.filterNotNull().collect {
+        collectionSummaries = collectionSummaries(it)
+      }
     }
     launch { cache.romPlatforms().collect { romPlatforms = it } }
     launch { cache.collectionRoms().collect { collectionRoms = it } }
-    launch { data.downloads.statuses().collect { statuses = it } }
+    launch { data.statuses.filterNotNull().collect { statuses = it } }
     launch { data.games.localGames().collect { local = it } }
     snapshotFlow { source }
       .distinctUntilChangedBy { it?.key }
       .collectLatest { source ->
         if (source != null) romsOf(source).collect { loaded = LoadedRoms(source.key, it) }
       }
+  }
+
+  companion object {
+    /** Makes the [state]'s Library holder. */
+    internal fun factory(state: AppState) = viewModelFactory {
+      initializer { LibraryModel(state.data, state.holderScope()) }
+    }
   }
 
   private fun romsOf(source: GridSource): Flow<List<Rom>> {
@@ -274,6 +354,11 @@ class LibraryState internal constructor(private val data: HandheldData) {
   }
 }
 
+/** The Library's holder, from the current entry's store, as [AppState.libraryView] gets it. */
+@Composable
+internal fun libraryModel(state: AppState): LibraryModel =
+  viewModel(factory = remember(state) { LibraryModel.factory(state) })
+
 /** The [roms] of the grid source with the key [source]. */
 private class LoadedRoms(val source: String, val roms: List<Rom>)
 
@@ -284,8 +369,7 @@ private class LoadedRoms(val source: String, val roms: List<Rom>)
  */
 @Composable
 internal fun LibraryPlace(state: AppState) {
-  val view = state.libraryView
-  LaunchedEffect(view) { view.load() }
+  val view = libraryModel(state)
   // Each grid of games, sort and filter keeps its own focus and scroll position.
   val gridStates = rememberSaveableStateHolder()
   when (val source = view.source) {

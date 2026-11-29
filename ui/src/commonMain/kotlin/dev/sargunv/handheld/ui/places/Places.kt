@@ -33,6 +33,7 @@ import dev.sargunv.handheld.ui.game.OpenWithScope
 import dev.sargunv.handheld.ui.game.OpenWithScreen
 import dev.sargunv.handheld.ui.game.OpenWithSecondary
 import dev.sargunv.handheld.ui.home.HomePlace
+import dev.sargunv.handheld.ui.home.HomeSecondary
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.library.LibraryPlace
@@ -41,6 +42,7 @@ import dev.sargunv.handheld.ui.library.progress
 import dev.sargunv.handheld.ui.manual.ManualScreen
 import dev.sargunv.handheld.ui.manual.ManualSecondary
 import dev.sargunv.handheld.ui.navigation.BackHandler
+import dev.sargunv.handheld.ui.navigation.HoldersOf
 import dev.sargunv.handheld.ui.navigation.NavigationHost
 import dev.sargunv.handheld.ui.saves.SaveHistoryScreen
 import dev.sargunv.handheld.ui.search.SearchScreen
@@ -66,6 +68,7 @@ fun MainPrimary(state: AppState) {
   var homeStart by rememberSaveable { mutableIntStateOf(0) }
   LaunchedEffect(state, places) {
     state.homeStarts.collect {
+      state.home.startOver()
       places.removeState(homeKey(homeStart))
       homeStart++
       state.navigator.backToStart()
@@ -99,11 +102,21 @@ fun MainPrimary(state: AppState) {
   }
 }
 
-/** The signed-in app's bottom screen: it describes the focused item. */
+/**
+ * The signed-in app's bottom screen: it describes the focused item. It's a composition of its own,
+ * on its own display on a handheld with two, so it reads the current entry's holders from the
+ * navigator, the same ones the upper screen has.
+ */
 @Composable
 fun MainSecondary(state: AppState) {
-  LowerPage {
-    when (val screen = state.navigator.current) {
+  val screen = state.navigator.current
+  HoldersOf(state.navigator, screen) { LowerScreen(state, screen) }
+}
+
+@Composable
+private fun LowerScreen(state: AppState, screen: Screen) {
+  LowerPage(Modifier.testTag(LOWER_SCREEN)) {
+    when (screen) {
       is Screen.Game -> GameSecondary(state, screen)
       is Screen.OpenWith -> OpenWithSecondary(state, screen)
       is Screen.Details -> DetailsSecondary(state, screen)
@@ -112,16 +125,26 @@ fun MainSecondary(state: AppState) {
       is Screen.SaveHistory -> GameSecondary(state, Screen.Game(screen.romId, screen.title))
       Screen.About -> AboutSecondary(state)
       is Screen.Licence -> AboutSecondary(state, screen.componentId)
-      Screen.Search -> FocusedDescription(state, state.focused)
+      Screen.Search -> FocusedGameDescription(state)
       Screen.Places ->
         when (state.place) {
           Place.Downloads -> DownloadsSecondary(state)
           Place.Library -> LibrarySecondary(state)
           Place.Settings -> SettingsSecondary(state)
-          Place.Home -> FocusedDescription(state, state.focused)
+          Place.Home -> HomeSecondary(state)
         }
     }
   }
+}
+
+/** The lower screen's tag, which tools find it by. */
+internal const val LOWER_SCREEN = "lower"
+
+/** The description of the game [AppState.focused] names, on a screen without a holder yet. */
+@Composable
+private fun FocusedGameDescription(state: AppState) {
+  val game = (state.focused as? Focused.OnGame)?.game ?: return
+  Description(state, rememberGameDescription(state, game))
 }
 
 /**

@@ -1,6 +1,7 @@
 package dev.sargunv.handheld.data.library
 
 import dev.sargunv.handheld.data.saves.SaveStatus
+import dev.sargunv.handheld.domain.GameKey
 import kotlin.time.Instant
 
 /**
@@ -24,3 +25,27 @@ data class GameRecord(
 /** The later of two times, either of which may be missing. */
 internal fun latest(a: Instant?, b: Instant?): Instant? =
   if (a == null) b else if (b == null) a else maxOf(a, b)
+
+/**
+ * The player's record with every game, from what's in memory: when the server last said each ROM
+ * was played ([server]), when each game was last played on this device ([device]), and each ROM's
+ * save statuses ([saves]). Looking a game up starts no query, so a screen can describe any game the
+ * moment it has focus.
+ */
+data class GameRecords(
+  private val server: Map<Long, Instant>,
+  private val device: Map<GameKey, Instant>,
+  private val saves: Map<Long, List<SaveStatus>>,
+) {
+  /** The player's record with [game]. */
+  operator fun get(game: GameKey): GameRecord =
+    when (game) {
+      is GameKey.Romm ->
+        GameRecord(
+          latest(server[game.romId], device[game]),
+          saves[game.romId].orEmpty(),
+          savesSync = true,
+        )
+      is GameKey.Local -> GameRecord(device[game], emptyList(), savesSync = false)
+    }
+}

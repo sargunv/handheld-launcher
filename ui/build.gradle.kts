@@ -21,6 +21,8 @@ kotlin {
       implementation(libs.compose.components.resources)
       implementation(libs.navigation3.ui)
       implementation(libs.navigationevent.compose)
+      implementation(libs.lifecycle.viewmodel.compose)
+      implementation(libs.lifecycle.runtime.compose)
       implementation(libs.coil.compose)
       implementation(libs.coil.network.ktor3)
       implementation(libs.aboutlibraries.core)

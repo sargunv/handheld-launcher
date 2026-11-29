@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -23,10 +22,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sargunv.handheld.data.downloads.RomStatus
-import dev.sargunv.handheld.data.library.CollectionShelf
-import dev.sargunv.handheld.data.library.PlatformShelf
 import dev.sargunv.handheld.data.romm.SyncStatus
 import dev.sargunv.handheld.data.settings.HomeSettings
 import dev.sargunv.handheld.data.settings.HomeShelf
@@ -64,35 +63,11 @@ import dev.sargunv.handheld.ui.places.Screen
 import dev.sargunv.handheld.ui.places.coverArt
 import dev.sargunv.handheld.ui.places.coverDescription
 import dev.sargunv.handheld.ui.places.coverMark
-import dev.sargunv.handheld.ui.places.describes
 import dev.sargunv.handheld.ui.places.gameCount
 import dev.sargunv.handheld.ui.places.gameFacts
 import dev.sargunv.handheld.ui.places.label
 import dev.sargunv.handheld.ui.places.onDeviceCount
 import dev.sargunv.handheld.ui.places.platformName
-import dev.sargunv.handheld.ui.places.rememberPlatformNames
-
-/** How many games a shelf of games holds. */
-private const val SHELF_SIZE = 20
-
-/** What Home shows: the shelves' contents, as the library cache last had them. */
-private class HomeShelves(
-  val played: List<LibraryGame>,
-  val platforms: List<PlatformShelf>,
-  val collections: List<CollectionShelf>,
-  val added: List<LibraryGame>,
-) {
-  fun isEmpty(shelf: HomeShelf) =
-    when (shelf) {
-      HomeShelf.RecentlyPlayed -> played.isEmpty()
-      HomeShelf.Platforms -> platforms.isEmpty()
-      HomeShelf.Collections -> collections.isEmpty()
-      HomeShelf.RecentlyAdded -> added.isEmpty()
-    }
-
-  val hasGames: Boolean
-    get() = HomeShelf.entries.any { !isEmpty(it) }
-}
 
 /**
  * Home: the shelves in the order the player set, Recently played first by default, its first game
@@ -106,15 +81,12 @@ private class HomeShelves(
 @Composable
 internal fun HomePlace(state: AppState) {
   val data = state.data
-  val library = data.library
-  val sync by data.romm.sync.collectAsState()
-  val played by remember(data) { data.recentlyPlayed(SHELF_SIZE) }.collectAsState(null)
-  val added by remember(library) { library.recentlyAdded(SHELF_SIZE) }.collectAsState(null)
-  val platforms by remember(data) { data.shelves.platforms() }.collectAsState(null)
-  val collections by remember(data) { data.shelves.collections() }.collectAsState(null)
-  val statuses by remember(data) { data.downloads.statuses() }.collectAsState(emptyMap())
-  val names = rememberPlatformNames(state)
-  val settings = data.settings.settings.collectAsState().value.home
+  val home = homeModel(state)
+  val sync by data.romm.sync.collectAsStateWithLifecycle()
+  val loadedShelves by home.shelves.collectAsStateWithLifecycle()
+  val statuses = data.statuses.collectAsStateWithLifecycle().value.orEmpty()
+  val names = data.platformNames.collectAsStateWithLifecycle().value.orEmpty()
+  val settings = data.settings.settings.collectAsStateWithLifecycle().value.home
   // Outlives the menus, which start work that ends after they close.
   val scope = rememberCoroutineScope()
   var menuFor by remember { mutableStateOf<Focused?>(null) }
@@ -124,14 +96,8 @@ internal fun HomePlace(state: AppState) {
   var opened by rememberSaveable { mutableStateOf(false) }
   var landedOn by remember { mutableStateOf<Focused?>(null) }
 
-  val shelves =
-    HomeShelves(
-      played ?: emptyList(),
-      platforms ?: emptyList(),
-      collections ?: emptyList(),
-      added ?: emptyList(),
-    )
-  val loaded = played != null && added != null && platforms != null && collections != null
+  val shelves = loadedShelves ?: HomeShelves(emptyList(), emptyList(), emptyList(), emptyList())
+  val loaded = loadedShelves != null
   // The first sync fills the cache a piece at a time, so Home waits for all of it, with the
   // first game played there to take focus.
   val waiting =
@@ -140,7 +106,7 @@ internal fun HomePlace(state: AppState) {
       (!shelves.hasGames && (sync == SyncStatus.NotStarted || sync == SyncStatus.Syncing))
   val shown = settings.visible.filterNot(shelves::isEmpty)
   val firstPlayed = shelves.played.firstOrNull()?.let { gameKey(HomeShelf.RecentlyPlayed, it) }
-  val focused = state.focused
+  val focused by home.focused.collectAsStateWithLifecycle()
   val hasItem = !waiting && focused != null && shown.isNotEmpty()
 
   fun openGame(game: LibraryGame) {
@@ -186,7 +152,7 @@ internal fun HomePlace(state: AppState) {
               }
             shown.isEmpty() -> EmptyState("All shelves off", detail = "Home options")
             else ->
-              Shelves(state, shown, shelves, statuses, names, ::openGame) { tab, shelfKey ->
+              Shelves(home, shown, shelves, statuses, names, ::openGame) { tab, shelfKey ->
                 state.openShelf(tab, shelfKey, OpenedFrom.Home)
               }
           }
@@ -222,7 +188,7 @@ private fun gameKey(shelf: HomeShelf, game: LibraryGame): String =
 /** The [shown] shelves, each in a row that scrolls sideways, under one another. */
 @Composable
 private fun Shelves(
-  state: AppState,
+  home: HomeModel,
   shown: List<HomeShelf>,
   shelves: HomeShelves,
   statuses: Map<Long, RomStatus>,
@@ -251,7 +217,7 @@ private fun Shelves(
                     gameKey(shelf, game),
                     coverArt(game, platform),
                     metrics.shelfCoverHeight,
-                    Modifier.describes(state, Focused.OnGame(game)),
+                    Modifier.onFocused { home.focus(HomeItem.Game(shelf, game.key)) },
                     facts = gameFacts(game, platform),
                     mark = coverMark(game, status),
                     description = coverDescription(game, status),
@@ -267,8 +233,9 @@ private fun Shelves(
                     key,
                     platform.name,
                     platform.slug,
-                    Modifier.width(metrics.tileWidth)
-                      .describes(state, Focused.OnPlatform(platform)),
+                    Modifier.width(metrics.tileWidth).onFocused {
+                      home.focus(HomeItem.Platform(platform.id))
+                    },
                     facts = shelfFacts(shelf.games, shelf.onDevice),
                     art = platform.artUrl,
                     onConfirm = { onOpenShelf(LibraryTab.Platforms, key) },
@@ -282,8 +249,9 @@ private fun Shelves(
                   CollectionTile(
                     key,
                     collection.name,
-                    Modifier.width(metrics.tileWidth)
-                      .describes(state, Focused.OnCollection(collection)),
+                    Modifier.width(metrics.tileWidth).onFocused {
+                      home.focus(HomeItem.Collection(collection.kind, collection.id))
+                    },
                     facts = shelfFacts(shelf.games, shelf.onDevice),
                     onConfirm = { onOpenShelf(LibraryTab.Collections, key) },
                   )
@@ -294,6 +262,11 @@ private fun Shelves(
       }
     }
   }
+}
+
+/** Calls [action] each time this item takes focus. */
+private fun Modifier.onFocused(action: () -> Unit) = onFocusChanged {
+  if (it.isFocused) action()
 }
 
 private fun shelfFacts(games: Int, onDevice: Int) =

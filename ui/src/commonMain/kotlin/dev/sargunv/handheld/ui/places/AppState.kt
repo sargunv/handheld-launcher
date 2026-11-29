@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModelProvider
 import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.romm.RommAccount
 import dev.sargunv.handheld.data.romm.RommState
@@ -11,28 +12,69 @@ import dev.sargunv.handheld.data.settings.LibraryTab
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.ui.AppPlatform
 import dev.sargunv.handheld.ui.achievements.RetroAchievementsState
-import dev.sargunv.handheld.ui.library.LibraryState
+import dev.sargunv.handheld.ui.home.HomeModel
+import dev.sargunv.handheld.ui.library.LibraryModel
 import dev.sargunv.handheld.ui.library.OpenedFrom
 import dev.sargunv.handheld.ui.manual.ManualReaderState
 import dev.sargunv.handheld.ui.navigation.Navigator
 import dev.sargunv.handheld.ui.settings.SettingsView
 import dev.sargunv.handheld.ui.signin.SignInState
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 
-/** What the app's two screens show, over [data] and [platform]. */
+/**
+ * What the app's two screens show, over [data] and [platform], for as long as the app's window
+ * shows: the navigation, the place shown, the sign-in, and what else really is app-wide.
+ *
+ * Each screen's own state is in its holder, which the [navigator] keeps for the screen's back stack
+ * entry. The holders do their work in scopes on [holderContext], the UI's dispatcher.
+ */
 @Stable
-class AppState(val data: HandheldData, val platform: AppPlatform) {
+class AppState(
+  val data: HandheldData,
+  val platform: AppPlatform,
+  private val holderContext: CoroutineContext = Dispatchers.Main.immediate,
+) {
   /** The RetroAchievements sign-in's fields, on platforms whose games can earn achievements. */
   val retroAchievements: RetroAchievementsState? =
     platform.retroAchievements?.let(::RetroAchievementsState)
 
   val navigator = Navigator<Screen>(Screen.Places)
   var place: Place by mutableStateOf(Place.Home)
+
+  /**
+   * The focused item on the screens that don't keep it in a holder yet: Search, Downloads and
+   * About. Home and the Library keep theirs in their holders.
+   */
   var focused: Focused? by mutableStateOf(null)
 
-  val libraryView = LibraryState(data)
+  /** A new scope for a holder, which the holder cancels when it's cleared. */
+  internal fun holderScope(): CoroutineScope = CoroutineScope(holderContext + SupervisorJob())
+
+  /**
+   * The Library's holder, in the store of the Places entry, which is the back stack's first and
+   * never leaves it. The Library's screens get the same one with `libraryModel`.
+   */
+  internal val libraryView: LibraryModel
+    get() =
+      ViewModelProvider.create(
+          navigator.owner(Navigator.contentKey(Screen.Places)),
+          LibraryModel.factory(this),
+        )[LibraryModel::class]
+
+  /** Home's holder, in the Places entry's store, as Home's screens get it with `homeModel`. */
+  internal val home: HomeModel
+    get() =
+      ViewModelProvider.create(
+          navigator.owner(Navigator.contentKey(Screen.Places)),
+          HomeModel.factory(this),
+        )[HomeModel::class]
+
   val settingsView = SettingsView()
 
   /**

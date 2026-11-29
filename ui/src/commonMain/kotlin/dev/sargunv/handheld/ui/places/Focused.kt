@@ -25,9 +25,20 @@ sealed interface Focused {
   data class OnComponent(val library: Library) : Focused
 }
 
+/** What tells the focused item apart from others, as one item stays one across syncs. */
+internal val Focused.key: Any
+  get() =
+    when (this) {
+      is Focused.OnGame -> game.key
+      is Focused.OnPlatform -> platform.id
+      is Focused.OnCollection -> collection.kind to collection.id
+      is Focused.OnComponent -> library.uniqueId
+    }
+
 /**
- * Has the lower screen describe [focused] while this item has focus, and while a dialog or screen
- * over it holds focus instead. It stops when focus moves to another item, or this one goes away.
+ * Has the lower screen describe [focused], through [AppState.focused], while this item has focus,
+ * and while a dialog or screen over it holds focus instead. It stops when focus moves to another
+ * item, or this one goes away.
  */
 fun Modifier.describes(state: AppState, focused: Focused): Modifier =
   this then DescribesElement(state, focused)

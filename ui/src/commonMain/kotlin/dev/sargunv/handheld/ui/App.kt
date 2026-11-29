@@ -1,11 +1,13 @@
 package dev.sargunv.handheld.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import coil3.compose.setSingletonImageLoaderFactory
@@ -31,6 +33,7 @@ import dev.sargunv.handheld.ui.places.signedIn
 import dev.sargunv.handheld.ui.signin.SignInPrimary
 import dev.sargunv.handheld.ui.signin.SignInSecondary
 import java.io.File
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
@@ -72,7 +75,13 @@ fun App(
 ) {
   setSingletonImageLoaderFactory { context -> coverImageLoader(context, coverCacheDir) }
   val settings by data.settings.settings.collectAsState()
-  val state = remember(data, platform) { AppState(data, platform) }
+  // The screens' holders work on the composition's dispatcher: the UI's.
+  val effects = rememberCoroutineScope()
+  val state =
+    remember(data, platform) {
+      AppState(data, platform, effects.coroutineContext.minusKey(Job))
+    }
+  DisposableEffect(state) { onDispose { state.navigator.clear() } }
   val signedIn = data.romm.state.collectAsState().value.signedIn
   LaunchedEffect(openRequests, state) {
     openRequests.collectLatest { target ->

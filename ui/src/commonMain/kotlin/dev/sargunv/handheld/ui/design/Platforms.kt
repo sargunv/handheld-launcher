@@ -16,6 +16,9 @@ data class PlatformLook(val tone: Color, val boxAspect: Float, val shortName: St
 
     /** The look of [platform], or [Neutral]. */
     fun of(platform: PlatformSlug?): PlatformLook = platform?.let { Looks[it.value] } ?: Neutral
+
+    /** The widest box shape of any platform's, width over height. */
+    val widestBox: Float by lazy { Looks.values.maxOf { it.boxAspect } }
   }
 }
 

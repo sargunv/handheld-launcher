@@ -146,6 +146,21 @@ fun Cover(
   }
 }
 
+/**
+ * A [Cover] in a slot of fixed size: [height] high, and as wide as the widest box of any platform
+ * at that height, with the cover centered in it. What's laid out beside it stays put whatever shape
+ * the art turns out to be, and whether or not it has loaded.
+ */
+@Composable
+fun CoverSlot(art: CoverArt, height: Dp, modifier: Modifier = Modifier, mark: CoverMark? = null) {
+  Box(
+    modifier.size(height * PlatformLook.widestBox, height),
+    contentAlignment = Alignment.Center,
+  ) {
+    Cover(art, height, mark = mark)
+  }
+}
+
 /** Sizes a cover: [height] high at [aspect], narrower and shorter when the room is narrower. */
 private fun Modifier.coverSize(aspect: Float, height: Dp) = layout { measurable, constraints ->
   var h = height.roundToPx().coerceAtMost(constraints.maxHeight)
