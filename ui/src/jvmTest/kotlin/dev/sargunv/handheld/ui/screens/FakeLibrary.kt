@@ -8,7 +8,9 @@ import kotlin.time.Instant
 
 /**
  * The library the screens show: a RomM server's platforms, games and collections, like a player's,
- * with box art for the games the catalog has covers of and made covers for the rest.
+ * with box art for the games the catalog has covers of and made covers for the rest. RomM's
+ * pictures of the platforms' hardware are there for all but the Super Famicom, so its tile shows
+ * what a platform without one does.
  */
 internal object FakeLibrary {
   val platforms =
@@ -479,9 +481,10 @@ internal fun FakeCollection.json() =
   "is_favorite": $favorite, "user_id": 1, "owner_username": "player",
   "created_at": "2024-01-01T00:00:00+00:00", "updated_at": "2024-01-01T00:00:00+00:00"}"""
 
-/** Where the fake server keeps covers and screenshots, below its root. */
+/** Where the fake server keeps covers, screenshots and its platforms' pictures, below its root. */
 internal const val CoversPath = "assets/covers"
 internal const val ScreenshotsPath = "assets/screenshots"
+internal const val PlatformsPath = "assets/platforms"
 
 /** The URL prefix of the fake server's assets. */
 internal val AssetsUrl = "$TestServer/assets/"

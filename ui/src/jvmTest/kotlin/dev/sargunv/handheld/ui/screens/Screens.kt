@@ -181,7 +181,8 @@ private fun manifest(rendered: List<Rendered>): String =
 /**
  * Makes images load and decode on the thread that renders, as each frame asks for them, so a frame
  * draws every image that's there once the app is idle. Images come from the fake server's assets,
- * which are the catalog's covers and screenshots made for the games; nothing goes to the network.
+ * which are the catalog's covers and platform pictures, and screenshots made for the games; nothing
+ * goes to the network.
  */
 private fun installImageLoader() {
   val assets = Files.createTempDirectory("handheld-screens-assets").toFile()
@@ -213,6 +214,8 @@ private class FakeAssets(private val screenshots: File) : Interceptor {
     return when (path.substringBeforeLast('/')) {
       CoversPath.removePrefix("assets/") ->
         javaClass.classLoader.getResource("catalog/$name")?.let { File(it.toURI()) }
+      PlatformsPath.removePrefix("assets/") ->
+        javaClass.classLoader.getResource("catalog/platforms/$name")?.let { File(it.toURI()) }
       ScreenshotsPath.removePrefix("assets/") ->
         File(screenshots, name).takeIf { it.exists() } ?: screenshot(name)
       else -> null

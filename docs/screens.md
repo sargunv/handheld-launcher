@@ -110,9 +110,10 @@ the first time.
 
 - **On device** and **All games** are grids of games. On device includes the
   games queued and downloading.
-- **Platforms** is a grid of platforms, each with its name, its number of games
-  and how many of them are on the device. **Collections** is the same for the
-  server's collections. Neither lists an empty one.
+- **Platforms** is a grid of platforms, each with a picture of its hardware, its
+  name, its number of games and how many of them are on the device.
+  **Collections** is the same for the server's collections. Neither lists an
+  empty one.
 
 A opens a platform's or collection's games. L and R move to the previous or next
 platform or collection, a shortcut that stops at the ends. B goes back to the

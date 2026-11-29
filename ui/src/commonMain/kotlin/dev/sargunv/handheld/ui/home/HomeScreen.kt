@@ -276,6 +276,7 @@ private fun Shelves(
                     Modifier.width(metrics.tileWidth)
                       .describes(state, Focused.OnPlatform(platform)),
                     facts = shelfFacts(shelf.games, shelf.onDevice),
+                    art = platform.artUrl,
                     onConfirm = { onOpenShelf(LibraryTab.Platforms, key) },
                   )
                 }

@@ -149,6 +149,7 @@ private fun ShelfTiles(
             shelf.platform.slug,
             modifier,
             facts = summary.facts,
+            art = shelf.platform.artUrl,
             description = summary.description,
             onConfirm = { onOpen(shelf) },
             onAction = onAction,
