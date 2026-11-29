@@ -237,7 +237,7 @@ class SessionActivity : ComponentActivity() {
     }
     if (menuOpen && state != null) {
       val layout = if (separate) DualScreenLayout.Separate else DualScreenLayout.Single
-      ActionInputRoot(launch.input, heldKeys, Modifier.exposeTestTags()) {
+      ActionInputRoot(heldKeys, Modifier.exposeTestTags()) {
         FocusRoot {
           Box(Modifier.fillMaxSize()) {
             DualScreen(

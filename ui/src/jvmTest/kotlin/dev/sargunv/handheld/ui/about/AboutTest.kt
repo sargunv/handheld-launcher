@@ -58,7 +58,7 @@ class AboutTest {
     press(Key.ButtonStart)
     awaitFocused("main:Home")
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
-    awaitFocused("settings:Controls")
+    awaitFocused("settings:RomM")
     repeat(6) { if (!isFocused("settings:About")) press(Key.DirectionDown) }
     onNodeWithTag("settings:About").assertIsFocused()
     press(Key.DirectionRight)

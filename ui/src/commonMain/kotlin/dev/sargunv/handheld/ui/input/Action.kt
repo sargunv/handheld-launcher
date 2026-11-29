@@ -1,8 +1,5 @@
 package dev.sargunv.handheld.ui.input
 
-import dev.sargunv.handheld.data.settings.ConfirmButton
-import dev.sargunv.handheld.data.settings.InputSettings
-
 /** What the player asked for, whatever button or key they used. Every screen speaks this. */
 enum class Action {
   Up,
@@ -49,7 +46,10 @@ enum class Direction {
   Right,
 }
 
-/** A gamepad button the app uses, named by the key code it sends. */
+/**
+ * A gamepad button the app uses, named by the key code it sends. Each device decides which physical
+ * button sends which code, so A confirms and B goes back wherever the device puts them.
+ */
 enum class PadButton {
   A,
   B,
@@ -66,10 +66,10 @@ enum class PadButton {
 }
 
 /** The action [button] performs, or null if it does nothing. */
-fun InputSettings.actionFor(button: PadButton): Action? =
+fun actionFor(button: PadButton): Action? =
   when (button) {
-    PadButton.A -> if (confirmButton == ConfirmButton.A) Action.Confirm else Action.Back
-    PadButton.B -> if (confirmButton == ConfirmButton.B) Action.Confirm else Action.Back
+    PadButton.A -> Action.Confirm
+    PadButton.B -> Action.Back
     PadButton.X -> Action.Menu
     PadButton.Y -> Action.Search
     PadButton.Select -> Action.Options
@@ -83,5 +83,5 @@ fun InputSettings.actionFor(button: PadButton): Action? =
   }
 
 /** The button that performs [action], or null when none does. */
-fun InputSettings.buttonFor(action: Action): PadButton? =
+fun buttonFor(action: Action): PadButton? =
   PadButton.entries.firstOrNull { actionFor(it) == action }

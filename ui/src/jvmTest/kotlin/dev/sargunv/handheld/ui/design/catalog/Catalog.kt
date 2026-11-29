@@ -13,7 +13,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Density
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
-import dev.sargunv.handheld.data.settings.InputSettings
 import dev.sargunv.handheld.ui.design.DesignScreen
 import dev.sargunv.handheld.ui.focus.FocusRoot
 import dev.sargunv.handheld.ui.focus.FocusScope
@@ -83,7 +82,7 @@ private fun CatalogScreen(
   content: @Composable BoxScope.() -> Unit,
 ) {
   val heldKeys = remember { HeldKeys() }
-  ActionInputRoot(InputSettings(), heldKeys) {
+  ActionInputRoot(heldKeys) {
     FocusRoot {
       DesignScreen(dark = dark, scale = scale) {
         FocusScope(Modifier.fillMaxSize(), initialFocus = initialFocus, content = content)

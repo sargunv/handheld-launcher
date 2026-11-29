@@ -26,7 +26,7 @@ import dev.sargunv.handheld.data.cache.LibraryCache
 import dev.sargunv.handheld.data.downloads.DownloadManager
 import dev.sargunv.handheld.data.downloads.StorageSettings
 import dev.sargunv.handheld.data.downloads.StorageTarget
-import dev.sargunv.handheld.data.settings.ConfirmButton
+import dev.sargunv.handheld.data.settings.AButtonPosition
 import dev.sargunv.handheld.data.settings.Settings
 import dev.sargunv.handheld.domain.launch.LaunchChoice
 import dev.sargunv.handheld.domain.platform.PlatformCatalog.GB
@@ -183,7 +183,7 @@ class SettingsTest {
     press(listOf(Key.ButtonA, Key.DirectionRight, Key.ButtonA))
     // The sign-in itself, not the request for Settings shown again over it.
     awaitFocused("address")
-    onNodeWithTag("settings:Controls").assertDoesNotExist()
+    onNodeWithTag("settings:About").assertDoesNotExist()
     assertNull(credentials.read())
     onNodeWithTag("address").assertContentDescriptionEquals("Server address: $TestServer")
   }
@@ -210,8 +210,8 @@ class SettingsTest {
   // Accessibility services move their own focus, so a section also opens when they activate it.
   @Test
   fun aSectionOpensWhenActivated() = runComposeUiTest {
-    launch(OpenTarget.Settings(SettingsSection.Controls))
-    awaitFocused("settings:Controls")
+    launch(OpenTarget.Settings(SettingsSection.RomM))
+    awaitFocused("settings:RomM")
     onNodeWithTag("settings:Emulators").performSemanticsAction(SemanticsActions.OnClick)
     awaitTag("settings:emulators:gb")
   }
@@ -225,8 +225,8 @@ class SettingsTest {
     press(Key.ButtonStart)
     awaitTag("main:Settings")
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
-    awaitTag("settings:Controls")
-    press(listOf(Key.DirectionDown, Key.DirectionRight))
+    awaitFocused("settings:RomM")
+    press(Key.DirectionRight)
     awaitTag("settings:romm:signInAgain")
     onNodeWithTag("settings:romm:signInAgain").assertTextEquals("Sign in again", "Sign-in refused")
     focusDownTo("settings:romm:signInAgain")
@@ -277,7 +277,9 @@ class SettingsTest {
     // What the resolver picks for the platform.
     onNodeWithTag("settings:emulators:gb").assertTextEquals("Game Boy", "Built-in · Gambatte")
 
-    press(listOf(Key.DirectionRight, Key.ButtonA))
+    press(Key.DirectionRight)
+    focusDownTo("settings:emulators:gb")
+    press(Key.ButtonA)
     awaitText("Open Game Boy games with")
     awaitText("Opens in Built-in · Gambatte")
     onNodeWithTag("openWith:rule").assertTextEquals("Game Boy default")
@@ -312,11 +314,11 @@ class SettingsTest {
     awaitTag("main:Settings")
     onNodeWithTag("main:Home").assertDoesNotExist()
     press(Key.ButtonA)
-    awaitTag("settings:Controls")
+    awaitFocused("settings:About")
     onNodeWithTag("settings:RomM").assertDoesNotExist()
     onNodeWithTag("settings:Emulators").assertDoesNotExist()
     // About opens over the sign-in too.
-    press(listOf(Key.DirectionDown, Key.DirectionRight))
+    press(Key.DirectionRight)
     awaitFocused("settings:about:version")
     focusDownTo("settings:about:open")
     press(Key.ButtonA)
@@ -325,7 +327,7 @@ class SettingsTest {
     awaitFocused("settings:about:open")
     // Back returns to the sign-in where it was.
     press(Key.ButtonB)
-    onNodeWithTag("settings:Controls").assertDoesNotExist()
+    onNodeWithTag("settings:About").assertDoesNotExist()
     awaitFocused("address")
   }
 
@@ -387,16 +389,16 @@ class SettingsTest {
   }
 
   @Test
-  fun theConfirmButtonSwaps() = runComposeUiTest {
-    launch(OpenTarget.Settings(SettingsSection.Controls))
-    awaitFocused("settings:Controls")
+  fun theAButtonPositionIsInEmulators() = runComposeUiTest {
+    launch(OpenTarget.Settings(SettingsSection.Emulators))
+    awaitFocused("settings:Emulators")
+    awaitTag("settings:emulators:gb")
     press(listOf(Key.DirectionRight, Key.ButtonA))
-    onNodeWithTag("settings:confirm").assertTextEquals("Confirm button", "B")
-    assertEquals(ConfirmButton.B, saved.input.confirmButton)
-    // Now B confirms, so it swaps them back.
-    press(Key.ButtonB)
-    onNodeWithTag("settings:confirm").assertTextEquals("Confirm button", "A")
-    assertEquals(ConfirmButton.A, saved.input.confirmButton)
+    onNodeWithTag("settings:aButton").assert(hasText("Right"))
+    assertEquals(AButtonPosition.East, saved.input.aButtonPosition)
+    press(Key.ButtonA)
+    onNodeWithTag("settings:aButton").assert(hasText("Bottom"))
+    assertEquals(AButtonPosition.South, saved.input.aButtonPosition)
   }
 
   private companion object {

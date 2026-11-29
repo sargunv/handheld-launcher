@@ -40,7 +40,6 @@ import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.downloads.StorageTarget
 import dev.sargunv.handheld.data.httpClient
 import dev.sargunv.handheld.data.romm.SyncStatus
-import dev.sargunv.handheld.data.settings.InputSettings
 import dev.sargunv.handheld.ui.App
 import dev.sargunv.handheld.ui.AppPlatform
 import dev.sargunv.handheld.ui.TestServer
@@ -279,7 +278,7 @@ internal fun Screens(
   secondary: @Composable () -> Unit,
 ) {
   val heldKeys = remember { HeldKeys() }
-  ActionInputRoot(InputSettings(), heldKeys, Modifier.trackHeldKeys(heldKeys)) {
+  ActionInputRoot(heldKeys, Modifier.trackHeldKeys(heldKeys)) {
     FocusRoot { DualScreen(layout, primary = primary, secondary = secondary) }
   }
 }

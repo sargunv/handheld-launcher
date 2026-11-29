@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import dev.sargunv.handheld.data.settings.InputSettings
 
 /**
  * Stands in for a window that keeps [heldKeys] up to date. Unlike a window, it only sees keys while
@@ -17,10 +16,7 @@ fun Modifier.trackHeldKeys(heldKeys: HeldKeys): Modifier = onPreviewKeyEvent {
 
 /** An [ActionInputRoot] whose held keys [trackHeldKeys] keeps up to date. */
 @Composable
-fun TestActionInputRoot(
-  settings: InputSettings = InputSettings(),
-  content: @Composable () -> Unit,
-) {
+fun TestActionInputRoot(content: @Composable () -> Unit) {
   val heldKeys = remember { HeldKeys() }
-  ActionInputRoot(settings, heldKeys, Modifier.trackHeldKeys(heldKeys), content)
+  ActionInputRoot(heldKeys, Modifier.trackHeldKeys(heldKeys), content)
 }

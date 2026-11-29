@@ -1,8 +1,6 @@
 package dev.sargunv.handheld.ui.input
 
 import androidx.compose.ui.input.key.Key
-import dev.sargunv.handheld.data.settings.ConfirmButton
-import dev.sargunv.handheld.data.settings.InputSettings
 
 /**
  * The pad button [key] stands for, or null if it isn't one. A desktop gamepad source delivers the
@@ -28,8 +26,8 @@ fun padButtonFor(key: Key): PadButton? =
 /**
  * The action a non-gamepad [key] performs, or null if it does nothing.
  *
- * A keyboard isn't a pad, so its keys mean actions directly and don't follow [ConfirmButton]. The
- * system back key (Android's back button, Escape on a keyboard) always goes back.
+ * A keyboard isn't a pad, so its keys mean actions directly: Enter and the d-pad's centre confirm,
+ * and the system back key (Android's back button, Escape on a keyboard) goes back.
  */
 fun keyActionFor(key: Key): Action? =
   when (key) {
@@ -50,6 +48,5 @@ fun keyActionFor(key: Key): Action? =
     else -> null
   }
 
-/** The action [key] performs under these settings, or null if it does nothing. */
-fun InputSettings.actionFor(key: Key): Action? =
-  padButtonFor(key)?.let(::actionFor) ?: keyActionFor(key)
+/** The action [key] performs, or null if it does nothing. */
+fun actionFor(key: Key): Action? = padButtonFor(key)?.let(::actionFor) ?: keyActionFor(key)

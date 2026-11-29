@@ -219,7 +219,6 @@ internal val Shots: List<Shot> =
       awaitText("Queue empty")
     },
     // Settings.
-    Shot("settings", "controls") { settings(SettingsSection.Controls) },
     Shot("settings", "romm") { settings(SettingsSection.RomM) },
     Shot("settings", "retroachievements") {
       settings(SettingsSection.RetroAchievements)

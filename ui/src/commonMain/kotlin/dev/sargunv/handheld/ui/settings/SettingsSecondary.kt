@@ -2,21 +2,16 @@ package dev.sargunv.handheld.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.sargunv.handheld.data.romm.RommAccount
-import dev.sargunv.handheld.data.settings.AButtonPosition
-import dev.sargunv.handheld.data.settings.InputSettings
 import dev.sargunv.handheld.ui.about.APP_LICENCE
 import dev.sargunv.handheld.ui.about.AppName
-import dev.sargunv.handheld.ui.design.ControllerPicture
 import dev.sargunv.handheld.ui.design.Fact
 import dev.sargunv.handheld.ui.design.FactList
 import dev.sargunv.handheld.ui.design.ProgressBar
@@ -42,7 +37,6 @@ internal fun SettingsSecondary(state: AppState) {
       role = TextRole.LowerTitle,
     )
     when (section) {
-      SettingsSection.Controls -> ControlsPicture(settings.input)
       SettingsSection.RomM -> RommPicture(state)
       SettingsSection.RetroAchievements -> RetroAchievementsPicture(state)
       SettingsSection.Emulators -> {
@@ -53,8 +47,10 @@ internal fun SettingsSecondary(state: AppState) {
             Fact("Close emulators", if (settings.closeEmulators) "On" else "Off").takeIf {
               state.platform.launcher.canCloseEmulators
             }
+          val aButton = Fact("A button position", settings.input.aButtonPosition.label)
           FactList(
-            listOfNotNull(close) + platforms.map { Fact(it.name, platformApp(it, settings, apps)) },
+            listOfNotNull(aButton, close) +
+              platforms.map { Fact(it.name, platformApp(it, settings, apps)) },
           )
         }
       }
@@ -82,30 +78,6 @@ internal fun SettingsSecondary(state: AppState) {
           ),
         )
     }
-  }
-}
-
-/** A controller with the button that confirms marked, where the A button sits. */
-@Composable
-private fun ControlsPicture(input: InputSettings) {
-  val confirm = input.confirmButton.label
-  Column(
-    Modifier.fillMaxWidth(),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(Space.l),
-  ) {
-    when (input.aButtonPosition) {
-      AButtonPosition.South ->
-        ControllerPicture("Y", "B", "A", "X", marked = confirm, markedLabel = "Confirm")
-      AButtonPosition.East ->
-        ControllerPicture("X", "A", "B", "Y", marked = confirm, markedLabel = "Confirm")
-    }
-    FactList(
-      listOf(
-        Fact("Confirm button", confirm),
-        Fact("A button position", input.aButtonPosition.label),
-      ),
-    )
   }
 }
 

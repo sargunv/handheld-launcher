@@ -41,7 +41,6 @@ import kotlinx.coroutines.channels.Channel
 
 /** The sections of Settings, in the order the page lists them. */
 enum class SettingsSection(val title: String) {
-  Controls("Controls"),
   RomM("RomM"),
   RetroAchievements("RetroAchievements"),
   Emulators("Emulators"),
@@ -54,13 +53,12 @@ enum class SettingsSection(val title: String) {
 }
 
 /**
- * The sections Settings offers: Controls and About, and the rest once [signedIn], with
- * RetroAchievements only on platforms that offer [achievements].
+ * The sections Settings offers: About, and the rest once [signedIn], with RetroAchievements only on
+ * platforms that offer [achievements].
  */
 internal fun settingsSections(signedIn: Boolean, achievements: Boolean): List<SettingsSection> =
   SettingsSection.entries.filter {
     when (it) {
-      SettingsSection.Controls,
       SettingsSection.About -> true
       SettingsSection.RetroAchievements -> signedIn && achievements
       SettingsSection.RomM,
@@ -73,7 +71,7 @@ internal fun settingsSections(signedIn: Boolean, achievements: Boolean): List<Se
 @Stable
 class SettingsView {
   /** The section last focused in the list or jumped to, which shows while it's offered. */
-  var section: SettingsSection by mutableStateOf(SettingsSection.Controls)
+  var section: SettingsSection by mutableStateOf(SettingsSection.RomM)
     internal set
 
   /**
@@ -167,7 +165,6 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
               walls = VerticalWalls,
             ) {
               when (section) {
-                SettingsSection.Controls -> controls(state, settings.input)
                 SettingsSection.RomM ->
                   (romm as? RommAccount)?.let { account ->
                     romm(state, account, sync, uploadAccess, open) {

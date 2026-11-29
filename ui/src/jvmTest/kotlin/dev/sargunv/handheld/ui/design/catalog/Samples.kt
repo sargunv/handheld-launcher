@@ -23,7 +23,6 @@ import dev.sargunv.handheld.domain.platform.PlatformSlug
 import dev.sargunv.handheld.ui.design.Button
 import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.ConfirmDialog
-import dev.sargunv.handheld.ui.design.ControllerPicture
 import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverArt
 import dev.sargunv.handheld.ui.design.CoverGrid
@@ -294,10 +293,9 @@ private fun SettingsSample() {
       Modifier.weight(1f).padding(vertical = Space.m),
       start = { modifier ->
         Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-          ListRow("section:controls", "Controls", selected = true, onConfirm = {})
           ListRow("section:romm", "RomM", onConfirm = {})
           ListRow("section:ra", "RetroAchievements", onConfirm = {})
-          ListRow("section:emulators", "Emulators", onConfirm = {})
+          ListRow("section:emulators", "Emulators", selected = true, onConfirm = {})
           ListRow("section:storage", "Storage", onConfirm = {})
           ListRow("section:about", "About", onConfirm = {})
         }
@@ -307,8 +305,13 @@ private fun SettingsSample() {
           modifier.verticalScroll(rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(Space.xxs),
         ) {
-          SettingRow("setting:confirm", "Confirm button", "A", onConfirm = {})
-          SettingRow("setting:abutton", "A button position", "Right", onConfirm = {})
+          SettingRow(
+            "setting:abutton",
+            "A button position",
+            "Right",
+            consequence = "For built-in games",
+            onConfirm = {},
+          )
           ToggleRow(
             "setting:hardcore",
             "Hardcore mode",
@@ -362,16 +365,13 @@ private fun SettingsLowerSample() {
     Modifier.fillMaxSize().padding(horizontal = Space.xxl, vertical = Space.xl),
     verticalArrangement = Arrangement.spacedBy(Space.l),
   ) {
-    Text("Controls", role = TextRole.LowerTitle)
-    ControllerPicture(
-      "X",
-      "A",
-      "B",
-      "Y",
-      Modifier.align(Alignment.CenterHorizontally),
-      marked = "B",
-      markedLabel = "Confirm",
+    Text("Emulators", role = TextRole.LowerTitle)
+    FactList(
+      listOf(
+        Fact("A button position", "Right"),
+        Fact("PlayStation 2", "ARMSX2"),
+        Fact("Game Boy Advance", "Built-in · mGBA"),
+      ),
     )
-    FactList(listOf(Fact("Confirm button", "B"), Fact("A button position", "Right")))
   }
 }
