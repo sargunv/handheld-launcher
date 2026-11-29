@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.focus.touchOnly
 import dev.sargunv.handheld.ui.input.Action
+import dev.sargunv.handheld.ui.input.buttonFor
 
 /** How much a button stands out. */
 enum class ButtonKind {
@@ -89,6 +90,8 @@ fun Button(
  * A button on the lower screen, for touch only: it never takes the controller's focus. A screen
  * reader can press it too.
  *
+ * @param hint the controller's button for the same action, shown beside the label so the player
+ *   learns it, when the upper screen has no hint for it. Only on a button that isn't [primary].
  * @param tag its test tag.
  */
 @Composable
@@ -97,18 +100,24 @@ fun TouchButton(
   onTap: () -> Unit,
   modifier: Modifier = Modifier,
   primary: Boolean = false,
+  hint: Action? = null,
   tag: String? = null,
 ) {
   val colors = Design.colors
-  Box(
+  Row(
     modifier
       .then(if (tag != null) Modifier.testTag(tag) else Modifier)
       .touchOnly(onTap = onTap)
       .background(if (primary) colors.ink else colors.raised, Shapes.control)
       .height(TouchButtonHeight)
       .padding(horizontal = Space.xl),
-    contentAlignment = Alignment.Center,
+    horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally),
+    verticalAlignment = Alignment.CenterVertically,
   ) {
+    hint
+      ?.takeUnless { primary }
+      ?.let(::buttonFor)
+      ?.let { ButtonGlyph(it, Modifier.clearAndSetSemantics {}) }
     Text(
       label,
       role = TextRole.ItemTitle,

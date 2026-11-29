@@ -1,20 +1,28 @@
 package dev.sargunv.handheld.ui.manual
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.TargetedFlingBehavior
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -30,20 +38,22 @@ import dev.sargunv.handheld.data.romm.RommException
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.design.EmptyState
-import dev.sargunv.handheld.ui.design.Picture
+import dev.sargunv.handheld.ui.design.ManualSheet
 import dev.sargunv.handheld.ui.labelled
 import java.io.File
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 
 /**
  * Where a [ManualReader] is in its manual: the page it shows, and whether it's zoomed to the page's
  * width. A screen that reads the manual with the controller calls [next], [previous], [toggleZoom]
- * and [scroll] from its actions; the reader itself answers touch. Keep one per manual to come back
- * to the same page.
+ * and [ManualScroll.scrollBy] from its actions; the reader itself answers touch. Keep one per
+ * manual to come back to the same page.
  */
 @Stable
 class ManualReaderState(initialPage: Int = 0) {
@@ -97,7 +107,8 @@ class ManualReaderState(initialPage: Int = 0) {
     zoomed = !zoomed
   }
 
-  private fun turnTo(target: Int) {
+  /** Turns to page [target], from 0, when the manual has it. */
+  fun turnTo(target: Int) {
     if (!isOpen || target !in 0 until pageCount || target == page) return
     page = target
   }
@@ -120,91 +131,86 @@ suspend fun HandheldData.manualOf(game: GameKey): GameManual? {
   return if (rom.manualUrl != null) GameManual(manuals, rom) else null
 }
 
+/**
+ * Where each zoomed page of one [ManualReader] is scrolled to. Two readers of the same manual share
+ * its page and zoom, but not their scroll, since their sizes differ, so each has its own. A page
+ * starts at its top each time it comes into view.
+ */
+@Stable
+class ManualScroll {
+  private val pages = mutableMapOf<Int, ScrollState>()
+
+  internal fun show(page: Int, scroll: ScrollState) {
+    pages[page] = scroll
+  }
+
+  internal fun hide(page: Int, scroll: ScrollState) {
+    pages.remove(page, scroll)
+  }
+
+  /** Scrolls [page], when it's zoomed and in view, by [pixels], down when positive. */
+  suspend fun scrollBy(page: Int, pixels: Float) {
+    pages[page]?.animateScrollBy(pixels)
+  }
+}
+
 /** What the reader shows of its manual. */
 private sealed interface ManualView {
   data object Loading : ManualView
 
-  /** Page [index] of [count], drawn as [bitmap]. */
-  data class Page(val bitmap: ImageBitmap, val index: Int, val count: Int, val zoomed: Boolean) :
-    ManualView
+  /** The manual is open, at [count] pages, with the [pages] near the reader's drawn. */
+  data class Open(val count: Int, val pages: Map<Int, DrawnPage>) : ManualView
 
   data class Failed(val reason: String) : ManualView
-
-  /** Past the last page. */
-  data object End : ManualView
 }
 
-/** The page to draw, at the reader's size. */
-private data class PageRequest(val index: Int, val zoomed: Boolean, val width: Int, val height: Int)
+/**
+ * A page of [aspect], to show [pixels] wide, as [bitmap] once it's drawn. Until it's [sharp], the
+ * bitmap is the page drawn at another size, which stands in while it draws again.
+ */
+private data class DrawnPage(
+  val aspect: Float,
+  val pixels: Int,
+  val bitmap: ImageBitmap?,
+  val sharp: Boolean,
+)
+
+/** The pages to draw: those around [page], at the reader's size. */
+private data class PageRequest(val page: Int, val zoomed: Boolean, val width: Int, val height: Int)
 
 /**
- * Reads [manual], the PDF RomM keeps, a page at a time: the whole page, or zoomed to the reader's
- * width, where it scrolls. It downloads the manual through the signed-in client the first time, and
- * keeps it, so it opens offline after. Nothing in it takes focus: a screen turns its pages with the
- * manual's [ManualReaderState] from the controller, and a tap on the reader's start or end half
- * turns back or on, and a double tap zooms, so it works on a touch-only screen too, such as the
- * lower screen during play. Every screen that reads the manual can embed it.
+ * Reads [manual], the PDF RomM keeps, a page at a time: the whole page, fitted to the reader with
+ * no margin, or zoomed to the reader's width, where it scrolls. The pages lie side by side, so a
+ * swipe turns them, with the page following the finger and the next coming in beside it, and a turn
+ * from anywhere else, such as the controller, slides the same way. A tap on the reader's start or
+ * end half turns back or on, and a double tap zooms, so it works on a touch-only screen too, such
+ * as the lower screen during play.
  *
- * @param scroll where a zoomed page is scrolled to, which is this reader's own: two readers of the
- *   same manual share its page and zoom, but not their scroll, since their sizes differ. A screen
- *   that scrolls it from the controller passes its own. A new page starts at its top.
+ * It downloads the manual through the signed-in client the first time, and keeps it, so it opens
+ * offline after. Nothing in it takes focus: a screen turns its pages with the manual's
+ * [ManualReaderState] from the controller, and scrolls a zoomed page with [scroll].
  */
 @Composable
 fun ManualReader(
   manual: GameManual,
   modifier: Modifier = Modifier,
-  scroll: ScrollState = rememberScrollState(),
+  scroll: ManualScroll = remember { ManualScroll() },
 ) {
-  val reader by rememberUpdatedState(manual.reader)
-  ManualPages(
-    manual,
-    ahead = 0,
-    scroll,
-    modifier.testTag("manual:page").pointerInput(Unit) {
-      detectTapGestures(
-        onDoubleTap = { reader.toggleZoom() },
-        onTap = { if (it.x < size.width / 2) reader.previous() else reader.next() },
-      )
-    },
-  )
-}
-
-/**
- * The page after the one [manual] is at, whole, which a tap turns to, as the facing page of an open
- * book. On the last page, it says so.
- */
-@Composable
-internal fun NextManualPage(manual: GameManual, modifier: Modifier = Modifier) {
-  val reader by rememberUpdatedState(manual.reader)
-  ManualPages(
-    manual,
-    ahead = 1,
-    scroll = null,
-    modifier.testTag("manual:next-page").pointerInput(Unit) {
-      detectTapGestures { reader.next() }
-    },
-  )
-}
-
-/**
- * Draws [manual]'s page [ahead] of the one its reader is at. Only the reader at its page ([ahead]
- * 0) zooms, in [scroll], and tells the reader's state that the manual is open.
- */
-@Composable
-private fun ManualPages(manual: GameManual, ahead: Int, scroll: ScrollState?, modifier: Modifier) {
   val rom = manual.rom
   val reader = manual.reader
-  BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+  val turns by rememberUpdatedState(reader)
+  BoxWithConstraints(
+    modifier.fillMaxSize().testTag("manual:page").pointerInput(Unit) {
+      detectTapGestures(
+        onDoubleTap = { turns.toggleZoom() },
+        onTap = { if (it.x < size.width / 2) turns.previous() else turns.next() },
+      )
+    },
+    contentAlignment = Alignment.Center,
+  ) {
     val size by rememberUpdatedState(constraints.maxWidth to constraints.maxHeight)
     val view by
-      produceState<ManualView>(
-        ManualView.Loading,
-        manual.manuals,
-        rom.id,
-        rom.manualUrl,
-        reader,
-        ahead,
-      ) {
+      produceState<ManualView>(ManualView.Loading, manual.manuals, rom.id, rom.manualUrl, reader) {
         val file =
           try {
             manual.manuals.file(rom)
@@ -223,7 +229,7 @@ private fun ManualPages(manual: GameManual, ahead: Int, scroll: ScrollState?, mo
           return@produceState
         }
         try {
-          read(file, reader, ahead, { size }) { value = it }
+          read(file, reader, { size }) { value = it }
         } catch (e: IOException) {
           log.w(e) { "Opening the manual of ROM ${rom.id} failed" }
           value = ManualView.Failed("Manual unreadable")
@@ -232,61 +238,117 @@ private fun ManualPages(manual: GameManual, ahead: Int, scroll: ScrollState?, mo
     when (val shown = view) {
       ManualView.Loading -> EmptyState("Downloading manual", Modifier.testTag("manual:loading"))
       is ManualView.Failed -> EmptyState(shown.reason, Modifier.testTag("manual:failed"))
-      ManualView.End -> EmptyState("Last page")
-      is ManualView.Page -> {
-        // A new page starts at its top.
-        if (scroll != null) LaunchedEffect(shown.index) { scroll.scrollTo(0) }
-        val description = "Page ${shown.index + 1} of ${shown.count}"
-        if (shown.zoomed && scroll != null) {
-          Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            Picture(shown.bitmap, Modifier.fillMaxWidth(), description = description)
-          }
-        } else {
-          Picture(shown.bitmap, description = description)
+      is ManualView.Open -> Pages(reader, shown, scroll)
+    }
+  }
+}
+
+/** [view]'s pages side by side, at [reader]'s page. */
+@Composable
+private fun Pages(reader: ManualReaderState, view: ManualView.Open, scroll: ManualScroll) {
+  val pager = rememberPagerState(initialPage = reader.page) { view.count }
+  // A turn from anywhere else, such as the controller or the other screen, slides to the page.
+  LaunchedEffect(pager, reader) {
+    snapshotFlow { reader.page }
+      .collectLatest { if (pager.currentPage != it) pager.animateScrollToPage(it) }
+  }
+  // A swipe turns the page once it settles. A turn from elsewhere cancels the swipe's settling, so
+  // only a swipe that finishes turns.
+  val settle = PagerDefaults.flingBehavior(pager)
+  val fling =
+    remember(settle, pager, reader) {
+      object : TargetedFlingBehavior {
+        override suspend fun ScrollScope.performFling(
+          initialVelocity: Float,
+          onRemainingDistanceUpdated: (Float) -> Unit,
+        ): Float {
+          val left = with(settle) { performFling(initialVelocity, onRemainingDistanceUpdated) }
+          reader.turnTo(pager.currentPage)
+          return left
         }
       }
+    }
+  HorizontalPager(pager, Modifier.fillMaxSize(), flingBehavior = fling, key = { it }) { index ->
+    val page = view.pages[index]
+    if (page != null) {
+      PageAt(index, view.count, page, reader.zoomed, scroll)
+    }
+  }
+}
+
+/** Page [index] of [count], fitted whole or [zoomed] to the width, where it scrolls. */
+@Composable
+private fun PageAt(index: Int, count: Int, page: DrawnPage, zoomed: Boolean, scroll: ManualScroll) {
+  val description = "Page ${index + 1} of $count"
+  if (zoomed) {
+    val pageScroll = rememberScrollState()
+    DisposableEffect(scroll, index, pageScroll) {
+      scroll.show(index, pageScroll)
+      onDispose { scroll.hide(index, pageScroll) }
+    }
+    Box(Modifier.fillMaxSize().verticalScroll(pageScroll)) {
+      ManualSheet(page.bitmap, page.aspect, Modifier.fillMaxWidth(), description)
+    }
+  } else {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+      ManualSheet(page.bitmap, page.aspect, description = description)
     }
   }
 }
 
 /**
- * Opens the PDF [file] and draws the page [ahead] of the one [reader] is at, at the reader's
- * [size], each time either changes, until it's cancelled, then closes it. The document never leaves
- * this call: it opens, draws one page at a time and closes in the one coroutine, so it's never
- * drawn from once closed, and a reader that leaves while it opens still closes it.
+ * Opens the PDF [file] and draws the page [reader] is at and the pages either side of it, at the
+ * reader's [size], each time either changes, until it's cancelled, then closes it. The page itself
+ * draws first, then the next, then the one before. The document never leaves this call: it opens,
+ * draws one page at a time and closes in the one coroutine, so it's never drawn from once closed,
+ * and a reader that leaves while it opens still closes it.
  */
 private suspend fun read(
   file: File,
   reader: ManualReaderState,
-  ahead: Int,
   size: () -> Pair<Int, Int>,
   show: (ManualView) -> Unit,
 ) =
   withContext(Dispatchers.IO) {
     openManualDocument(file).use { document ->
-      // A page ahead is beside the reader that holds the manual open.
-      val holder = Any().takeIf { ahead == 0 }
-      holder?.let { reader.open(it, document.pageCount) }
+      val holder = Any()
+      reader.open(holder, document.pageCount)
       try {
+        var drawn = emptyMap<Int, DrawnPage>()
         snapshotFlow {
           val (width, height) = size()
-          PageRequest(reader.page + ahead, reader.zoomed && ahead == 0, width, height)
+          PageRequest(reader.page, reader.zoomed, width, height)
         }
           .distinctUntilChanged()
-          .collect { (index, zoomed, width, height) ->
-            if (index >= document.pageCount) {
-              show(ManualView.End)
-              return@collect
+        // A turn while the pages draw skips the rest, after the page under way. Each draw waits
+        // for the last, so only one ever reads the document.
+        .collectLatest { (page, zoomed, width, height) ->
+            val near = listOf(page, page + 1, page - 1).filter { it in 0 until document.pageCount }
+            drawn = near.associateWith { index ->
+              val aspect = document.aspect(index)
+              // The page draws at the pixels it shows at, so it's sharp at either zoom.
+              val shown = if (zoomed) width.toFloat() else minOf(width.toFloat(), height * aspect)
+              val pixels = shown.roundToInt().coerceIn(1, MaxPageWidth)
+              // A page already drawn stays up until it draws again, so nothing flashes.
+              val last = drawn[index]
+              when {
+                last == null -> DrawnPage(aspect, pixels, null, sharp = false)
+                last.pixels == pixels -> last
+                else -> last.copy(pixels = pixels, sharp = false)
+              }
             }
-            // The page draws at the pixels it shows at, so it's sharp at either zoom.
-            val aspect = document.aspect(index)
-            val shown = if (zoomed) width.toFloat() else minOf(width.toFloat(), height * aspect)
-            val pixels = shown.roundToInt().coerceIn(1, MaxPageWidth)
-            // The last page stays up while the next one draws, so turning doesn't flash.
-            show(ManualView.Page(document.render(index, pixels), index, document.pageCount, zoomed))
+            show(ManualView.Open(document.pageCount, drawn))
+            for (index in near) {
+              val page = drawn.getValue(index)
+              if (page.sharp) continue
+              yield()
+              val bitmap = document.render(index, page.pixels)
+              drawn = drawn + (index to page.copy(bitmap = bitmap, sharp = true))
+              show(ManualView.Open(document.pageCount, drawn))
+            }
           }
       } finally {
-        holder?.let(reader::close)
+        reader.close(holder)
       }
     }
   }
