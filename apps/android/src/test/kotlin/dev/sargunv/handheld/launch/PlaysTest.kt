@@ -18,7 +18,6 @@ class PlaysTest {
       Plays(
         backgroundScope,
         PlaySaves(MutableStateFlow(null)),
-        closeEmulator = { true },
         launcherInFront = MutableStateFlow(true),
         unfinished = unfinished,
       )

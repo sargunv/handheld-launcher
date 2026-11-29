@@ -121,29 +121,6 @@ class PlaySaves(private val saveSync: StateFlow<SaveSync?>) {
     }
   }
 
-  /**
-   * Sends [game]'s save to RomM while the game runs, and says what happened. It never pulls, since
-   * the emulator would write over a pulled save.
-   */
-  suspend fun push(game: GameSave): String {
-    val sync = signedIn() ?: return "Not signed in"
-    val result =
-      try {
-        sync.push(game)
-      } catch (e: RommException) {
-        return failed(e)
-      } catch (e: IOException) {
-        return failed(e)
-      }
-    return when (result) {
-      SaveSyncResult.NoSave -> "No save yet"
-      is SaveSyncResult.Pushed -> "Sent to RomM"
-      is SaveSyncResult.ServerNewer -> SERVER_NEWER
-      is SaveSyncResult.Conflict -> conflictLater(result)
-      is SaveSyncResult.UpToDate -> "Already on RomM"
-    }
-  }
-
   private fun signedIn(): SaveSync? =
     saveSync.value
       ?: run {

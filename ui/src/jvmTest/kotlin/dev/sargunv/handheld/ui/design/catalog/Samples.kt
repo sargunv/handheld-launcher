@@ -89,7 +89,7 @@ internal val Samples: List<Sample>
       },
       Sample("lower", null) { LowerSample() },
       Sample("settings-lower", null) { SettingsLowerSample() },
-    )
+    ) + PlaySamples
 
 /** A game as the samples show it. */
 internal data class FakeGame(

@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.asImageBitmap
 import co.touchlab.kermit.Logger
 import dev.sargunv.handheld.achievements.toGameAchievements
+import dev.sargunv.handheld.achievements.unavailable
 import dev.sargunv.handheld.data.writeAtomically
 import dev.sargunv.handheld.domain.saves.BuiltInSaves
 import dev.sargunv.handheld.session.CapturedFrame
@@ -22,13 +23,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The quick menu's hold on a game in the built-in session: its save states, one file per slot in
- * [statePaths], each with a picture of the game beside it, and the session's speed.
+ * The quick menu's hold on a game in the built-in session, named [title]: its save states, one file
+ * per slot in [statePaths], each with a picture of the game beside it, the session's speed, and its
+ * achievements, which the lower screen reads too.
  *
  * @param session the running session, or null once it has stopped.
  */
 internal class SessionQuickMenu(
   private val session: () -> GameSession?,
+  override val title: String,
   private val statePaths: List<String>,
   override val hardcore: Boolean,
   private val onResume: () -> Unit,
@@ -40,7 +43,7 @@ internal class SessionQuickMenu(
         session()?.achievements()?.toGameAchievements() ?: GameAchievements.Off
       } catch (e: SessionException) {
         log.w(e) { "can't read the achievements" }
-        GameAchievements.Off
+        GameAchievements.Failed(unavailable(e.label()))
       }
     }
 

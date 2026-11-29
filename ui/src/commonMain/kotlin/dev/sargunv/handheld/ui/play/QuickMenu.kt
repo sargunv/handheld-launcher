@@ -1,52 +1,53 @@
 package dev.sargunv.handheld.ui.play
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.composeunstyled.Text
-import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.ConfirmDialog
 import dev.sargunv.handheld.ui.design.DesignScreen
-import dev.sargunv.handheld.ui.design.Dialog
 import dev.sargunv.handheld.ui.design.HintBar
+import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.LowerPage
+import dev.sargunv.handheld.ui.design.PictureRow
+import dev.sargunv.handheld.ui.design.PictureTile
+import dev.sargunv.handheld.ui.design.RowTextInset
+import dev.sargunv.handheld.ui.design.SideMenu
+import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.Text
+import dev.sargunv.handheld.ui.design.TextRole
+import dev.sargunv.handheld.ui.design.ToggleRow
+import dev.sargunv.handheld.ui.design.dimmed
 import dev.sargunv.handheld.ui.focus.FocusScope
-import dev.sargunv.handheld.ui.focus.focusItem
-import dev.sargunv.handheld.ui.focus.touchOnly
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.saves.ago
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -65,13 +66,16 @@ data class StateSlot(
 
 /** The game session the quick menu works on. */
 interface QuickMenuSession {
+  /** The game's title, which heads the menu. */
+  val title: String
+
   /** The game's save-state slots, in order. */
   suspend fun slots(): List<StateSlot>
 
-  /** Saves the game's state to [slot], and returns why it couldn't, in plain words, or null. */
+  /** Saves the game's state to [slot], and returns what failed, as a label, or null. */
   suspend fun saveState(slot: Int): String?
 
-  /** Restores the state in [slot], and returns why it couldn't, in plain words, or null. */
+  /** Restores the state in [slot], and returns what failed, as a label, or null. */
   suspend fun loadState(slot: Int): String?
 
   /** Runs the game fast, or at its own speed, once it resumes. */
@@ -105,6 +109,10 @@ enum class SlotAction {
  */
 @Stable
 class QuickMenuState(private val session: QuickMenuSession, private val scope: CoroutineScope) {
+  /** The game's title, which heads the menu. */
+  val title: String
+    get() = session.title
+
   /** The save-state slots, as of the last opening or save. */
   var slots by mutableStateOf<List<StateSlot>>(emptyList())
     private set
@@ -124,7 +132,11 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
   var focusedSlot by mutableStateOf<Int?>(null)
     internal set
 
-  /** How the last save or load went, in plain words. */
+  /** The filled slot a save asks about before it writes over it, or null. */
+  var overwriting by mutableStateOf<StateSlot?>(null)
+    private set
+
+  /** How the last save or load went, as a label. */
   var message by mutableStateOf<String?>(null)
     private set
 
@@ -138,6 +150,21 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
 
   /** Whether the menu lists the game's achievements. */
   var showsAchievements by mutableStateOf(false)
+    private set
+
+  /** Whether the menu has been idle long enough that both screens dim. Any input wakes them. */
+  var dimmed by mutableStateOf(false)
+    private set
+
+  /**
+   * The key of the main list's entry the player opened last, which the menu focuses when it comes
+   * back after the overwrite question.
+   */
+  internal var entry by mutableStateOf(RESUME)
+    private set
+
+  /** Counts the player's input, so the idle timer starts over at each. */
+  internal var activity by mutableIntStateOf(0)
     private set
 
   /** Whether hardcore mode keeps the game from loading states and fast forwarding now. */
@@ -166,16 +193,31 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
   fun open() {
     picking = null
     focusedSlot = null
+    overwriting = null
     message = null
     showsAchievements = false
+    entry = RESUME
+    wake()
     // Until they're read, hardcore assumes the game has achievements.
     if (session.hardcore) achievements = GameAchievements.Loading
     scope.launch { slots = session.slots() }
   }
 
+  /** Notes the player's input: the screens light up again, and stay lit for a while. */
+  fun wake() {
+    activity++
+    dimmed = false
+  }
+
+  /** Dims both screens, once the menu has been idle. */
+  internal fun dim() {
+    dimmed = true
+  }
+
   /** Lists the game's achievements. */
   fun showAchievements() {
     showsAchievements = true
+    entry = "quick:achievements"
     message = null
   }
 
@@ -192,32 +234,53 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
   /** Lists the slots, for [action]. */
   fun pick(action: SlotAction) {
     picking = action
+    entry = if (action == SlotAction.Save) "quick:save" else "quick:load"
     message = null
   }
 
   /**
-   * Goes back from the slots to the main list, or resumes from the main list. While a save or load
-   * is under way, it does nothing: the game runs again once that's done.
+   * Goes back from the overwrite question to the slots, from the slots to the main list, or resumes
+   * from the main list. While a save or load is under way, it does nothing: the game runs again
+   * once that's done.
    */
   fun back() {
     if (busy) return
-    if (showsAchievements) {
-      showsAchievements = false
-    } else if (picking != null) {
-      picking = null
-      focusedSlot = null
-    } else {
-      session.resume()
+    when {
+      overwriting != null -> overwriting = null
+      showsAchievements -> showsAchievements = false
+      picking != null -> {
+        picking = null
+        focusedSlot = null
+      }
+      else -> session.resume()
     }
   }
 
   /**
-   * Saves to or loads from [slot], as [picking] says. Saving goes back to the main list, which says
-   * so; loading resumes the game. A slot [canChoose] refuses does nothing.
+   * Saves to or loads from [slot], as [picking] says. Saving over a filled slot asks first. Saving
+   * goes back to the main list, which says so; loading resumes the game. A slot [canChoose] refuses
+   * does nothing, and so does any slot while the overwrite question is open, such as one tapped on
+   * the lower screen.
    */
   fun choose(slot: StateSlot) {
     val action = picking ?: return
-    if (busy || !canChoose(slot)) return
+    if (busy || overwriting != null || !canChoose(slot)) return
+    if (action == SlotAction.Save && !slot.isEmpty) {
+      overwriting = slot
+      return
+    }
+    run(action, slot)
+  }
+
+  /** Writes over the slot [overwriting] asked about. */
+  fun confirmOverwrite() {
+    val slot = overwriting ?: return
+    if (busy) return
+    overwriting = null
+    run(SlotAction.Save, slot)
+  }
+
+  private fun run(action: SlotAction, slot: StateSlot) {
     busy = true
     scope.launch {
       try {
@@ -264,222 +327,221 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
 }
 
 /**
- * The quick menu over a paused game, on the upper screen: resume, save and load state, fast forward
- * and quit. Saving and loading list the slots in the menu, and the lower screen ([StateSlotsPanel])
- * shows them with a picture of each. [Action.Back] goes back from the slots, and resumes from the
- * main list.
+ * Notes each key and touch on what this draws as the player's input, for [QuickMenuState.dimmed],
+ * without taking any of it.
+ */
+private fun Modifier.wakes(state: QuickMenuState): Modifier = onPreviewKeyEvent {
+  state.wake()
+  false
+}
+  .pointerInput(state) {
+    awaitPointerEventScope {
+      while (true) {
+        awaitPointerEvent(PointerEventPass.Initial)
+        state.wake()
+      }
+    }
+  }
+
+/**
+ * The quick menu over a paused game, on the upper screen: a side menu headed with the game's title,
+ * with resume, save and load state, fast forward, achievements and quit. Saving and loading list
+ * the slots in the menu, each with its picture, and the lower screen ([StateSlotsPanel]) shows them
+ * larger, for touch. [Action.Back] goes back from the slots, and resumes from the main list. After
+ * a few idle minutes it dims. It's dark in either theme, as everything over a game is, so it reads
+ * over any picture.
  */
 @Composable
 fun QuickMenu(state: QuickMenuState, modifier: Modifier = Modifier) {
-  LaunchedEffect(state, state.showsAchievements) { state.readAchievements() }
-  DesignScreen(modifier, backdrop = false) {
-    Dialog(
-      onDismissRequest = state::back,
-      modifier = Modifier.width(420.dp),
-      initialFocus = "quick:resume",
-    ) {
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        when (val action = state.picking) {
-          null if state.showsAchievements ->
-            FocusScope(Modifier.testTag("quick:achievementList")) {
-              AchievementList(state.achievements)
-            }
-          null -> MainList(state)
-          else ->
-            // A scope of its own, so the main list gets its focus back on returning.
-            FocusScope(initialFocus = "slot:${state.lastSlot}") { SlotList(state, action) }
-        }
-        state.message?.let {
-          Text(
-            it,
-            color = Palette.mutedText,
-            modifier =
-              Modifier.testTag("quick:message").semantics {
-                liveRegion = LiveRegionMode.Polite
-              },
-          )
-        }
-      }
-    }
-    HintBar(
-      when (state.picking) {
-        null if state.showsAchievements -> listOf(Hint(Action.Back, "Back"))
-        null ->
-          listOf(
-            Hint(Action.Confirm, "Choose"),
-            Hint(Action.Back, "Resume"),
-          )
-        SlotAction.Save -> listOf(Hint(Action.Confirm, "Save"), Hint(Action.Back, "Back"))
-        SlotAction.Load -> listOf(Hint(Action.Confirm, "Load"), Hint(Action.Back, "Back"))
-      },
-      Modifier.align(Alignment.BottomCenter),
-      mainMenu = false,
-    )
+  DesignScreen(modifier.wakes(state).dimmed(state.dimmed), backdrop = false, dark = true) {
+    QuickMenuContent(state)
   }
 }
 
 @Composable
-private fun MainList(state: QuickMenuState) {
-  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text(
-      "Paused",
-      color = Palette.text,
-      fontSize = 22.sp,
-      modifier = Modifier.semantics { heading() },
+private fun BoxScope.QuickMenuContent(state: QuickMenuState) {
+  LaunchedEffect(state, state.showsAchievements) { state.readAchievements() }
+  LaunchedEffect(state, state.activity) {
+    delay(DIM_AFTER)
+    state.dim()
+  }
+  val overwriting = state.overwriting
+  if (overwriting != null) {
+    ConfirmDialog(
+      "overwrite",
+      title = "Overwrite slot ${overwriting.number}?",
+      confirmLabel = "Overwrite",
+      onConfirm = state::confirmOverwrite,
+      onDismissRequest = state::back,
+      fact = overwriting.savedAt?.let { "Saved ${ago(it, Clock.System.now())}" },
     )
-    MenuItem("quick:resume", "Resume", onConfirm = state::resume)
-    MenuItem("quick:save", "Save state") { state.pick(SlotAction.Save) }
-    MenuItem(
+  } else {
+    Menu(state)
+  }
+  HintBar(
+    when {
+      overwriting != null -> listOf(Hint(Action.Confirm, "Choose"), Hint(Action.Back, "Back"))
+      state.showsAchievements -> listOf(Hint(Action.Back, "Back"))
+      state.picking == SlotAction.Save ->
+        listOf(Hint(Action.Confirm, "Save"), Hint(Action.Back, "Back"))
+      state.picking == SlotAction.Load ->
+        listOf(Hint(Action.Confirm, "Load"), Hint(Action.Back, "Back"))
+      else -> listOf(Hint(Action.Confirm, "Choose"), Hint(Action.Back, "Resume"))
+    },
+    Modifier.align(Alignment.BottomCenter),
+    mainMenu = false,
+  )
+}
+
+@Composable
+private fun Menu(state: QuickMenuState) {
+  // The menu leaves while the overwrite question shows, so it comes back on the entry it left.
+  SideMenu(onDismissRequest = state::back, title = state.title, initialFocus = state.entry) {
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+      when (val action = state.picking) {
+        null if state.showsAchievements ->
+          FocusScope(Modifier.testTag("quick:achievementList")) {
+            Column {
+              Heading("Achievements")
+              AchievementList(state.achievements)
+            }
+          }
+        null -> MainList(state)
+        else ->
+          // A scope of its own, so the main list gets its focus back on returning.
+          FocusScope(initialFocus = "slot:${state.focusedSlot ?: state.lastSlot}") {
+            SlotList(state, action)
+          }
+      }
+      state.message?.let {
+        Text(
+          it,
+          Modifier.padding(horizontal = RowTextInset, vertical = Space.m)
+            .testTag("quick:message")
+            .semantics { liveRegion = LiveRegionMode.Polite },
+          role = TextRole.Facts,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun Heading(text: String) {
+  Text(
+    text,
+    Modifier.padding(start = RowTextInset, bottom = Space.s),
+    role = TextRole.ShelfTitle,
+  )
+}
+
+@Composable
+private fun MainList(state: QuickMenuState) {
+  Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+    ListRow(RESUME, "Resume", onConfirm = state::resume)
+    ListRow("quick:save", "Save state", onConfirm = { state.pick(SlotAction.Save) })
+    ListRow(
       "quick:load",
       "Load state",
-      value = if (state.canLoad) null else "Not in hardcore",
-      onConfirm = if (state.canLoad) ({ state.pick(SlotAction.Load) }) else null,
+      detail = if (state.canLoad) null else HARDCORE,
+      enabled = state.canLoad,
+      onConfirm = { state.pick(SlotAction.Load) },
     )
-    MenuItem(
+    ToggleRow(
       "quick:fast-forward",
       "Fast forward",
-      value =
-        when {
-          !state.canFastForward -> "Not in hardcore"
-          state.fastForward -> "On"
-          else -> "Off"
-        },
-      onConfirm = if (state.canFastForward) state::toggleFastForward else null,
+      checked = state.fastForward,
+      onToggle = { state.toggleFastForward() },
+      consequence = if (state.canFastForward) null else HARDCORE,
+      enabled = state.canFastForward,
     )
-    MenuItem(
+    ListRow(
       "quick:achievements",
       "Achievements",
       value = state.achievements.summary(),
       onConfirm = state::showAchievements,
     )
-    MenuItem("quick:quit", "Quit", onConfirm = state::quit)
+    ListRow("quick:quit", "Quit", onConfirm = state::quit)
   }
 }
 
 @Composable
 private fun SlotList(state: QuickMenuState, action: SlotAction) {
   val now = Clock.System.now()
-  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text(
-      if (action == SlotAction.Save) "Save state" else "Load state",
-      color = Palette.text,
-      fontSize = 22.sp,
-      modifier = Modifier.semantics { heading() },
-    )
+  Column {
+    Heading(if (action == SlotAction.Save) "Save state" else "Load state")
     for (slot in state.slots) {
-      MenuItem(
+      PictureRow(
         "slot:${slot.number}",
         "Slot ${slot.number}",
-        value = slot.describe(now),
-        modifier = Modifier.onFocusChanged { if (it.hasFocus) state.focusedSlot = slot.number },
-        onConfirm = if (state.canChoose(slot)) ({ state.choose(slot) }) else null,
+        slot.thumbnail,
+        Modifier.onFocusChanged { if (it.hasFocus) state.focusedSlot = slot.number },
+        detail = slot.describe(now),
+        enabled = state.canChoose(slot),
+        onConfirm = { state.choose(slot) },
       )
     }
   }
 }
 
-/** When the slot's state was saved, in words, or that it's empty. */
-private fun StateSlot.describe(now: Instant): String = savedAt?.let { ago(it, now) } ?: "Empty"
-
-/** A row of the menu: its label, and its value on the right, such as a toggle's. */
-@Composable
-private fun MenuItem(
-  key: String,
-  label: String,
-  modifier: Modifier = Modifier,
-  value: String? = null,
-  onConfirm: (() -> Unit)?,
-) {
-  Row(
-    modifier
-      .focusItem(key, onConfirm = onConfirm, role = Role.Button)
-      .fillMaxWidth()
-      .background(Palette.tile)
-      .padding(horizontal = 20.dp, vertical = 12.dp),
-    horizontalArrangement = Arrangement.SpaceBetween,
-  ) {
-    Text(label, color = if (onConfirm != null) Palette.text else Palette.mutedText)
-    if (value != null) Text(value, color = Palette.mutedText)
-  }
-}
+/** When the slot's state was saved, or that it's empty. */
+private fun StateSlot.describe(now: Instant): String =
+  savedAt?.let { "Saved ${ago(it, now)}" } ?: EMPTY
 
 /**
  * The lower screen while the quick menu is open: the game's save-state slots, each with a picture
  * of the game as it was saved. While the menu lists the slots, the focused one is marked and a tap
- * on one chooses it. Nothing here takes focus, so the controller stays with the menu.
+ * on one chooses it. Nothing here takes focus, so the controller stays with the menu. It dims with
+ * the menu.
  */
 @Composable
 fun StateSlotsPanel(state: QuickMenuState, modifier: Modifier = Modifier) {
+  DesignScreen(modifier.wakes(state).dimmed(state.dimmed)) { StateSlotsContent(state) }
+}
+
+/** [StateSlotsPanel]'s content, inside the screen it's drawn on. */
+@Composable
+internal fun StateSlotsContent(state: QuickMenuState) {
   val now = Clock.System.now()
-  DesignScreen(modifier) {
-    Column(
-      Modifier.fillMaxSize().padding(32.dp),
-      verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-      Text(
-        "Save states",
-        color = Palette.text,
-        fontSize = 24.sp,
-        modifier = Modifier.semantics { heading() },
-      )
-      for (row in state.slots.chunked(SlotColumns)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+  LowerPage {
+    Text(
+      when (state.picking) {
+        SlotAction.Save -> "Save state"
+        SlotAction.Load -> "Load state"
+        null -> "Save states"
+      },
+      role = TextRole.LowerTitle,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+      for (row in state.slots.chunked(SLOT_COLUMNS)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
           for (slot in row) {
-            SlotTile(
-              slot,
-              now = now,
+            PictureTile(
+              "Slot ${slot.number}",
+              slot.thumbnail,
+              Modifier.weight(1f).testTag("state:${slot.number}"),
+              detail = slot.savedAt?.let { ago(it, now) } ?: EMPTY,
               marked = state.picking != null && state.focusedSlot == slot.number,
               onTap = if (state.canChoose(slot)) ({ state.choose(slot) }) else null,
-              modifier = Modifier.weight(1f),
             )
           }
           // Keeps a short last row's tiles the size of the others.
-          repeat(SlotColumns - row.size) { Box(Modifier.weight(1f)) }
+          repeat(SLOT_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
         }
       }
     }
   }
 }
 
-private const val SlotColumns = 3
+private const val RESUME = "quick:resume"
 
-@Composable
-private fun SlotTile(
-  slot: StateSlot,
-  now: Instant,
-  marked: Boolean,
-  onTap: (() -> Unit)?,
-  modifier: Modifier = Modifier,
-) {
-  Column(
-    modifier
-      .testTag("state:${slot.number}")
-      .semantics(mergeDescendants = true) { selected = marked }
-      .then(onTap?.let { Modifier.touchOnly(onTap = it) } ?: Modifier)
-      .then(if (marked) Modifier.border(3.dp, Palette.text) else Modifier)
-      .background(Palette.tile)
-      .padding(8.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-  ) {
-    Box(
-      Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(Palette.background),
-      contentAlignment = Alignment.Center,
-    ) {
-      val thumbnail = slot.thumbnail
-      if (thumbnail != null) {
-        Image(
-          thumbnail,
-          contentDescription = null,
-          contentScale = ContentScale.Fit,
-          modifier = Modifier.fillMaxSize(),
-        )
-      } else if (slot.isEmpty) {
-        Text("Empty", color = Palette.mutedText)
-      }
-    }
-    val saved = slot.savedAt?.let { " · ${ago(it, now)}" }.orEmpty()
-    Text("${slot.number}$saved", color = Palette.text, fontSize = 16.sp)
-  }
-}
+private const val SLOT_COLUMNS = 3
+
+private const val EMPTY = "Empty"
+
+private const val HARDCORE = "Not in hardcore"
 
 private val ACHIEVEMENTS_POLL = 500.milliseconds
+
+/** How long the menu waits without input before both screens dim. */
+private val DIM_AFTER = 3.minutes

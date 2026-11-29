@@ -137,7 +137,6 @@ class HandheldApp : Application() {
     Plays(
       scope,
       playSaves,
-      emulators::close,
       launcherInFront,
       data.adopter.unfinished,
       onStarted = data.plays::record,
