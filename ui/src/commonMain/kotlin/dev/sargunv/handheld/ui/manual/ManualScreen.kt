@@ -127,17 +127,29 @@ fun ManualPage(
   }
 }
 
-/** The lower screen while a manual is open: the game, the page, and buttons to turn it by touch. */
+/**
+ * The lower screen while a manual is open: the game and the page, the next page beside the one
+ * above, as in an open book, which a tap turns to, and buttons to turn and zoom by touch.
+ */
 @Composable
 internal fun ColumnScope.ManualSecondary(state: AppState, screen: Screen.Manual) {
+  val manual = rememberManual(state, screen.romId)
   val reader = state.manualReader(screen.romId)
   Text(screen.title, Modifier.semantics { heading() }, role = TextRole.LowerTitle, maxLines = 2)
   Text(reader.position?.let { "Manual · Page $it" } ?: "Manual", role = TextRole.Facts)
-  Spacer(Modifier.weight(1f))
+  if (manual != null && reader.isOpen) {
+    NextManualPage(manual, Modifier.fillMaxWidth().weight(1f))
+  } else {
+    Spacer(Modifier.weight(1f))
+  }
   if (reader.isOpen) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
       TouchButton("Previous", { reader.previous() }, Modifier.weight(1f), tag = "manual:previous")
-      TouchButton("Zoom", { reader.toggleZoom() }, Modifier.weight(1f))
+      TouchButton(
+        if (reader.zoomed) "Fit page" else "Zoom",
+        { reader.toggleZoom() },
+        Modifier.weight(1f),
+      )
       TouchButton(
         "Next",
         { reader.next() },

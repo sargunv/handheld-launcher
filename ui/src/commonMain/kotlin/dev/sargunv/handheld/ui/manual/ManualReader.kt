@@ -138,6 +138,9 @@ private sealed interface ManualView {
     ManualView
 
   data class Failed(val reason: String) : ManualView
+
+  /** Past the last page. */
+  data object End : ManualView
 }
 
 /** The page to draw, at the reader's size. */
@@ -153,21 +156,54 @@ private data class PageRequest(val index: Int, val zoomed: Boolean, val width: I
  */
 @Composable
 fun ManualReader(manual: GameManual, modifier: Modifier = Modifier) {
-  val rom = manual.rom
-  val reader = manual.reader
-  val current by rememberUpdatedState(reader)
-  BoxWithConstraints(
-    modifier.fillMaxSize().testTag("manual:page").pointerInput(Unit) {
+  val reader by rememberUpdatedState(manual.reader)
+  ManualPages(
+    manual,
+    ahead = 0,
+    modifier.testTag("manual:page").pointerInput(Unit) {
       detectTapGestures(
-        onDoubleTap = { current.toggleZoom() },
-        onTap = { if (it.x < size.width / 2) current.previous() else current.next() },
+        onDoubleTap = { reader.toggleZoom() },
+        onTap = { if (it.x < size.width / 2) reader.previous() else reader.next() },
       )
     },
-    contentAlignment = Alignment.Center,
-  ) {
+  )
+}
+
+/**
+ * The page after the one [manual] is at, whole, which a tap turns to, as the facing page of an open
+ * book. On the last page, it says so.
+ */
+@Composable
+internal fun NextManualPage(manual: GameManual, modifier: Modifier = Modifier) {
+  val reader by rememberUpdatedState(manual.reader)
+  ManualPages(
+    manual,
+    ahead = 1,
+    modifier.testTag("manual:next-page").pointerInput(Unit) {
+      detectTapGestures { reader.next() }
+    },
+  )
+}
+
+/**
+ * Draws [manual]'s page [ahead] of the one its reader is at. Only the reader at its page ([ahead]
+ * 0) zooms, and tells the reader's state that the manual is open.
+ */
+@Composable
+private fun ManualPages(manual: GameManual, ahead: Int, modifier: Modifier) {
+  val rom = manual.rom
+  val reader = manual.reader
+  BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     val size by rememberUpdatedState(constraints.maxWidth to constraints.maxHeight)
     val view by
-      produceState<ManualView>(ManualView.Loading, manual.manuals, rom.id, rom.manualUrl, reader) {
+      produceState<ManualView>(
+        ManualView.Loading,
+        manual.manuals,
+        rom.id,
+        rom.manualUrl,
+        reader,
+        ahead,
+      ) {
         val file =
           try {
             manual.manuals.file(rom)
@@ -186,7 +222,7 @@ fun ManualReader(manual: GameManual, modifier: Modifier = Modifier) {
           return@produceState
         }
         try {
-          read(file, reader, { size }) { value = it }
+          read(file, reader, ahead, { size }) { value = it }
         } catch (e: IOException) {
           log.w(e) { "Opening the manual of ROM ${rom.id} failed" }
           value = ManualView.Failed("Manual unreadable")
@@ -195,9 +231,10 @@ fun ManualReader(manual: GameManual, modifier: Modifier = Modifier) {
     when (val shown = view) {
       ManualView.Loading -> EmptyState("Downloading manual", Modifier.testTag("manual:loading"))
       is ManualView.Failed -> EmptyState(shown.reason, Modifier.testTag("manual:failed"))
+      ManualView.End -> EmptyState("Last page")
       is ManualView.Page -> {
         // A new page starts at its top.
-        LaunchedEffect(shown.index) { reader.onPageShown() }
+        if (ahead == 0) LaunchedEffect(shown.index) { reader.onPageShown() }
         val description = "Page ${shown.index + 1} of ${shown.count}"
         if (shown.zoomed) {
           Box(Modifier.fillMaxSize().verticalScroll(reader.scrollState)) {
@@ -212,28 +249,34 @@ fun ManualReader(manual: GameManual, modifier: Modifier = Modifier) {
 }
 
 /**
- * Opens the PDF [file] and draws the page [reader] is at, at the reader's [size], each time either
- * changes, until it's cancelled, then closes it. The document never leaves this call: it opens,
- * draws one page at a time and closes in the one coroutine, so it's never drawn from once closed,
- * and a reader that leaves while it opens still closes it.
+ * Opens the PDF [file] and draws the page [ahead] of the one [reader] is at, at the reader's
+ * [size], each time either changes, until it's cancelled, then closes it. The document never leaves
+ * this call: it opens, draws one page at a time and closes in the one coroutine, so it's never
+ * drawn from once closed, and a reader that leaves while it opens still closes it.
  */
 private suspend fun read(
   file: File,
   reader: ManualReaderState,
+  ahead: Int,
   size: () -> Pair<Int, Int>,
   show: (ManualView) -> Unit,
 ) =
   withContext(Dispatchers.IO) {
     openManualDocument(file).use { document ->
-      val holder = Any()
-      reader.open(holder, document.pageCount)
+      // A page ahead is beside the reader that holds the manual open.
+      val holder = Any().takeIf { ahead == 0 }
+      holder?.let { reader.open(it, document.pageCount) }
       try {
         snapshotFlow {
           val (width, height) = size()
-          PageRequest(reader.page, reader.zoomed, width, height)
+          PageRequest(reader.page + ahead, reader.zoomed && ahead == 0, width, height)
         }
           .distinctUntilChanged()
           .collect { (index, zoomed, width, height) ->
+            if (index >= document.pageCount) {
+              show(ManualView.End)
+              return@collect
+            }
             // The page draws at the pixels it shows at, so it's sharp at either zoom.
             val aspect = document.aspect(index)
             val shown = if (zoomed) width.toFloat() else minOf(width.toFloat(), height * aspect)
@@ -242,7 +285,7 @@ private suspend fun read(
             show(ManualView.Page(document.render(index, pixels), index, document.pageCount, zoomed))
           }
       } finally {
-        reader.close(holder)
+        holder?.let(reader::close)
       }
     }
   }
