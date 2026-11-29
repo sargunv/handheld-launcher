@@ -52,6 +52,11 @@ android {
   // machine's debug build installs over the others'. Without it, the machine's own key signs.
   val sharedDebugKey = file("debug.keystore")
   if (sharedDebugKey.exists()) signingConfigs.getByName("debug") { storeFile = sharedDebugKey }
+
+  // Nothing is published yet, so a release build is for playing on a dev device: optimized and not
+  // debuggable, but signed with the same key as the debug build, so it installs over it and keeps
+  // its data.
+  buildTypes { release { signingConfig = signingConfigs.getByName("debug") } }
 }
 
 dependencies {

@@ -28,9 +28,10 @@ It sets the scope and the priorities.
 `mise install` installs the pinned tools, `mise tasks` lists the tasks, and
 `mise run <task> --help` shows a task's arguments. What the list doesn't say:
 
-- `mise run run:android`, `mise run android:open` and `mise run run:desktop`
-  take `HANDHELD_LAYOUT`: `frame` shows both screens in one window, `folded`
-  shows one screen, and the desktop app shows the frame by default.
+- `mise run run:android`, `mise run run:android:release`,
+  `mise run android:open` and `mise run run:desktop` take `HANDHELD_LAYOUT`:
+  `frame` shows both screens in one window, `folded` shows one screen, and the
+  desktop app shows the frame by default.
 - `mise run android:open <target>` shows a screen straight away;
   `mise run android:open --help` lists the targets. Before sign-in, only the
   `settings` targets show. It's the launch intent's `open` extra, so

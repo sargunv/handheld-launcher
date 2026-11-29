@@ -108,6 +108,17 @@ run = [
   '""",
 ]
 
+[tasks."run:android:release"]
+description = "Install and launch the release app on the connected device, over the debug one"
+depends = ["android:debug-key"]
+run = [
+  "./gradlew :apps:android:assembleRelease",
+  """apps/android/scripts/with-device-lock.sh sh -c '
+    ./gradlew :apps:android:installRelease &&
+    adb shell am start -W -n dev.sargunv.handheld/.MainActivity ${HANDHELD_LAYOUT:+--es layout $HANDHELD_LAYOUT}
+  '""",
+]
+
 [tasks."android:lock"]
 description = "Run a command while holding the connected device's lock"
 run = "apps/android/scripts/with-device-lock.sh"
