@@ -44,6 +44,21 @@ run = "hk fix --all"
 description = "Build the Android and desktop apps and the session crate"
 run = "./gradlew assemble"
 
+[tasks."build:android:release"]
+description = "Build the release APK, signed with the release key from fnox, and print where"
+# Without the configuration cache, which would keep the passwords.
+run = '''
+d="$(mktemp -d)"
+trap 'rm -rf "$d"' EXIT
+fnox get HANDHELD_KEYSTORE_BASE64 | base64 -d > "$d/release.keystore"
+HANDHELD_KEYSTORE="$d/release.keystore" fnox exec --only 'HANDHELD_*' -- ./gradlew --no-configuration-cache :apps:android:assembleRelease
+echo "$PWD/apps/android/build/outputs/apk/release/android-release.apk"
+'''
+
+[tasks."secrets:push"]
+description = "Set the repository's Actions secrets, the release and F-Droid signing keys, from fnox"
+run = "fnox export --format env HANDHELD_KEYSTORE_BASE64 HANDHELD_KEYSTORE_PASSWORD HANDHELD_KEY_ALIAS HANDHELD_KEY_PASSWORD FDROID_KEYSTORE_BASE64 FDROID_KEYSTORE_PASSWORD | gh secret set --repo sargunv/handheld-launcher --env-file -"
+
 [tasks.test]
 description = "Run the Kotlin and Rust tests"
 depends = ["session:fixtures"]

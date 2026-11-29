@@ -95,6 +95,29 @@ signing key from fnox, which `mise run run:android` unpacks, so any machine's
 build installs over another's. CI has no key, so tests that need a secret skip
 there. `mise run test:live` runs the live RomM test.
 
+## Releases
+
+Each push to `main`, once CI passes, replaces the `nightly` prerelease with a
+build of that commit (`android-nightly.yml`). A `v1.2.3` tag publishes release
+1.2.3 (`android-release.yml`), with notes generated from the PRs since the last
+one, and titled with its version name, which Obtainium compares with the
+installed app's. The version code is `main`'s commit count, so every build
+installs over the last.
+
+Release builds sign with the release key, which differs from the debug key, so
+one installs over the other only after an uninstall. CI takes the key from the
+repository's Actions secrets (`HANDHELD_KEYSTORE_BASE64` and its alias and
+passwords). GitHub can't read those back, so `fnox.toml` keeps a copy of each,
+and `mise run secrets:push` sets the Actions secrets from it.
+`mise run build:android:release` builds a release APK signed with that key;
+without it, `assembleRelease` signs with the debug key.
+
+Each release also rebuilds the F-Droid repo at
+`https://code.sargunv.dev/handheld-launcher/repo` (`android-fdroid.yml`, on
+GitHub Pages). fdroidserver indexes the three newest releases' APKs and signs
+the index with the repo's own key (`FDROID_KEYSTORE_BASE64`). Its config and the
+app's metadata are in `apps/android/fdroid/`.
+
 ## Project invariants
 
 - Anything kept per game is keyed by `GameKey`, and goes to a game's ROM in the

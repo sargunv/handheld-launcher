@@ -1,0 +1,9 @@
+# fdroidserver's config for the F-Droid repo (.github/workflows/android-fdroid.yml).
+# The workflow adds the signing settings from the repository's Actions secrets.
+repo_url: https://code.sargunv.dev/handheld-launcher/repo
+repo_name: Handheld
+repo_description: >-
+  Releases of Handheld, the software a gaming handheld runs, for your RomM
+  server. Built and signed by the sargunv/handheld-launcher GitHub workflows.
+# Keeps the newest three releases in the repo, which is all the workflow downloads.
+archive_older: 3
