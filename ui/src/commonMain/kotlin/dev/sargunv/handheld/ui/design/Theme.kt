@@ -74,6 +74,8 @@ object Design {
  * so a dp means the same share of every screen, and [Design.metrics] adapts what doesn't scale,
  * such as cover heights on a short screen.
  *
+ * A [Dialog] opened anywhere inside shows over all of it.
+ *
  * @param backdrop draws the ground behind the content, with its tint, vignette and grille. Without
  *   it, as for a menu over a game, the screen is clear.
  * @param dark the theme, the system's by default.
@@ -99,10 +101,12 @@ fun DesignScreen(
         DesignValues(colors, type, metrics)
       }
     val stage = remember { Stage() }
+    val dialogs = remember { DialogLayer() }
     CompositionLocalProvider(
       LocalDensity provides density,
       LocalDesign provides values,
       LocalStage provides stage,
+      LocalDialogLayer provides dialogs,
       // Text that doesn't pick a role still takes the typeface.
       LocalTextStyle provides type.default,
       LocalContentColor provides colors.ink,
@@ -110,6 +114,7 @@ fun DesignScreen(
       Box(Modifier.fillMaxSize().onPlaced { stage.root = it }) {
         if (backdrop) Backdrop(stage, colors, Modifier.matchParentSize())
         content()
+        dialogs.Dialogs()
       }
     }
   }

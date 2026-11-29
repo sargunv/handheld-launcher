@@ -17,9 +17,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalContext
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -36,8 +47,8 @@ import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.navigation.BackHandler
 
 /**
- * A dialog over the screen, on a raised panel. Place it last in a box that fills the screen, so it
- * covers what came before it.
+ * A dialog over the screen, on a raised panel. It shows over the whole of its [DesignScreen],
+ * whichever page opens it, so its scrim dims the page's header and hints too.
  *
  * While open it holds focus: directions can't leave it, the content behind it can't be tapped or
  * act on the actions the dialog doesn't handle, and [Action.Back], the system back gesture or a tap
@@ -82,7 +93,7 @@ fun Dialog(
 
 /**
  * The main menu's look: a panel along the screen's start edge, the full height, headed by [title].
- * It behaves as a [Dialog].
+ * It behaves as a [Dialog], and shows over the whole screen as one does.
  */
 @Composable
 fun SideMenu(
@@ -148,6 +159,55 @@ fun DialogTitle(title: String, modifier: Modifier = Modifier) {
   Text(title, modifier.semantics { heading() }, role = TextRole.PageTitle)
 }
 
+/**
+ * The dialogs open on a [DesignScreen], which it draws over everything else on it. A dialog
+ * composes where it's opened, so it keeps that place's composition locals, such as its focus scope,
+ * its back handlers and its saved state, but it's laid out and drawn here, over the whole screen.
+ */
+@Stable
+internal class DialogLayer {
+  private val open = mutableStateListOf<OpenDialog>()
+
+  /** Shows [content] over the screen while this is composed. */
+  @Composable
+  fun Show(content: @Composable () -> Unit) {
+    val locals = currentCompositionLocalContext
+    val dialog = remember { OpenDialog(locals, content) }
+    SideEffect {
+      dialog.locals = locals
+      dialog.content = content
+    }
+    DisposableEffect(dialog) {
+      open += dialog
+      onDispose { open -= dialog }
+    }
+  }
+
+  /** The open dialogs, the newest on top. */
+  @Composable
+  fun Dialogs() {
+    for (dialog in open) {
+      key(dialog) { CompositionLocalProvider(dialog.locals) { dialog.content() } }
+    }
+  }
+}
+
+@Stable
+private class OpenDialog(locals: CompositionLocalContext, content: @Composable () -> Unit) {
+  var locals by mutableStateOf(locals)
+  var content by mutableStateOf(content)
+}
+
+/** The layer of the [DesignScreen] being drawn, or null outside one. */
+internal val LocalDialogLayer = staticCompositionLocalOf<DialogLayer?> { null }
+
+/** Shows [content] in the screen's [DialogLayer], or in place outside a [DesignScreen]. */
+@Composable
+private fun OverScreen(content: @Composable () -> Unit) {
+  val layer = LocalDialogLayer.current
+  if (layer == null) content() else layer.Show(content)
+}
+
 @Composable
 private fun DialogFrame(
   onDismissRequest: () -> Unit,
@@ -156,7 +216,7 @@ private fun DialogFrame(
   initialFocus: String?,
   alignment: Alignment,
   content: @Composable BoxScope.() -> Unit,
-) {
+) = OverScreen {
   val dismiss by rememberUpdatedState(onDismissRequest)
   val colors = Design.colors
   Box(
