@@ -72,14 +72,9 @@ import dev.sargunv.handheld.ui.places.label
 import dev.sargunv.handheld.ui.places.onDeviceCount
 import dev.sargunv.handheld.ui.places.platformName
 import dev.sargunv.handheld.ui.places.rememberPlatformNames
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.delay
 
 /** How many games a shelf of games holds. */
 private const val SHELF_SIZE = 20
-
-/** How long Home waits for play history to land before it settles on what has focus. */
-private val HERO_GRACE = 2.seconds
 
 /** What Home shows: the shelves' contents, as the library cache last had them. */
 private class HomeShelves(
@@ -125,7 +120,8 @@ internal fun HomePlace(state: AppState) {
   val scope = rememberCoroutineScope()
   var menuFor by remember { mutableStateOf<Focused?>(null) }
   var optionsOpen by remember { mutableStateOf(false) }
-  // Whether focus has gone to the first game played as Home opened, and what had it before.
+  // Whether Home's opening is over, once the first game played has focus or the player moved,
+  // and where focus first landed, to tell whether they have.
   var opened by rememberSaveable { mutableStateOf(false) }
   var landedOn by remember { mutableStateOf<Focused?>(null) }
 
@@ -168,9 +164,10 @@ internal fun HomePlace(state: AppState) {
   ) {
     FocusScope(Modifier.fillMaxSize(), initialFocus = heroKey) {
       val homeScope = LocalFocusScope.current
-      // Home opens on the first game played. As the first sync ends its shelf can land a moment
-      // after the others, which took focus first, so focus goes to it then, unless the player has
-      // moved on.
+      // Home opens on the first game played, and focus rests there until the player moves it.
+      // The library's shelves land one by one, Recently played sometimes last, so until the
+      // player moves, focus goes to the first game played whenever it lands. Once they move,
+      // nothing that lands takes focus.
       LaunchedEffect(waiting, heroKey, focused) {
         if (opened || waiting) return@LaunchedEffect
         if (landedOn == null) landedOn = focused
@@ -179,13 +176,6 @@ internal fun HomePlace(state: AppState) {
           heroKey != null -> {
             opened = true
             homeScope?.focus(heroKey)
-          }
-          // Nothing played yet. Play history can land a moment after the rest, so Home waits a
-          // little for it; after that, a game played later, such as on another device, doesn't
-          // take focus from where the player is.
-          focused != null -> {
-            delay(HERO_GRACE)
-            opened = true
           }
         }
       }
