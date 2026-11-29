@@ -89,7 +89,8 @@ private fun ShelfList(state: AppState, tab: LibraryTab) {
       Box(Modifier.fillMaxWidth().weight(1f)) {
         when {
           summaries == null -> Unit
-          summaries.isEmpty() && sync.beforeFirstSync -> PlaceholderTiles()
+          summaries.isEmpty() && sync.beforeFirstSync ->
+            PlaceholderTiles(platforms = tab == LibraryTab.Platforms)
           summaries.isEmpty() ->
             if (tab == LibraryTab.Collections) {
               EmptyState("No collections", detail = "Collections come from your RomM server")
@@ -149,6 +150,7 @@ private fun ShelfTiles(
             shelf.platform.slug,
             modifier,
             facts = summary.facts,
+            art = shelf.platform.artUrl,
             description = summary.description,
             onConfirm = { onOpen(shelf) },
             onAction = onAction,
@@ -170,8 +172,10 @@ private fun ShelfTiles(
 
 /** Tiles of platforms or collections that aren't known yet, while the first sync runs. */
 @Composable
-private fun PlaceholderTiles() {
-  TileGrid(Modifier.fillMaxSize()) { items(PlaceholderCount) { PlaceholderTile() } }
+private fun PlaceholderTiles(platforms: Boolean) {
+  TileGrid(Modifier.fillMaxSize()) {
+    items(PlaceholderCount) { PlaceholderTile(platform = platforms) }
+  }
 }
 
 private const val PlaceholderCount = 8

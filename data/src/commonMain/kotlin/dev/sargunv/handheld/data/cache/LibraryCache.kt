@@ -209,6 +209,7 @@ private constructor(
           fs_slug = platform.fsSlug,
           name = platform.name,
           rom_count = platform.romCount.toLong(),
+          art_url = platform.artUrl,
         ),
       )
     }
@@ -331,7 +332,7 @@ private fun withFiles(roms: List<RomRow>, files: List<Rom_file>): List<Rom> {
 private fun Rom_file.toDomain() =
   RomFile(id, file_name, size_bytes, crc_hash, md5_hash, sha1_hash, chd_sha1_hash)
 
-private fun PlatformRow.toDomain() = Platform(id, slug, fs_slug, name, rom_count.toInt())
+private fun PlatformRow.toDomain() = Platform(id, slug, fs_slug, name, rom_count.toInt(), art_url)
 
 private fun CollectionRow.toDomain() =
   Collection(kind, id, name, description, rom_count.toInt(), is_favorite)
@@ -421,7 +422,7 @@ internal data class RomTitle(val id: Long, val title: String, val sortKey: Strin
  * [VERSION] with every change to `Library.sq`.
  */
 private object CacheSchema : SqlSchema<QueryResult.AsyncValue<Unit>> {
-  private const val VERSION = 2L
+  private const val VERSION = 3L
 
   override val version = VERSION
 

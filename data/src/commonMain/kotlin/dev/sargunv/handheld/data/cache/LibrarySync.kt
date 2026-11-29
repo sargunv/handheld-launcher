@@ -50,7 +50,7 @@ internal class LibrarySync(
     }
     val cursor = cache.syncValue(ROM_CURSOR_KEY)?.let(Instant::parse)
 
-    val platforms = client.platforms().map { it.toDomain() }
+    val platforms = client.platforms().map { it.toDomain(client) }
     cache.replacePlatforms(platforms)
 
     var newest = cursor
@@ -101,8 +101,15 @@ internal class LibrarySync(
   }
 }
 
-internal fun RommPlatform.toDomain() =
-  Platform(id = id, slug = slug, fsSlug = fsSlug, name = displayName, romCount = romCount)
+internal fun RommPlatform.toDomain(client: RommClient) =
+  Platform(
+    id = id,
+    slug = slug,
+    fsSlug = fsSlug,
+    name = displayName,
+    romCount = romCount,
+    artUrl = client.resolve("$PLATFORM_ART_PATH/${slug.value.lowercase()}.ico"),
+  )
 
 internal fun RommRom.toDomain(client: RommClient): Rom {
   val title = name?.takeIf { it.isNotBlank() } ?: fsNameNoTags
@@ -134,6 +141,13 @@ internal fun RommRom.toDomain(client: RommClient): Rom {
     playerCount = metadatum?.playerCount?.trim()?.ifEmpty { null },
   )
 }
+
+/**
+ * Where RomM's web app keeps its pictures of each platform's hardware, by slug. They're part of the
+ * app rather than the API, so a platform it has none for has a URL that fails to load, and the UI
+ * draws its own.
+ */
+private const val PLATFORM_ART_PATH = "/assets/platforms"
 
 /** Where RomM serves the files it keeps, such as covers, screenshots and manuals. */
 private const val RESOURCES_PATH = "/assets/romm/resources"

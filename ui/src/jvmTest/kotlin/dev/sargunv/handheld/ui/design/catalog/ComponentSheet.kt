@@ -284,11 +284,12 @@ internal fun ComponentSheet() {
             PlatformSlug("ps2"),
             Modifier.width(168.dp),
             facts = "51 games · 9 on this device",
+            art = platformArt("ps2"),
           )
           PlatformTile(
-            "sheet:dc",
-            "Dreamcast",
-            PlatformSlug("dc"),
+            "sheet:fds",
+            "Family Computer Disk System",
+            PlatformSlug("fds"),
             Modifier.width(168.dp),
             facts = "25 games · 3 on this device",
           )

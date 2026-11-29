@@ -276,6 +276,7 @@ private fun Shelves(
                     Modifier.width(metrics.tileWidth)
                       .describes(state, Focused.OnPlatform(platform)),
                     facts = shelfFacts(shelf.games, shelf.onDevice),
+                    art = platform.artUrl,
                     onConfirm = { onOpenShelf(LibraryTab.Platforms, key) },
                   )
                 }
@@ -319,7 +320,7 @@ private fun Placeholders(shown: List<HomeShelf>) {
                 val hero = shelf == HomeShelf.RecentlyPlayed && index == 0
                 PlaceholderCover(if (hero) metrics.heroCoverHeight else metrics.shelfCoverHeight)
               }
-            HomeShelf.Platforms,
+            HomeShelf.Platforms -> items(6) { PlaceholderTile(platform = true) }
             HomeShelf.Collections -> items(6) { PlaceholderTile() }
           }
         }

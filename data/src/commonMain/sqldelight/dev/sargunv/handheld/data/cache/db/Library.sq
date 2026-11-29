@@ -10,7 +10,8 @@ CREATE TABLE platform (
   slug TEXT AS PlatformSlug NOT NULL,
   fs_slug TEXT NOT NULL,
   name TEXT NOT NULL,
-  rom_count INTEGER NOT NULL
+  rom_count INTEGER NOT NULL,
+  art_url TEXT
 );
 
 CREATE TABLE rom (
