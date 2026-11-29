@@ -175,6 +175,10 @@ internal val Shots: List<Shot> =
       awaitNode("Play", hasTestTag("primary") and hasText("Play"))
     },
     Shot("game", "no-art") { game(FakeLibrary.Ico, "Play") },
+    Shot("game", "saves") {
+      advanceWars()
+      scrollTo("game:saves")
+    },
     Shot("game", "achievements") {
       advanceWars()
       scrollTo("game:achievements")
@@ -215,7 +219,6 @@ internal val Shots: List<Shot> =
       awaitText("Queue empty")
     },
     // Settings.
-    Shot("settings", "controls") { settings(SettingsSection.Controls) },
     Shot("settings", "romm") { settings(SettingsSection.RomM) },
     Shot("settings", "retroachievements") {
       settings(SettingsSection.RetroAchievements)

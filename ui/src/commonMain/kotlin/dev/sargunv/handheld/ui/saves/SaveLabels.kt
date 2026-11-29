@@ -4,6 +4,10 @@ import dev.sargunv.handheld.data.library.GameRecord
 import dev.sargunv.handheld.data.saves.SaveOrigin
 import dev.sargunv.handheld.data.saves.SaveState
 import dev.sargunv.handheld.data.saves.SaveStatus
+import dev.sargunv.handheld.domain.emulator.EmulatorId
+import dev.sargunv.handheld.domain.emulator.EmulatorRegistry
+import dev.sargunv.handheld.domain.saves.BuiltInSaves
+import dev.sargunv.handheld.ui.game.BUILT_IN_NAME
 import kotlin.time.Instant
 
 /**
@@ -40,3 +44,15 @@ internal val SaveState.label: String
 
 /** What a local game's record says of its saves, which stay on the device. */
 internal const val SAVES_ON_DEVICE_ONLY = "Saves kept on this device"
+
+/**
+ * The emulator RomM files a save under, by a name the player knows: "Built-in" for the app's own
+ * player, or a standalone app's name. Null for one the app can't name, since RomM's own tag is
+ * machinery.
+ */
+internal fun emulatorName(emulator: String?): String? =
+  when {
+    emulator == null -> null
+    BuiltInSaves.isBuiltIn(emulator) -> BUILT_IN_NAME
+    else -> EmulatorRegistry[EmulatorId(emulator)]?.displayName
+  }

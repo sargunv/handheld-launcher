@@ -18,7 +18,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import dev.sargunv.handheld.data.settings.InputSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -44,7 +43,7 @@ class HeldKeysTest {
     var confirms = 0
     setContent {
       focusManager = LocalFocusManager.current
-      ActionInputRoot(InputSettings(), heldKeys) {
+      ActionInputRoot(heldKeys) {
         Box(
           Modifier.size(40.dp)
             .focusRequester(requester)

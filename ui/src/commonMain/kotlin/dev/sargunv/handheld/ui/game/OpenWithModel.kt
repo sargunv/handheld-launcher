@@ -129,7 +129,7 @@ internal fun appOptions(platform: PlatformSlug, apps: List<InstalledApp>): List<
 }
 
 /** The built-in session's name wherever the app names it. */
-private const val BUILT_IN_NAME = "Built-in"
+internal const val BUILT_IN_NAME = "Built-in"
 
 /**
  * The name of [choice]'s app, with its core when it names one: its label when it's installed, else

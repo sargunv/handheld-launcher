@@ -81,17 +81,10 @@ class SettingsStore(file: File, scope: CoroutineScope) {
   }
 }
 
-/** Which face button confirms. The other one of the pair goes back. */
-enum class ConfirmButton {
-  A,
-  B,
-}
-
 /**
- * Where the A button sits, and with it the other face buttons. Face buttons map by key code, not
- * position: a handheld's own layout setting decides which physical button sends `BUTTON_A`, and
- * navigation follows the key code. The layout matters only where position does: the built-in
- * session's RetroPad, which is positional, and showing the buttons where they sit.
+ * Where the A button sits, and with it the other face buttons. The app's own navigation follows
+ * Android's key codes, so a handheld's own layout setting decides which physical button sends
+ * `BUTTON_A`. The layout matters only where position does: the built-in session's RetroPad.
  */
 enum class AButtonPosition {
   /** A at the bottom: A south, B east, X west, Y north. Android's documented default. */
@@ -101,12 +94,8 @@ enum class AButtonPosition {
   East,
 }
 
-/** The player's input preferences. */
-@Serializable
-data class InputSettings(
-  val confirmButton: ConfirmButton = ConfirmButton.A,
-  val aButtonPosition: AButtonPosition = AButtonPosition.South,
-)
+/** The player's input preferences, for built-in games. */
+@Serializable data class InputSettings(val aButtonPosition: AButtonPosition = AButtonPosition.South)
 
 /** A shelf on the home screen, in the order they show by default. */
 enum class HomeShelf(val title: String) {

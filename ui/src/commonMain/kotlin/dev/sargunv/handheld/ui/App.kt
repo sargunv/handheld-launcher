@@ -116,7 +116,7 @@ fun App(
       }
     }
   }
-  ActionInputRoot(settings.input, heldKeys, modifier) {
+  ActionInputRoot(heldKeys, modifier) {
     FocusRoot {
       val scopes = LocalFocusScopes.current
       LaunchedEffect(homePresses, scopes, state) {

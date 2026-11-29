@@ -116,9 +116,9 @@ class GameTest {
     press(Key.ButtonStart)
     awaitTag("main:Home")
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
-    awaitTag("settings:Controls")
-    // Controls, RomM, then Emulators: the test has no RetroAchievements.
-    press(listOf(Key.DirectionDown, Key.DirectionDown))
+    awaitTag("settings:RomM")
+    // RomM, then Emulators: the test has no RetroAchievements.
+    press(Key.DirectionDown)
     awaitTag("settings:emulators:gb")
     press(Key.DirectionRight)
   }
@@ -261,6 +261,8 @@ class GameTest {
     press(Key.ButtonB)
     awaitTag("RecentlyPlayed:1")
     openEmulatorsSettings()
+    press(Key.DirectionDown)
+    onNodeWithTag("settings:closeEmulators").assertIsFocused()
     onNodeWithTag("settings:closeEmulators").assertIsOff()
     press(Key.ButtonA)
     awaitTag("closeEmulators:cancel")
@@ -360,8 +362,10 @@ class GameTest {
     val kept = KeptSave("/kept", Clock.System.now() - 3.hours, SaveCopy.Device, "mgba", 2048)
     openGame(FakeLauncher(keptSaves = listOf(kept)))
     awaitText("Steam Deck")
-    onNode(hasText("Steam Deck") and hasText("mgba") and hasText("1 day ago")).assertExists()
+    onNode(hasText("Steam Deck") and hasText("1 day ago")).assertExists()
     onNodeWithText("This device's copy").assertExists()
+    // RomM's emulator tag is machinery, and with one emulator there's nothing to tell apart.
+    onNodeWithText("mgba", substring = true).assertDoesNotExist()
   }
 
   @Test

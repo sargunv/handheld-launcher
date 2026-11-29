@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -23,7 +22,6 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.traverseAncestors
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
-import dev.sargunv.handheld.data.settings.InputSettings
 
 /**
  * The keys held down in a window, which tells a repeat from a fresh press.
@@ -52,22 +50,19 @@ class HeldKeys {
 }
 
 /** Turns key events into [Action]s. One lives at the root of each window's content. */
-internal class ActionDecoder(private val settings: InputSettings, private val heldKeys: HeldKeys) {
+internal class ActionDecoder(private val heldKeys: HeldKeys) {
   /**
    * The action [event] performs, or null if it performs none: key ups, unmapped keys, and repeats
    * of actions that don't repeat.
    */
   fun decode(event: KeyEvent): Action? {
     if (event.type != KeyEventType.KeyDown) return null
-    val action = settings.actionFor(event.key) ?: return null
+    val action = actionFor(event.key) ?: return null
     return if (heldKeys.lastDownRepeats && !action.repeats) null else action
   }
 }
 
 internal val LocalActionDecoder = staticCompositionLocalOf<ActionDecoder?> { null }
-
-/** The input settings of the nearest [ActionInputRoot]. */
-val LocalInputSettings = compositionLocalOf { InputSettings() }
 
 /**
  * The root of a window's controller-driven content. It decodes key events into [Action]s for every
@@ -78,28 +73,23 @@ val LocalInputSettings = compositionLocalOf { InputSettings() }
  */
 @Composable
 fun ActionInputRoot(
-  settings: InputSettings,
   heldKeys: HeldKeys,
   modifier: Modifier = Modifier,
   content: @Composable () -> Unit,
 ) {
-  val decoder = remember(settings, heldKeys) { ActionDecoder(settings, heldKeys) }
+  val decoder = remember(heldKeys) { ActionDecoder(heldKeys) }
   val focusManager = LocalFocusManager.current
   val windowFocused = LocalWindowInfo.current.isWindowFocused
   LaunchedEffect(heldKeys, windowFocused) { if (!windowFocused) heldKeys.releaseAll() }
 
-  CompositionLocalProvider(
-    LocalActionDecoder provides decoder,
-    LocalInputSettings provides settings,
-  ) {
+  CompositionLocalProvider(LocalActionDecoder provides decoder) {
     Box(
       modifier.onKeyEvent { event ->
         // A mapped key means its action and nothing else, even on its key up or a repeat, and even
         // when nothing handled the action. Left unconsumed, the platform would act on it too: Tab
         // traverses focus, and Android turns unhandled gamepad buttons into fallback keys such as
         // Back.
-        val action =
-          decoder.decode(event) ?: return@onKeyEvent settings.actionFor(event.key) != null
+        val action = decoder.decode(event) ?: return@onKeyEvent actionFor(event.key) != null
         // At an edge this does nothing, and focus stays where it was.
         action.direction?.let { focusManager.moveFocus(it.focusDirection) }
         true

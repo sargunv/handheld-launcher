@@ -6,7 +6,8 @@ layout, behavior and wording, not the visual design.
 ## Structure
 
 - **The buttons mean the same thing on every launcher screen:**
-  - A confirms and B goes back. Which of the two confirms is a setting.
+  - A confirms and B goes back, wherever the device puts them, as Android maps
+    them. Enter and the d-pad's centre confirm too.
   - X opens the focused item's menu.
   - Y opens search.
   - Select opens the current page's options: Home's shelves, a grid's sort,
@@ -21,7 +22,7 @@ layout, behavior and wording, not the visual design.
   holds **Home**, **Library**, **Downloads** (with the number of games in the
   queue) and **Settings**. Choosing one goes there. Home is where the app opens,
   and B on another top-level page goes back to Home. Before sign-in it offers
-  only Settings, with Controls and About.
+  only Settings, with About.
 - **The scope of a choice comes from where it was made.** Something chosen from
   a game's menu applies to that game, from a platform's menu to the platform,
   and from a collection's menu to the collection. A page's options apply to that
@@ -51,9 +52,9 @@ layout, behavior and wording, not the visual design.
 - **Labels, not sentences.** A label names a thing or states a fact: "On this
   device", "Saved 2 days ago", "Download failed". It doesn't address the player,
   explain itself or chat.
-- **A setting is its name and its value,** such as "Confirm button" and "A".
-  When a setting has a consequence nobody would guess, one short line under it
-  states it, such as "No save states or fast forward".
+- **A setting is its name and its value,** such as "A button position" and
+  "Bottom". When a setting has a consequence nobody would guess, one short line
+  under it states it, such as "No save states or fast forward".
 - **Facts join with " · ",** most important first: "PS2 · 2001 · Platformer".
 - **A confirm dialog names the action and its object,** such as "Remove Ico?",
   and its button repeats the verb: "Remove".
@@ -147,7 +148,11 @@ through:
 
 - **About:** the full summary, the release date, developer and publisher,
   players, regions, and the collections it's in.
-- **Saves:** the save history across devices.
+- **Saves:** the five newest saves on RomM, each with its device and how long
+  ago, then the count of the rest, such as "7 older", then the copies kept on
+  the device. A device RomM doesn't name is "Another device". A save names its
+  emulator, as "Built-in" or the app's name, only when the game has saves of
+  more than one.
 - **Achievements:** each one and whether it's unlocked, for games that have
   them.
 
@@ -200,15 +205,14 @@ Each setting reads plainly from its name and value; none needs help to explain
 it. Every on/off setting is the same toggle, and an action that can't be undone,
 such as signing out, asks first.
 
-- **Controls:** which button confirms, and the A button's position for built-in
-  games.
 - **RomM:** the server and account, whether uploads are allowed, Sync now, and
   Sign out. When the server refuses the sign-in, it says so here, with Sign in
   again.
 - **RetroAchievements:** the account and hardcore mode, or the sign-in when
   there's no account.
-- **Emulators:** every platform's default app, each opening Open with for that
-  platform, and Close emulators where the device allows it.
+- **Emulators:** the A button's position for built-in games, Close emulators
+  where the device allows it, and every platform's default app, each opening
+  Open with for that platform.
 - **Storage:** each storage volume with its free space, turned on or off, in the
   order new games fill them. Confirm turns one on or off, and its menu moves it
   up or down. New games go to the first that's on and has room; the last one on
@@ -219,13 +223,11 @@ such as signing out, asks first.
 
 The lower screen pictures the focused section's state:
 
-- **Controls:** a controller, with the confirm button and the A button's
-  position marked.
 - **RomM:** the server, the account, the last sync, the library's size, and
   whether uploads are allowed.
 - **RetroAchievements:** the account and its points.
 - **Storage:** each volume's fill.
-- **Emulators:** each platform's app.
+- **Emulators:** the A button's position and each platform's app.
 - **About:** the app's version and licence.
 
 ## During play

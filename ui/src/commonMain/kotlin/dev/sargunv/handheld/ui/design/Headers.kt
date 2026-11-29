@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import dev.sargunv.handheld.ui.focus.touchOnly
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
-import dev.sargunv.handheld.ui.input.LocalInputSettings
 import dev.sargunv.handheld.ui.input.buttonFor
 
 /**
@@ -172,14 +171,12 @@ private fun Status(status: String?, modifier: Modifier) {
 
 /**
  * The button hints along the bottom edge of the upper screen. Each screen places one and fills it
- * with what its buttons do there. Each hint names the button that performs its action under the
- * player's input settings.
+ * with what its buttons do there. Each hint names the button that performs its action.
  *
  * @param mainMenu ends the hints with the main menu's, for a screen where Start opens it.
  */
 @Composable
 fun HintBar(hints: List<Hint>, modifier: Modifier = Modifier, mainMenu: Boolean = true) {
-  val settings = LocalInputSettings.current
   Row(
     modifier
       .fillMaxWidth()
@@ -189,7 +186,7 @@ fun HintBar(hints: List<Hint>, modifier: Modifier = Modifier, mainMenu: Boolean 
     verticalAlignment = Alignment.CenterVertically,
   ) {
     for (hint in if (mainMenu) hints + MainMenuHint else hints) {
-      val button = settings.buttonFor(hint.action)
+      val button = buttonFor(hint.action)
       // The button and what it does make one element for accessibility services.
       Row(
         Modifier.semantics(mergeDescendants = true) {}.testTag("hint:${hint.action.name}"),
@@ -208,6 +205,6 @@ private val MainMenuHint = Hint(Action.MainMenu, "Main menu")
 /** The button that steps between shelves or tabs, which accessibility services skip. */
 @Composable
 private fun ShelfGlyph(action: Action) {
-  val button = LocalInputSettings.current.buttonFor(action) ?: return
+  val button = buttonFor(action) ?: return
   ButtonGlyph(button, Modifier.clearAndSetSemantics {})
 }

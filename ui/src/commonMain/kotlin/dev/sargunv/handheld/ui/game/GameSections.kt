@@ -30,6 +30,7 @@ import dev.sargunv.handheld.ui.labelled
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.saves.SAVES_ON_DEVICE_ONLY
 import dev.sargunv.handheld.ui.saves.ago
+import dev.sargunv.handheld.ui.saves.emulatorName
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -108,7 +109,11 @@ private sealed interface SaveHistoryState {
   data class Failed(val reason: String) : SaveHistoryState
 }
 
-/** Saves: the game's saves on RomM across devices, and the copies save sync kept here. */
+/**
+ * Saves: the game's newest saves on RomM across devices, with a count of the older ones, and the
+ * copies save sync kept here. Each names its emulator only when the game has saves of more than
+ * one, and then only by a name the player knows.
+ */
 @Composable
 private fun SavesSection(state: AppState, rom: Rom) {
   // A play may sync the game's saves, so they load again as it starts and once it's over.
@@ -125,7 +130,10 @@ private fun SavesSection(state: AppState, rom: Rom) {
       value = state.platform.launcher.keptSaves(rom)
     }
   val now = remember(history) { Clock.System.now() }
-  Section("Saves") {
+  val server = (history as? SaveHistoryState.Loaded)?.saves.orEmpty()
+  val emulators = (server.mapNotNull { it.emulator } + kept.map { it.emulator }).toSet()
+  val named = { emulator: String? -> if (emulators.size > 1) emulatorName(emulator) else null }
+  Section("Saves", Modifier.testTag("game:saves")) {
     when (val shown = history) {
       SaveHistoryState.Loading -> Text("Loading", role = TextRole.Facts)
       is SaveHistoryState.Failed -> Text(shown.reason, role = TextRole.Facts)
@@ -133,18 +141,18 @@ private fun SavesSection(state: AppState, rom: Rom) {
         if (shown.saves.isEmpty()) {
           Text("No saves on RomM", role = TextRole.Facts)
         } else {
-          for (save in shown.saves) {
-            InfoRow(
-              save.device ?: save.emulator ?: "Unknown device",
-              value = ago(save.changedAt, now),
-              detail = save.emulator.takeIf { save.device != null },
-            )
+          for (save in shown.saves.take(SHOWN_SAVES)) {
+            InfoRow(save.device, value = ago(save.changedAt, now), detail = named(save.emulator))
+          }
+          val older = shown.saves.size - SHOWN_SAVES
+          if (older > 0) {
+            Text("$older older", Modifier.testTag("game:saves:older"), role = TextRole.Facts)
           }
         }
     }
     for (save in kept) {
       val from = if (save.copy == SaveCopy.Device) "This device's copy" else "RomM's copy"
-      InfoRow(from, value = ago(save.keptAt, now), detail = labelled("Kept", save.emulator))
+      InfoRow(from, value = ago(save.keptAt, now), detail = labelled("Kept", named(save.emulator)))
     }
   }
 }
@@ -202,15 +210,19 @@ private suspend fun loadSaveHistory(account: RommAccount, romId: Long): SaveHist
     SaveHistoryState.Failed(labelled("Saves unavailable", e.message))
   }
 
+/** How many of the server's saves the history lists, newest first, before counting the rest. */
+private const val SHOWN_SAVES = 5
+
 /**
  * A save on the server, as a game's save history lists it.
  *
- * @param device the device that made it, or null when the server doesn't say.
- * @param emulator the emulator it belongs to, or null when the server doesn't say.
+ * @param device the device that made it: its name, [THIS_DEVICE], or [ANOTHER_DEVICE] when the
+ *   server doesn't name it, as for this device's id before a reinstall.
+ * @param emulator RomM's tag for the emulator it belongs to, or null when the server doesn't say.
  */
 @Immutable
 data class ServerSave(
-  val device: String?,
+  val device: String,
   val emulator: String?,
   val changedAt: Instant,
   val sizeBytes: Long,
@@ -219,9 +231,13 @@ data class ServerSave(
 /** The name that stands for this device in a save history. */
 internal const val THIS_DEVICE = "This device"
 
+/** The name that stands for a device the server doesn't name in a save history. */
+internal const val ANOTHER_DEVICE = "Another device"
+
 /**
  * The server's [saves] of one game, newest first, naming each one's device: [THIS_DEVICE] when it
- * came from [thisDevice] (the server's id for this device), else the name the server gives it.
+ * came from [thisDevice] (the server's id for this device), else the name the server gives it, else
+ * [ANOTHER_DEVICE].
  */
 internal fun serverSaveHistory(saves: List<RommSave>, thisDevice: String?): List<ServerSave> =
   saves.sortedWith(compareByDescending<RommSave> { it.updatedAt }.thenByDescending { it.id }).map {
@@ -232,7 +248,7 @@ internal fun serverSaveHistory(saves: List<RommSave>, thisDevice: String?): List
         origin == null -> null
         origin == thisDevice -> THIS_DEVICE
         else -> save.deviceSyncs.find { it.deviceId == origin }?.deviceName
-      }
+      } ?: ANOTHER_DEVICE
     ServerSave(device, save.emulator, save.updatedAt, save.fileSizeBytes)
   }
 

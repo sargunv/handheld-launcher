@@ -355,15 +355,29 @@ internal object FakeLibrary {
   /** The game on the device that matches nothing on the server, in [ngc]'s folder. */
   const val LocalGameFile = "ROMs/ngc/Ikaruga (Japan).iso"
 
-  /** The saves of [AdvanceWars] on the server, from another device. */
+  /**
+   * The saves of [AdvanceWars] on the server: the newest from the Steam Deck, and the built-in
+   * player's older ones from a device RomM no longer names, as after a reinstall.
+   */
   fun savesJson(romId: Long): String {
     if (romId != AdvanceWars.id.toLong()) return "[]"
-    val yesterday = Clock.System.now() - 1.days
-    return """[{"id": 5, "rom_id": $romId, "file_name": "Advance Wars (USA).sav",
-    "file_size_bytes": 65536, "emulator": "mgba", "slot": "autosave",
-    "download_path": "/api/saves/5/content", "origin_device_id": "deck",
-    "device_syncs": [{"device_id": "deck", "device_name": "Steam Deck",
-    "last_synced_at": "$yesterday"}], "created_at": "$yesterday", "updated_at": "$yesterday"}]"""
+    val now = Clock.System.now()
+    val yesterday = now - 1.days
+    val deck =
+      """{"id": 20, "rom_id": $romId, "file_name": "Advance Wars (USA).sav",
+      "file_size_bytes": 65536, "emulator": "mgba", "slot": "autosave",
+      "download_path": "/api/saves/20/content", "origin_device_id": "deck",
+      "device_syncs": [{"device_id": "deck", "device_name": "Steam Deck",
+      "last_synced_at": "$yesterday"}], "created_at": "$yesterday", "updated_at": "$yesterday"}"""
+    val older =
+      (1..11).map { n ->
+        val at = now - (n + 1).days
+        """{"id": $n, "rom_id": $romId, "file_name": "Advance Wars (USA).srm",
+        "file_size_bytes": 65536, "emulator": "builtin-mgba_libretro", "slot": "autosave",
+        "download_path": "/api/saves/$n/content", "origin_device_id": "gone",
+        "device_syncs": [], "created_at": "$at", "updated_at": "$at"}"""
+      }
+    return (listOf(deck) + older).joinToString(", ", "[", "]")
   }
 
   /** The signed-in user, with their RetroAchievements progress in [AdvanceWars]. */

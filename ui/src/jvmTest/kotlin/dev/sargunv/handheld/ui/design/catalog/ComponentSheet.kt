@@ -23,7 +23,6 @@ import dev.sargunv.handheld.ui.design.ButtonGlyph
 import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.ChoiceCard
 import dev.sargunv.handheld.ui.design.CollectionTile
-import dev.sargunv.handheld.ui.design.ControllerPicture
 import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverArt
 import dev.sargunv.handheld.ui.design.CoverMark
@@ -260,21 +259,14 @@ internal fun ComponentSheet() {
           }
         }
       }
-      Section("Facts and pictures") {
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(Space.xl),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          FactList(
-            listOf(
-              Fact("Server", "romm.example.com"),
-              Fact("Last sync", "Synced"),
-              Fact("Library", "1,204 games · 31 platforms"),
-            ),
-            Modifier.weight(1f),
-          )
-          ControllerPicture("Y", "B", "A", "X", marked = "A", markedLabel = "Confirm")
-        }
+      Section("Facts") {
+        FactList(
+          listOf(
+            Fact("Server", "romm.example.com"),
+            Fact("Last sync", "Synced"),
+            Fact("Library", "1,204 games · 31 platforms"),
+          ),
+        )
       }
       Section("Tiles and placeholders") {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.l)) {
