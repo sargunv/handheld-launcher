@@ -204,8 +204,9 @@ internal fun LibraryGameMenu(state: AppState, game: LibraryGame, onDismissReques
       )
     GameDialog.Remove ->
       RemoveDialog(game, ::close) {
+        // The menu stays until the removal is done, to show why it removed nothing if it didn't.
         actions.remove(game)
-        close()
+        actions.dialog = null
       }
     is GameDialog.Upload ->
       if (game is LocalGame) {
@@ -242,6 +243,7 @@ internal fun LibraryGameMenu(state: AppState, game: LibraryGame, onDismissReques
   val done =
     actions.dialog.let { it == null || it == GameDialog.Leave } &&
       !actions.checkingUploads &&
+      !actions.removing &&
       actions.notes.isEmpty()
   LaunchedEffect(done) { if (done) onDismissRequest() }
 }

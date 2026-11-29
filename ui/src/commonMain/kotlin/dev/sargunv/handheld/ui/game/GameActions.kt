@@ -79,6 +79,10 @@ internal class GameActions(private val state: AppState, private val scope: Corou
   var checkingUploads by mutableStateOf(false)
     private set
 
+  /** Whether a removal [remove] started is still under way. */
+  var removing by mutableStateOf(false)
+    private set
+
   /** Whether the player removed the local game here, so the screen leaves once its file is gone. */
   var removedLocalGame by mutableStateOf(false)
     private set
@@ -132,11 +136,16 @@ internal class GameActions(private val state: AppState, private val scope: Corou
 
   fun remove(game: LibraryGame) {
     if (game is LocalGame) removedLocalGame = true
+    removing = true
     scope.launch {
       val removal =
-        when (game) {
-          is Rom -> state.data.games.remove(game)
-          is LocalGame -> state.data.games.remove(game)
+        try {
+          when (game) {
+            is Rom -> state.data.games.remove(game)
+            is LocalGame -> state.data.games.remove(game)
+          }
+        } finally {
+          removing = false
         }
       notes =
         when (removal) {
