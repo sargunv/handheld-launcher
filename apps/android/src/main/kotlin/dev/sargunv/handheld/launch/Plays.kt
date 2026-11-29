@@ -3,19 +3,15 @@ package dev.sargunv.handheld.launch
 import co.touchlab.kermit.Logger
 import dev.sargunv.handheld.data.saves.GameSave
 import dev.sargunv.handheld.domain.GameKey
-import dev.sargunv.handheld.ui.play.CompanionSync
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** How a game in [SessionActivity] ended. */
@@ -36,8 +32,6 @@ data class PendingPlay(val game: GameKey, val title: String, val gameOver: Boole
  * [scope], so they finish when the launcher's screen or activity goes away. What follows a game may
  * overlap the next play, of another game.
  *
- * @param closeEmulator closes the standalone emulator with the package name it's given, on the
- *   companion's Quit, and returns whether it's gone.
  * @param launcherInFront whether the launcher is what the first display shows.
  * @param unfinished the games of [pending], which this keeps up to date.
  * @param onStarted hears of each game once its emulator has started, so a failed or cancelled
@@ -46,7 +40,6 @@ data class PendingPlay(val game: GameKey, val title: String, val gameOver: Boole
 internal class Plays(
   private val scope: CoroutineScope,
   private val saves: PlaySaves,
-  private val closeEmulator: suspend (packageName: String) -> Boolean,
   private val launcherInFront: StateFlow<Boolean>,
   private val unfinished: MutableStateFlow<Set<GameKey>>,
   private val onStarted: (GameKey) -> Unit = {},
@@ -63,10 +56,10 @@ internal class Plays(
   /** The game whose launch or game is under way, or null. */
   val playing: StateFlow<GameKey?> = current.asStateFlow()
 
-  private val companionSession = MutableStateFlow<PlaySession?>(null)
+  private val companionPlay = MutableStateFlow<CompanionPlay?>(null)
 
   /** The game playing in another app, for the companion on the second display, or null. */
-  val companion: StateFlow<PlaySession?> = companionSession.asStateFlow()
+  val companion: StateFlow<CompanionPlay?> = companionPlay.asStateFlow()
 
   private val session = AtomicReference<CompletableDeferred<SessionEnd>?>()
 
@@ -140,33 +133,18 @@ internal class Plays(
     }
 
     /**
-     * Plays the game in [packageName], named [appName], which [launch] starts, with [companion] set
-     * for it, and returns the notes once the launcher is back in front and [save], unless null, has
-     * synced. [canQuit] offers the companion's Quit.
+     * Plays the game in another app, which [launch] starts, with [companion] set for it, and
+     * returns the notes once the launcher is back in front and [save], unless null, has synced.
      */
-    suspend fun standalone(
-      packageName: String,
-      appName: String,
-      save: GameSave?,
-      canQuit: Boolean,
-      launch: suspend () -> Boolean,
-    ): List<String> {
-      val syncState = MutableStateFlow<CompanionSync>(CompanionSync.Idle)
-      val quit = AtomicBoolean(false)
-      companionSession.value =
-        PlaySession(
-          title,
-          syncState.asStateFlow(),
-          sync = { push(save, appName, syncState) },
-          quit = if (canQuit) ({ quit.set(true) }) else null,
-        )
+    suspend fun standalone(save: GameSave?, launch: suspend () -> Boolean): List<String> {
+      companionPlay.value = CompanionPlay(game, title)
       return startGame(
         start = {
           var started = false
           try {
             started = launch()
           } finally {
-            if (!started) companionSession.value = null
+            if (!started) companionPlay.value = null
           }
           started
         },
@@ -174,12 +152,7 @@ internal class Plays(
         try {
           awaitReturn()
         } finally {
-          companionSession.value = null
-        }
-        if (quit.get()) {
-          // The emulator may still be writing its save as it goes to the background.
-          delay(1.seconds)
-          if (!closeEmulator(packageName)) note("Close failed · $appName")
+          companionPlay.value = null
         }
         gameOver()
         if (save != null) saves.afterPlay(save, note)
@@ -221,18 +194,6 @@ internal class Plays(
       }
 
     internal fun end() = synchronized(lock) { publish(plays.value.filterNot { it.game == game }) }
-  }
-
-  /** Sends [save] for the companion's Sync, unless a send from it is under way. */
-  private fun push(save: GameSave?, appName: String, state: MutableStateFlow<CompanionSync>) {
-    if (state.value == CompanionSync.Syncing) return
-    state.value = CompanionSync.Syncing
-    scope.launch {
-      state.value =
-        CompanionSync.Done(
-          if (save == null) "Save sync unsupported · $appName" else saves.push(save),
-        )
-    }
   }
 
   /**

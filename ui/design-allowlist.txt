@@ -5,6 +5,3 @@ ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/game/GameDialogs.kt
 ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/game/GameScreen.kt
 ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/game/GameSecondary.kt
 ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/game/OpenWithScreen.kt
-ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/play/Achievements.kt
-ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/play/PlayCompanionScreen.kt
-ui/src/commonMain/kotlin/dev/sargunv/handheld/ui/play/QuickMenu.kt

@@ -1,36 +1,32 @@
 package dev.sargunv.handheld.ui.play
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.composeunstyled.Text
-import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.DesignScreen
-import dev.sargunv.handheld.ui.focus.focusItem
+import dev.sargunv.handheld.ui.design.FastForwardMark
+import dev.sargunv.handheld.ui.design.InfoRow
+import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.RowTextInset
+import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.Text
+import dev.sargunv.handheld.ui.design.TextRole
+import dev.sargunv.handheld.ui.design.ToastPanel
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -58,7 +54,8 @@ sealed interface GameAchievements {
   /** RetroAchievements doesn't know the game, or has no achievements for it. */
   data object NoSet : GameAchievements
 
-  data class Failed(val reason: String) : GameAchievements
+  /** They couldn't be read: [label] says what failed, such as "Achievements unavailable · …". */
+  data class Failed(val label: String) : GameAchievements
 
   data class Ready(val game: String, val hardcore: Boolean, val items: List<AchievementItem>) :
     GameAchievements {
@@ -77,73 +74,85 @@ internal fun GameAchievements.summary(): String =
     is GameAchievements.Ready -> "$unlocked of ${items.size}"
   }
 
-/** The quick menu's list of the game's achievements, unlocked and locked. */
-@Composable
-internal fun AchievementList(achievements: GameAchievements) {
-  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text(
-      "Achievements",
-      color = Palette.text,
-      fontSize = 22.sp,
-      modifier = Modifier.semantics { heading() },
-    )
-    val note =
-      when (achievements) {
-        GameAchievements.Off -> "Off · Settings → RetroAchievements"
-        GameAchievements.Loading -> "Loading"
-        GameAchievements.NoSet -> "No achievements"
-        is GameAchievements.Failed -> achievements.reason
-        is GameAchievements.Ready -> {
-          val mode = if (achievements.hardcore) " · Hardcore" else ""
-          "${achievements.game} · ${achievements.unlocked} of ${achievements.items.size} " +
-            "unlocked$mode"
-        }
-      }
-    Text(
-      note,
-      color = Palette.mutedText,
-      modifier =
-        Modifier.testTag("achievements:note").semantics { liveRegion = LiveRegionMode.Polite },
-    )
-    if (achievements is GameAchievements.Ready) {
-      Column(
-        Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        for (item in achievements.items) AchievementRow(item)
-      }
+/** The line over the list of achievements: how many are unlocked, or why there's no list. */
+internal fun GameAchievements.note(): String =
+  when (this) {
+    GameAchievements.Off -> "Off · Settings → RetroAchievements"
+    GameAchievements.Loading -> "Loading"
+    GameAchievements.NoSet -> "No achievements"
+    is GameAchievements.Failed -> label
+    is GameAchievements.Ready -> {
+      val mode = if (hardcore) " · Hardcore" else ""
+      "$unlocked of ${items.size} unlocked$mode"
     }
   }
-}
 
-@Composable
-private fun AchievementRow(item: AchievementItem) {
-  val state =
+/** Whether an achievement is unlocked, or how far along it is. */
+private val AchievementItem.state: String
+  get() =
     when {
-      item.unlocked -> "Unlocked"
-      item.progress != null -> item.progress
+      unlocked -> "Unlocked"
+      progress != null -> progress
       else -> "Locked"
     }
-  Row(
-    Modifier.focusItem("achievement:${item.id}", stateDescription = state)
-      .fillMaxWidth()
-      .background(Palette.tile)
-      .padding(horizontal = 20.dp, vertical = 10.dp),
-    horizontalArrangement = Arrangement.spacedBy(16.dp),
-  ) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(item.title, color = if (item.unlocked) Palette.text else Palette.mutedText)
-      Text(
-        "${item.description} · ${points(item.points)}",
-        color = Palette.mutedText,
-        fontSize = 14.sp,
-      )
+
+private val AchievementItem.facts: String
+  get() = listOf(description, points(points)).filter { it.isNotEmpty() }.joinToString(" · ")
+
+/**
+ * The quick menu's list of the game's achievements, each a row focus steps through, after the line
+ * that says how many are unlocked.
+ */
+@Composable
+internal fun AchievementList(achievements: GameAchievements) {
+  Column {
+    AchievementsNote(achievements, Modifier.padding(horizontal = RowTextInset))
+    if (achievements is GameAchievements.Ready) {
+      for (item in achievements.items) {
+        ListRow(
+          "achievement:${item.id}",
+          item.title,
+          detail = item.facts,
+          value = item.state,
+          stateDescription = item.state,
+        )
+      }
     }
-    Text(state, color = if (item.unlocked) Palette.text else Palette.mutedText)
   }
 }
 
-private fun points(points: Int) = if (points == 1) "1 point" else "$points points"
+/**
+ * The game's achievements on the lower screen during play: the line that says how many are
+ * unlocked, then each one, which nothing focuses.
+ */
+@Composable
+internal fun AchievementsSection(achievements: GameAchievements, modifier: Modifier = Modifier) {
+  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+    Text("Achievements", role = TextRole.ShelfTitle)
+    AchievementsNote(achievements)
+    if (achievements is GameAchievements.Ready) {
+      for (item in achievements.items) {
+        InfoRow(item.title, detail = item.facts, value = item.state, quiet = !item.unlocked)
+      }
+    }
+  }
+}
+
+@Composable
+private fun AchievementsNote(achievements: GameAchievements, modifier: Modifier = Modifier) {
+  Text(
+    achievements.note(),
+    modifier.padding(bottom = Space.s).testTag("achievements:note").semantics {
+      liveRegion = LiveRegionMode.Polite
+    },
+    role = TextRole.Facts,
+    color =
+      if (achievements is GameAchievements.Failed) Design.colors.fail else Design.colors.quiet,
+  )
+}
+
+// A no-break space keeps the count with its unit when the line wraps.
+private fun points(points: Int) = if (points == 1) "1\u00A0point" else "$points\u00A0points"
 
 /** A short message over the game, such as an unlocked achievement. */
 @Immutable data class Toast(val title: String, val detail: String? = null)
@@ -168,32 +177,29 @@ class ToastState(internal val duration: Duration = 4.seconds) {
 
 /** The toast for an unlocked achievement. */
 fun unlockedToast(title: String, points: Int): Toast =
-  Toast("Achievement unlocked: $title", points(points))
+  Toast("Achievement unlocked · $title", points(points))
 
 /**
- * Shows [state]'s toasts at the top of the screen, quietly: a small neutral panel that comes and
- * goes without taking focus.
+ * What shows over the running game: [toasts]' toasts at the top, one at a time, and while
+ * [fastForward], its mark in the top corner. Neither takes focus. Like the quick menu, it's dark in
+ * either theme.
  */
 @Composable
-fun ToastHost(state: ToastState, modifier: Modifier = Modifier) {
-  val toast = state.current ?: return
-  LaunchedEffect(toast) {
-    delay(state.duration)
-    state.dismiss(toast)
+fun GameOverlay(toasts: ToastState, fastForward: Boolean, modifier: Modifier = Modifier) {
+  val toast = toasts.current
+  if (toast != null) {
+    LaunchedEffect(toast) {
+      delay(toasts.duration)
+      toasts.dismiss(toast)
+    }
   }
-  DesignScreen(backdrop = false) {
-    Box(modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.TopCenter) {
-      Column(
-        Modifier.widthIn(max = 560.dp)
-          .testTag("toast")
-          .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-          .background(Palette.dialog)
-          .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-      ) {
-        Text(toast.title, color = Palette.text)
-        toast.detail?.let { Text(it, color = Palette.mutedText, fontSize = 14.sp) }
+  if (toast == null && !fastForward) return
+  DesignScreen(modifier, backdrop = false, dark = true) {
+    Box(Modifier.fillMaxSize().padding(Space.xl)) {
+      if (toast != null) {
+        ToastPanel(toast.title, Modifier.align(Alignment.TopCenter), toast.detail, tag = "toast")
       }
+      if (fastForward) FastForwardMark(Modifier.align(Alignment.TopEnd).testTag("fastForward"))
     }
   }
 }

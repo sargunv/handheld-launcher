@@ -12,10 +12,15 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.sargunv.handheld.ui.focus.FocusRoot
@@ -34,6 +39,8 @@ private class FakeSession(
   var achievements: GameAchievements = GameAchievements.Off,
   override val hardcore: Boolean = false,
 ) : QuickMenuSession {
+  override val title = "Super Mario Land"
+
   override suspend fun achievements() = achievements
 
   val calls = mutableListOf<String>()
@@ -104,8 +111,35 @@ class QuickMenuTest {
     assertEquals(listOf("save 2"), session.calls)
     onNodeWithTag("quick:message").assertTextEquals("Saved · Slot 2")
     onNodeWithTag("quick:save").assertIsFocused()
-    onNodeWithTag("state:2").assertTextEquals("2 · just now")
-    onNodeWithTag("state:1").assertTextEquals("Empty", "1")
+    onNodeWithTag("state:2").assertTextEquals("Slot 2", "just now")
+    onNodeWithTag("state:1").assertTextEquals("Slot 1", "Empty")
+  }
+
+  @Test
+  fun savingOverAFilledSlotAsksFirst() = runComposeUiTest {
+    val session = FakeSession()
+    showMenu(session)
+    press(listOf(Key.DirectionDown, Key.ButtonA, Key.ButtonA))
+    assertEquals(listOf("save 1"), session.calls)
+
+    // Saving to it again asks, with Cancel first, and Cancel goes back to the slot.
+    press(listOf(Key.ButtonA, Key.ButtonA))
+    onNodeWithText("Overwrite slot 1?").assertExists()
+    onNodeWithTag("overwrite:cancel").assertIsFocused()
+    press(listOf(Key.ButtonA))
+    onNodeWithText("Overwrite slot 1?").assertDoesNotExist()
+    onNodeWithTag("slot:1").assertIsFocused()
+    assertEquals(listOf("save 1"), session.calls)
+
+    // Overwrite writes over it.
+    press(listOf(Key.ButtonA, Key.DirectionRight, Key.ButtonA))
+    assertEquals(listOf("save 1", "save 1"), session.calls)
+    onNodeWithTag("quick:message").assertTextEquals("Saved · Slot 1")
+    onNodeWithTag("quick:save").assertIsFocused()
+
+    // An empty slot doesn't ask.
+    press(listOf(Key.ButtonA, Key.DirectionDown, Key.ButtonA))
+    assertEquals(listOf("save 1", "save 1", "save 2"), session.calls)
   }
 
   @Test
@@ -180,9 +214,9 @@ class QuickMenuTest {
     val session = FakeSession()
     showMenu(session)
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown))
-    onNodeWithTag("quick:fast-forward").assertIsFocused().assertTextEquals("Fast forward", "Off")
+    onNodeWithTag("quick:fast-forward").assertIsFocused().assertIsOff()
     press(listOf(Key.ButtonA))
-    onNodeWithTag("quick:fast-forward").assertTextEquals("Fast forward", "On")
+    onNodeWithTag("quick:fast-forward").assertIsOn()
     press(listOf(Key.ButtonA))
     assertEquals(listOf("fast forward true", "fast forward false"), session.calls)
   }
@@ -222,7 +256,7 @@ class QuickMenuTest {
     showMenu(session)
     onNodeWithTag("quick:achievements").assertTextEquals("Achievements", "1 of 3")
     press(List(4) { Key.DirectionDown } + Key.ButtonA)
-    onNodeWithTag("achievements:note").assertTextEquals("Super Mario Land · 1 of 3 unlocked")
+    onNodeWithTag("achievements:note").assertTextEquals("1 of 3 unlocked")
     onNodeWithTag("achievement:1").assertIsFocused()
     onNodeWithTag("achievement:1")
       .assert(expectValue(SemanticsProperties.StateDescription, "Unlocked"))
@@ -257,11 +291,24 @@ class QuickMenuTest {
   }
 
   @Test
+  fun aFailedReadSaysWhatFailed() = runComposeUiTest {
+    val failed = GameAchievements.Failed("Achievements unavailable · Game stopped")
+    showMenu(FakeSession(achievements = failed))
+    onNodeWithTag("quick:achievements").assertTextEquals("Achievements", "Unavailable")
+    press(List(4) { Key.DirectionDown } + Key.ButtonA)
+    onNodeWithTag("achievements:note").assertTextEquals("Achievements unavailable · Game stopped")
+  }
+
+  @Test
   fun hardcoreDisablesLoadingAndFastForward() = runComposeUiTest {
     val session = FakeSession(achievements = set.copy(hardcore = true), hardcore = true)
     showMenu(session)
-    onNodeWithTag("quick:load").assertTextEquals("Load state", "Not in hardcore")
-    onNodeWithTag("quick:fast-forward").assertTextEquals("Fast forward", "Not in hardcore")
+    onNodeWithTag("quick:load")
+      .assertTextEquals("Load state", "Not in hardcore")
+      .assertIsNotEnabled()
+    onNodeWithTag("quick:fast-forward")
+      .assertTextEquals("Fast forward", "Not in hardcore")
+      .assertIsNotEnabled()
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     press(listOf(Key.DirectionDown, Key.ButtonA))
     assertEquals(emptyList(), session.calls)
@@ -274,21 +321,21 @@ class QuickMenuTest {
   fun hardcoreWithoutASetAllowsEverything() = runComposeUiTest {
     val session = FakeSession(achievements = GameAchievements.NoSet, hardcore = true)
     showMenu(session)
-    onNodeWithTag("quick:load").assertTextEquals("Load state")
-    onNodeWithTag("quick:fast-forward").assertTextEquals("Fast forward", "Off")
+    onNodeWithTag("quick:load").assertTextEquals("Load state").assertIsEnabled()
+    onNodeWithTag("quick:fast-forward").assertTextEquals("Fast forward").assertIsEnabled()
   }
 
   @Test
   fun toastsShowOneAtATime() = runComposeUiTest {
     mainClock.autoAdvance = false
     val toasts = ToastState()
-    setContent { ToastHost(toasts) }
+    setContent { GameOverlay(toasts, fastForward = false) }
     toasts.show(unlockedToast("Mushroom Man", 1))
     toasts.show(unlockedToast("Pocket Change", 2))
     mainClock.advanceTimeByFrame()
-    onNodeWithTag("toast").assertTextEquals("Achievement unlocked: Mushroom Man", "1 point")
+    onNodeWithTag("toast").assertTextEquals("Achievement unlocked · Mushroom Man", "1\u00A0point")
     mainClock.advanceTimeBy(4_100)
-    onNodeWithTag("toast").assertTextEquals("Achievement unlocked: Pocket Change", "2 points")
+    onNodeWithTag("toast").assertTextEquals("Achievement unlocked · Pocket Change", "2\u00A0points")
     mainClock.advanceTimeBy(4_100)
     onNodeWithTag("toast").assertDoesNotExist()
   }

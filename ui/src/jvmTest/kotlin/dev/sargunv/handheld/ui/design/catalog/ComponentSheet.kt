@@ -32,24 +32,30 @@ import dev.sargunv.handheld.ui.design.CoverStrip
 import dev.sargunv.handheld.ui.design.EmptyState
 import dev.sargunv.handheld.ui.design.Fact
 import dev.sargunv.handheld.ui.design.FactList
+import dev.sargunv.handheld.ui.design.FastForwardMark
 import dev.sargunv.handheld.ui.design.GameRow
 import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.LetterJump
+import dev.sargunv.handheld.ui.design.InfoRow
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PageHeader
+import dev.sargunv.handheld.ui.design.PictureRow
+import dev.sargunv.handheld.ui.design.PictureTile
 import dev.sargunv.handheld.ui.design.PlaceholderCover
 import dev.sargunv.handheld.ui.design.PlaceholderLine
 import dev.sargunv.handheld.ui.design.PlaceholderTile
 import dev.sargunv.handheld.ui.design.PlatformTile
 import dev.sargunv.handheld.ui.design.ProgressBar
 import dev.sargunv.handheld.ui.design.QrCode
+import dev.sargunv.handheld.ui.design.RestingScreen
 import dev.sargunv.handheld.ui.design.SettingRow
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Tabs
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextField
 import dev.sargunv.handheld.ui.design.TextRole
+import dev.sargunv.handheld.ui.design.ToastPanel
 import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.design.TouchButton
 import dev.sargunv.handheld.ui.input.Action
@@ -278,6 +284,35 @@ internal fun ComponentSheet() {
         CoverStrip(arts, 92.dp, Modifier.width(520.dp))
         CoverMosaic(arts + arts, 64.dp, Modifier.width(420.dp), rows = 2)
       }
+      Section("During play") {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.l)) {
+          Column(Modifier.weight(1f)) {
+            PictureRow("sheet:slot", "Slot 2", SheetFrame, detail = "Saved 3 hours ago")
+            PictureRow("sheet:slot-empty", "Slot 4", null, detail = "Empty")
+            InfoRow(
+              "Village",
+              detail = "Reach 500 people · 10 points",
+              value = "312/500",
+              quiet = true,
+            )
+          }
+          PictureTile(
+            "Slot 2",
+            SheetFrame,
+            Modifier.width(150.dp),
+            detail = "3 hours ago",
+            marked = true,
+          )
+        }
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(Space.l),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          ToastPanel("Achievement unlocked · Town Founder", detail = "1 point")
+          FastForwardMark()
+          RestingScreen(Modifier.width(220.dp).height(70.dp), label = "Tap for manual and saves")
+        }
+      }
     }
   }
 }
@@ -292,6 +327,8 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
     content()
   }
 }
+
+private val SheetFrame = fakeFrame(2)
 
 private val MadeCovers =
   listOf(

@@ -163,6 +163,8 @@ internal class AndroidGameLauncher(
       val settings = app.data.settings.settings.value
       val launch =
         SessionLaunch(
+          game = game.key,
+          title = game.title,
           core = coreFile.toString(),
           content = file,
           saveDir = folder,
@@ -204,7 +206,7 @@ internal class AndroidGameLauncher(
       // A game launches even when its firmware can't be placed: some emulators boot without it.
       volumes.firstOrNull()?.let { placeFirmware(target, it) }
       notes +=
-        play.standalone(packageName, name, save, canQuit = closeEmulators) {
+        play.standalone(save) {
           // The companion goes first, so the emulator, started second, ends up with the focus.
           PlayCompanionActivity.show(activity)
           // Noted before the launch, so an emulator that starts counts as running even if the

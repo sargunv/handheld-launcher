@@ -16,9 +16,12 @@ import androidx.activity.addCallback
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 import androidx.compose.ui.platform.ComposeView
@@ -32,6 +35,7 @@ import dev.sargunv.handheld.achievements.answer
 import dev.sargunv.handheld.achievements.message
 import dev.sargunv.handheld.data.settings.AButtonPosition
 import dev.sargunv.handheld.data.settings.InputSettings
+import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.exposeTestTags
 import dev.sargunv.handheld.handheldApp
 import dev.sargunv.handheld.rememberSecondaryDisplay
@@ -52,11 +56,12 @@ import dev.sargunv.handheld.ui.dualscreen.DualScreenLayout
 import dev.sargunv.handheld.ui.focus.FocusRoot
 import dev.sargunv.handheld.ui.input.ActionInputRoot
 import dev.sargunv.handheld.ui.input.HeldKeys
+import dev.sargunv.handheld.ui.play.GameOverlay
+import dev.sargunv.handheld.ui.play.PlayLowerScreen
 import dev.sargunv.handheld.ui.play.QuickMenu
 import dev.sargunv.handheld.ui.play.QuickMenuState
 import dev.sargunv.handheld.ui.play.StateSlotsPanel
 import dev.sargunv.handheld.ui.play.Toast
-import dev.sargunv.handheld.ui.play.ToastHost
 import dev.sargunv.handheld.ui.play.ToastState
 import dev.sargunv.handheld.ui.play.unlockedToast
 import java.io.File
@@ -71,6 +76,8 @@ import kotlinx.serialization.json.Json
  */
 @Serializable
 data class SessionLaunch(
+  val game: GameKey,
+  val title: String,
   val core: String,
   val content: String,
   val saveDir: String,
@@ -124,7 +131,10 @@ class SessionActivity : ComponentActivity() {
   private var ended = false
 
   /** The quick menu, once the session has started. */
-  private lateinit var quickMenu: QuickMenuState
+  private var quickMenu by mutableStateOf<QuickMenuState?>(null)
+
+  /** The quick menu's hold on the session, once it has started. */
+  private var sessionMenu by mutableStateOf<SessionQuickMenu?>(null)
 
   /** Whether the quick menu is open, and the game paused under it. */
   private var menuOpen by mutableStateOf(false)
@@ -190,7 +200,7 @@ class SessionActivity : ComponentActivity() {
     view.requestFocus()
     onBackPressedDispatcher.addCallback(this) {
       when {
-        menuOpen -> quickMenu.back()
+        menuOpen -> quickMenu?.back()
         session != null -> openMenu()
         else -> stopAndFinish()
       }
@@ -199,34 +209,49 @@ class SessionActivity : ComponentActivity() {
   }
 
   /**
-   * The quick menu while it's open: over the game on this display, with the save-state slots for
-   * touch on the second display when there is one. With [twoScreens], the second display shows the
-   * game's lower screen, which the slots cover while the menu is open.
+   * What shows over the game on this display, and on the second display when there is one. While
+   * the game runs, its toasts and fast forward's mark show over it, and the second display shows
+   * the game's lower screen with [twoScreens], or else the black [PlayLowerScreen]. While the quick
+   * menu is open, it shows over the game, with the save-state slots for touch on the second
+   * display.
    */
   @Composable
   private fun SessionContent() {
     val secondary = rememberSecondaryDisplay()
     val separate = secondary.display != null
     val lowerScreen = twoScreens && separate && !lowerUnsupported
-    val slots = @Composable { StateSlotsPanel(quickMenu) }
-    // Toasts, such as unlocked achievements, show over the game while it runs.
-    if (!menuOpen) ToastHost(toasts, Modifier.exposeTestTags())
-    if (menuOpen) {
+    val state = quickMenu
+    if (!menuOpen) {
+      GameOverlay(toasts, fastForward = state?.fastForward == true, Modifier.exposeTestTags())
+    }
+    if (menuOpen && state != null) {
       val layout = if (separate) DualScreenLayout.Separate else DualScreenLayout.Single
       ActionInputRoot(launch.input, heldKeys, Modifier.exposeTestTags()) {
         FocusRoot {
           Box(Modifier.fillMaxSize()) {
-            DualScreen(layout, primary = { QuickMenu(quickMenu) }, secondary = slots)
+            DualScreen(
+              layout,
+              primary = { QuickMenu(state) },
+              secondary = { StateSlotsPanel(state) },
+            )
           }
         }
       }
     }
-    if (menuOpen || lowerScreen) {
-      secondary.Show {
-        Box(Modifier.fillMaxSize()) {
-          if (lowerScreen) LowerScreen()
-          if (menuOpen) slots()
+    secondary.Show {
+      Box(Modifier.fillMaxSize()) {
+        if (lowerScreen) {
+          LowerScreen()
+        } else {
+          // It stays composed under the slots, so its timers carry on through the menu.
+          val record by remember { handheldApp.data.record(launch.game) }.collectAsState(null)
+          PlayLowerScreen(
+            launch.title,
+            record,
+            achievements = sessionMenu?.let { it::achievements },
+          )
         }
+        if (menuOpen && state != null) StateSlotsPanel(state)
       }
     }
   }
@@ -256,10 +281,11 @@ class SessionActivity : ComponentActivity() {
     if (menuOpen || session == null) return
     // Not running releases what the game held, and the menu takes the focus, which the game can't
     // hold meanwhile, so the game hears nothing until the menu closes.
+    val state = quickMenu ?: return
     view.running = false
     lowerView?.touchable = false
     setGameFocusable(false)
-    quickMenu.open()
+    state.open()
     menu.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
     menuOpen = true
   }
@@ -330,18 +356,32 @@ class SessionActivity : ComponentActivity() {
         finish()
         return
       }
-    quickMenu =
-      QuickMenuState(
-        SessionQuickMenu(
-          session = { session },
-          statePaths = launch.states,
-          hardcore = achievements?.hardcore == true,
-          onResume = ::closeMenu,
-          onQuit = ::stopAndFinish,
-        ),
-        lifecycleScope,
+    val hold =
+      SessionQuickMenu(
+        session = { session },
+        title = launch.title,
+        statePaths = launch.states,
+        hardcore = achievements?.hardcore == true,
+        onResume = ::closeMenu,
+        onQuit = ::stopAndFinish,
       )
+    sessionMenu = hold
+    quickMenu = QuickMenuState(hold, lifecycleScope).also(::keepScreenOnUnlessIdle)
     session = started
+  }
+
+  /**
+   * Keeps the screen on while the game runs, and while the quick menu is open until it dims for
+   * being idle: from then on the screen sleeps as the system's timeout says.
+   */
+  private fun keepScreenOnUnlessIdle(menu: QuickMenuState) {
+    lifecycleScope.launch {
+      snapshotFlow { menuOpen && menu.dimmed }
+        .collect { idle ->
+          if (idle) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+          else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
   }
 
   /**
