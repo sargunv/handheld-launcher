@@ -20,6 +20,7 @@ import dev.sargunv.handheld.ui.about.AppName
 import dev.sargunv.handheld.ui.design.ControllerPicture
 import dev.sargunv.handheld.ui.design.Fact
 import dev.sargunv.handheld.ui.design.FactList
+import dev.sargunv.handheld.ui.design.ProgressBar
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
@@ -62,12 +63,17 @@ internal fun SettingsSecondary(state: AppState) {
         val storage = settings.storage
         val byId = view.spaces.associateBy { it.target.id }
         val arranged = storage.arrange(view.spaces.map { it.target })
-        val facts = arranged.map { target ->
-          val on = if (storage.isOn(target)) "On" else "Off"
-          Fact(target.label, "${byId.getValue(target.id).free} · $on")
-        }
         val next = arranged.firstOrNull(storage::isOn)
-        FactList(listOfNotNull(next?.let { Fact("New games", it.label) }) + facts)
+        FactList(listOfNotNull(next?.let { Fact("New games", it.label) }))
+        for (target in arranged) {
+          val space = byId.getValue(target.id)
+          val on = if (storage.isOn(target)) "On" else "Off"
+          Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(target.label, role = TextRole.ItemTitle)
+            Text("${space.free} · $on", role = TextRole.Facts)
+            space.fill?.let { ProgressBar(it) }
+          }
+        }
       }
       SettingsSection.About ->
         FactList(
@@ -138,8 +144,8 @@ private val UploadAccess.label: String
     }
 
 /**
- * The account signed in to and hardcore mode, or how the sign-in went. RetroAchievements' points
- * aren't read yet, so they don't show.
+ * The account signed in to, its points and hardcore mode, or how the sign-in went. Points show once
+ * RetroAchievements has answered, so not offline.
  */
 @Composable
 private fun RetroAchievementsPicture(state: AppState) {
@@ -147,6 +153,7 @@ private fun RetroAchievementsPicture(state: AppState) {
   val account by signIn.account.collectAsState()
   val attempt by signIn.attempt.collectAsState()
   val hardcore = state.data.settings.settings.collectAsState().value.achievements.hardcore
+  val points by signIn.points.collectAsState()
   val signedIn = account
   if (signedIn == null) {
     FactList(
@@ -157,8 +164,9 @@ private fun RetroAchievementsPicture(state: AppState) {
     )
   } else {
     FactList(
-      listOf(
+      listOfNotNull(
         Fact("Account", signedIn.username),
+        points?.let { Fact("Points", "${it.hardcore} hardcore · ${it.softcore} softcore") },
         Fact("Hardcore mode", if (hardcore) "On" else "Off"),
       ),
     )
