@@ -62,29 +62,31 @@ class AboutTest {
     repeat(6) { if (!isFocused("settings:About")) press(Key.DirectionDown) }
     onNodeWithTag("settings:About").assertIsFocused()
     press(Key.DirectionRight)
-    awaitFocused("settings:about:open")
+    awaitFocused("settings:about:version")
+    repeat(4) { if (!isFocused("settings:about:open")) press(Key.DirectionDown) }
+    onNodeWithTag("settings:about:open").assertIsFocused()
     press(Key.ButtonA)
 
     // The components come by name, whatever their case, and the first one has focus.
     awaitFocused("component:crates.io:alpha@1.0.0")
     onNodeWithText("About").assert(isHeading())
-    onNodeWithText("Version 1.2.3").assertExists()
-    onNodeWithTag("about:source").assertTextEquals("Source · $SourceUrl")
-    onNodeWithText("1.0.0 · MIT").assertExists()
-    onNodeWithText("2.0 · Apache-2.0").assertExists()
+    onNodeWithTag("about:version").assertTextEquals("Version", "1.2.3")
+    onNodeWithTag("about:source").assertTextEquals("Source", SourceUrl.removePrefix("https://"))
+    onNodeWithTag("component:crates.io:alpha@1.0.0").assertTextEquals("Alpha", "MIT", "1.0.0")
+    onNodeWithTag("component:org.example:beta").assertTextEquals("beta", "Apache-2.0", "2.0")
     // The lower screen describes the focused component.
-    onNodeWithTag("about:licence").assertTextEquals("MIT License")
+    onNodeWithTag("about:licence").assertTextEquals("Licence", "MIT License")
 
     press(Key.DirectionDown)
     onNodeWithTag("component:org.example:beta").assertIsFocused()
     onNodeWithText("The second one.").assertExists()
-    onNodeWithTag("about:licence").assertTextEquals("Apache License 2.0")
+    onNodeWithTag("about:licence").assertTextEquals("Licence", "Apache License 2.0")
 
     press(Key.ButtonA)
     awaitFocused("licence")
     onNodeWithTag("licence:Apache-2.0").assert(isHeading())
     // The lower screen still describes the component.
-    onNodeWithTag("about:licence").assertTextEquals("Apache License 2.0")
+    onNodeWithTag("about:licence").assertTextEquals("Licence", "Apache License 2.0")
     // Down scrolls a little and R a page, past the start.
     press(Key.DirectionDown)
     onNodeWithText("Paragraph 1").assertExists()

@@ -23,12 +23,15 @@ import dev.sargunv.handheld.domain.platform.PlatformSlug
 import dev.sargunv.handheld.ui.design.Button
 import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.ConfirmDialog
+import dev.sargunv.handheld.ui.design.ControllerPicture
 import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverArt
 import dev.sargunv.handheld.ui.design.CoverGrid
 import dev.sargunv.handheld.ui.design.CoverMark
 import dev.sargunv.handheld.ui.design.CoverTile
 import dev.sargunv.handheld.ui.design.Design
+import dev.sargunv.handheld.ui.design.Fact
+import dev.sargunv.handheld.ui.design.FactList
 import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.LowerPage
@@ -45,6 +48,7 @@ import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.design.TouchButton
+import dev.sargunv.handheld.ui.design.TwoPanes
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import java.io.File
@@ -84,6 +88,7 @@ internal val Samples: List<Sample>
         }
       },
       Sample("lower", null) { LowerSample() },
+      Sample("settings-lower", null) { SettingsLowerSample() },
     )
 
 /** A game as the samples show it. */
@@ -283,38 +288,39 @@ private fun GameSample() {
 
 @Composable
 private fun SettingsSample() {
-  val metrics = Design.metrics
   Column(Modifier.fillMaxSize()) {
     PageHeader("Settings", status = "Synced")
-    Row(
-      Modifier.weight(1f).padding(horizontal = metrics.pageMargin - 16.dp, vertical = Space.m),
-      horizontalArrangement = Arrangement.spacedBy(Space.xl),
-    ) {
-      Column(Modifier.weight(0.34f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-        ListRow("section:controls", "Controls", selected = true, onConfirm = {})
-        ListRow("section:romm", "RomM", onConfirm = {})
-        ListRow("section:ra", "RetroAchievements", onConfirm = {})
-        ListRow("section:emulators", "Emulators", onConfirm = {})
-        ListRow("section:storage", "Storage", onConfirm = {})
-        ListRow("section:about", "About", onConfirm = {})
-      }
-      Column(
-        Modifier.weight(0.66f).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(Space.xxs),
-      ) {
-        SettingRow("setting:confirm", "Confirm button", "A", onConfirm = {})
-        SettingRow("setting:abutton", "A button position", "Right", onConfirm = {})
-        ToggleRow(
-          "setting:hardcore",
-          "Hardcore mode",
-          checked = true,
-          onToggle = {},
-          consequence = "No save states or fast forward",
-        )
-        ToggleRow("setting:uploads", "Allow uploads", checked = false, onToggle = {})
-        SettingRow("setting:server", "Server", "romm.example.com")
-      }
-    }
+    TwoPanes(
+      Modifier.weight(1f).padding(vertical = Space.m),
+      start = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+          ListRow("section:controls", "Controls", selected = true, onConfirm = {})
+          ListRow("section:romm", "RomM", onConfirm = {})
+          ListRow("section:ra", "RetroAchievements", onConfirm = {})
+          ListRow("section:emulators", "Emulators", onConfirm = {})
+          ListRow("section:storage", "Storage", onConfirm = {})
+          ListRow("section:about", "About", onConfirm = {})
+        }
+      },
+      end = { modifier ->
+        Column(
+          modifier.verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(Space.xxs),
+        ) {
+          SettingRow("setting:confirm", "Confirm button", "A", onConfirm = {})
+          SettingRow("setting:abutton", "A button position", "Right", onConfirm = {})
+          ToggleRow(
+            "setting:hardcore",
+            "Hardcore mode",
+            checked = true,
+            onToggle = {},
+            consequence = "No save states or fast forward",
+          )
+          ToggleRow("setting:uploads", "Allow uploads", checked = false, onToggle = {})
+          SettingRow("setting:server", "Server", "romm.example.com")
+        }
+      },
+    )
     HintBar(listOf(Hint(Action.Confirm, "Change"), Hint(Action.Back, "Back")))
   }
 }
@@ -347,5 +353,25 @@ private fun LowerSample() {
         TouchButton("Game page", {}, Modifier.weight(1f))
       }
     }
+  }
+}
+
+@Composable
+private fun SettingsLowerSample() {
+  Column(
+    Modifier.fillMaxSize().padding(horizontal = Space.xxl, vertical = Space.xl),
+    verticalArrangement = Arrangement.spacedBy(Space.l),
+  ) {
+    Text("Controls", role = TextRole.LowerTitle)
+    ControllerPicture(
+      "X",
+      "A",
+      "B",
+      "Y",
+      Modifier.align(Alignment.CenterHorizontally),
+      marked = "B",
+      markedLabel = "Confirm",
+    )
+    FactList(listOf(Fact("Confirm button", "B"), Fact("A button position", "Right")))
   }
 }

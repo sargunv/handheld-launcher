@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithTag
@@ -118,13 +120,17 @@ class RetroAchievementsTest {
     onNodeWithTag("settings:ra:account").assertTextEquals("Account", "Player")
     assertEquals(RetroAchievementsAccount("Player", "ra_token"), vault.read())
 
-    onNodeWithTag("settings:ra:hardcore").assertTextEquals("Hardcore", "Off")
+    onNodeWithTag("settings:ra:hardcore").assertIsOff()
     onNodeWithTag("settings:ra:hardcore").performSemanticsAction(SemanticsActions.OnClick)
-    onNodeWithTag("settings:ra:hardcore").assertTextEquals("Hardcore", "On")
+    onNodeWithTag("settings:ra:hardcore").assertIsOn()
     waitForIdle()
     assertEquals(AchievementSettings(hardcore = true), data.settings.settings.value.achievements)
 
+    // Signing out asks first.
     onNodeWithTag("settings:ra:signOut").performSemanticsAction(SemanticsActions.OnClick)
+    awaitFocused("raSignOut:cancel")
+    assertEquals(RetroAchievementsAccount("Player", "ra_token"), vault.read())
+    press(listOf(Key.DirectionRight, Key.ButtonA))
     awaitFocused("settings:ra:username")
     assertNull(vault.read())
     // The password isn't kept, even in its field.

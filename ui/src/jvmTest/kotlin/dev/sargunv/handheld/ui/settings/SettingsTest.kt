@@ -10,8 +10,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -158,6 +158,12 @@ class SettingsTest {
     onNodeWithTag(tag).assertIsFocused()
   }
 
+  private fun isToggled(on: Boolean) =
+    SemanticsMatcher.expectValue(
+      SemanticsProperties.ToggleableState,
+      if (on) ToggleableState.On else ToggleableState.Off,
+    )
+
   @Test
   fun signingOutAsksFirstAndOffersTheSameServerAgain() = runComposeUiTest {
     launch(OpenTarget.Settings(SettingsSection.RomM))
@@ -167,8 +173,6 @@ class SettingsTest {
     onNodeWithTag("settings:romm:account").assertTextEquals("Account", "player")
     press(Key.DirectionRight)
     focusDownTo("settings:romm:signOut")
-    // The lower screen describes the focused setting.
-    onNodeWithTag("settings:help:title").assertTextEquals("Sign out")
 
     // Cancel has focus first, so one press too many signs nothing out.
     press(Key.ButtonA)
@@ -226,7 +230,7 @@ class SettingsTest {
     awaitTag("settings:Controls")
     press(listOf(Key.DirectionDown, Key.DirectionRight))
     awaitTag("settings:romm:signInAgain")
-    onNodeWithTag("settings:romm:sync").assertTextEquals("Library", "Sign-in refused")
+    onNodeWithTag("settings:romm:signInAgain").assertTextEquals("Sign in again", "Sign-in refused")
     focusDownTo("settings:romm:signInAgain")
     // The token is no good, so it signs in again without asking.
     press(Key.ButtonA)
@@ -241,8 +245,9 @@ class SettingsTest {
     launch(OpenTarget.Settings(SettingsSection.RomM))
     awaitFocused("settings:RomM")
     awaitText("Up to your API token")
-    onNodeWithTag("settings:romm:uploads").assertTextEquals("Uploads", "Up to your API token")
-    onNodeWithTag("settings:romm:allowUploads").assertDoesNotExist()
+    onNodeWithTag("settings:romm:uploads")
+      .assertTextEquals("Allow uploads", "Up to your API token")
+      .assertHasNoClickAction()
   }
 
   @Test
@@ -260,12 +265,13 @@ class SettingsTest {
     downloads.enqueue(assertNotNull(runBlocking { library.rom(1) }))
     waitUntil(timeoutMillis = 5_000) { downloads.queue.value.size == 1 }
     press(Key.DirectionRight)
-    focusDownTo("settings:romm:allowUploads")
+    focusDownTo("settings:romm:uploads")
+    onNodeWithTag("settings:romm:uploads").assert(isToggled(false))
     // It asks first, as signing out does.
     press(Key.ButtonA)
     awaitFocused("allowUploads:cancel")
     press(Key.ButtonA)
-    awaitFocused("settings:romm:allowUploads")
+    awaitFocused("settings:romm:uploads")
     assertNotNull(credentials.read())
 
     press(listOf(Key.ButtonA, Key.DirectionRight, Key.ButtonA))
@@ -281,11 +287,13 @@ class SettingsTest {
   fun syncNowSyncsAgain() = runComposeUiTest {
     launch(OpenTarget.Settings(SettingsSection.RomM))
     awaitFocused("settings:RomM")
+    // The lower screen says how the last sync went.
     waitUntil(timeoutMillis = 5_000) {
-      onAllNodes(hasTestTag("settings:romm:sync") and hasText("Synced"))
+      onAllNodes(hasTestTag("settings:lower:sync") and hasText("Synced"))
         .fetchSemanticsNodes()
         .isNotEmpty()
     }
+    onNodeWithTag("settings:lower:library").assertTextEquals("Library", "1 game · 1 platform")
     assertEquals(1, syncs.get())
     press(Key.DirectionRight)
     focusDownTo("settings:romm:syncNow")
@@ -344,7 +352,8 @@ class SettingsTest {
     onNodeWithTag("settings:Emulators").assertDoesNotExist()
     // About opens over the sign-in too.
     press(listOf(Key.DirectionDown, Key.DirectionRight))
-    awaitFocused("settings:about:open")
+    awaitFocused("settings:about:version")
+    focusDownTo("settings:about:open")
     press(Key.ButtonA)
     awaitTag("about:app")
     press(Key.ButtonB)
@@ -364,11 +373,11 @@ class SettingsTest {
     awaitTag("settings:storage:card")
     press(Key.DirectionRight)
     awaitFocused("settings:storage:primary")
-    onNodeWithTag("settings:storage:primary").assertTextContains("On", substring = true)
+    onNodeWithTag("settings:storage:primary").assert(isToggled(true))
 
     // Confirm turns the device's own storage off, which leaves the card on.
     press(Key.ButtonA)
-    onNodeWithTag("settings:storage:primary").assertTextContains("Off", substring = true)
+    onNodeWithTag("settings:storage:primary").assert(isToggled(false))
     assertEquals(StorageSettings(off = setOf("primary")), saved.storage)
 
     // The card is the last that's on, so it stays on and a note says why.
@@ -377,7 +386,7 @@ class SettingsTest {
     val before = saved
     press(Key.ButtonA)
     awaitTag("settings:storage:refused")
-    onNodeWithTag("settings:storage:card").assertTextContains("On", substring = true)
+    onNodeWithTag("settings:storage:card").assert(isToggled(true))
     assertEquals(before, saved)
 
     // Its menu moves it above the device's own storage.
@@ -399,7 +408,7 @@ class SettingsTest {
     awaitTag("settings:storage:primary")
     press(listOf(Key.DirectionRight, Key.ButtonA))
     awaitTag("settings:storage:refused")
-    onNodeWithTag("settings:storage:primary").assertTextContains("On", substring = true)
+    onNodeWithTag("settings:storage:primary").assert(isToggled(true))
     press(Key.ButtonX)
     awaitFocused("menu:toggle")
     onNodeWithTag("menu:up").assertDoesNotExist()

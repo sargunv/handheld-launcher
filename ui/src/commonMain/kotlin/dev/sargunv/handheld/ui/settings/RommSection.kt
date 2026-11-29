@@ -6,14 +6,15 @@ import dev.sargunv.handheld.data.auth.UploadAccess
 import dev.sargunv.handheld.data.romm.RommAccount
 import dev.sargunv.handheld.data.romm.SyncStatus
 import dev.sargunv.handheld.ui.design.ConfirmDialog
+import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.SettingRow
+import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.label
-import dev.sargunv.handheld.ui.signin.UPLOADS_NOT_FOR_ACCOUNT
-import dev.sargunv.handheld.ui.signin.UPLOADS_NOT_REQUESTED
 
 /**
  * The RomM section for [account], with what this sign-in may upload, or null while that's being
- * asked.
+ * asked. A refused sign-in shows first, with [signInAgain].
  */
 internal fun LazyListScope.romm(
   state: AppState,
@@ -23,122 +24,84 @@ internal fun LazyListScope.romm(
   open: (SettingsDialog) -> Unit,
   signInAgain: () -> Unit,
 ) {
-  sectionHeading("RomM")
-  val view = state.settingsView
   val credentials = account.credentials
-  item(key = "server") {
-    SettingRow(
-      view,
-      "settings:romm:server",
-      "Server",
-      credentials.baseUrl,
-      "The RomM server this device's library comes from",
-    )
-  }
-  item(key = "account") {
-    SettingRow(
-      view,
-      "settings:romm:account",
-      "Account",
-      credentials.username,
-      "The RomM user this device signed in as",
-    )
-  }
-  item(key = "library") {
-    SettingRow(
-      view,
-      "settings:romm:sync",
-      "Library",
-      sync.label,
-      "How the latest sync of the library with the server went",
-    )
-  }
   if (sync == SyncStatus.Unauthorized) {
     item(key = "signInAgain") {
-      SettingRow(
-        view,
+      ListRow(
         "settings:romm:signInAgain",
         "Sign in again",
-        null,
-        KEPT_ON_DEVICE,
+        detail = sync.label,
         onConfirm = signInAgain,
       )
     }
   }
+  item(key = "server") { SettingRow("settings:romm:server", "Server", credentials.baseUrl) }
+  item(key = "account") { SettingRow("settings:romm:account", "Account", credentials.username) }
   item(key = "uploads") {
-    SettingRow(
-      view,
-      "settings:romm:uploads",
-      "Uploads",
-      uploadsSummary(uploadAccess),
-      uploadsHelp(uploadAccess),
-    )
-  }
-  // A refused sign-in offers to sign in again already.
-  if (uploadAccess == UploadAccess.NotRequested && sync != SyncStatus.Unauthorized) {
-    item(key = "allowUploads") {
-      SettingRow(
-        view,
-        "settings:romm:allowUploads",
-        "Allow uploads",
-        null,
-        "Signs in again, asking for permission to upload games",
-        onConfirm = { open(SettingsDialog.AllowUploads) },
-      )
-    }
+    UploadsRow(uploadAccess, refused = sync == SyncStatus.Unauthorized, open)
   }
   item(key = "syncNow") {
     val syncing = sync == SyncStatus.Syncing || sync == SyncStatus.FirstSync
     SettingRow(
-      view,
       "settings:romm:syncNow",
       "Sync now",
       null,
-      "Syncs the library now",
       enabled = !syncing,
       onConfirm = state.data.romm::syncNow,
     )
   }
   item(key = "signOut") {
     SettingRow(
-      view,
       "settings:romm:signOut",
       "Sign out",
       null,
-      KEPT_ON_DEVICE,
       onConfirm = { open(SettingsDialog.SignOut) },
     )
   }
 }
 
-/** What the RomM section says about uploading games, or nothing while it's being asked. */
-private fun uploadsSummary(access: UploadAccess?): String =
+/**
+ * Whether uploads are allowed: on once they are, and off when this sign-in didn't ask, where
+ * turning it on signs in again after asking. A [refused] sign-in offers to sign in again already.
+ */
+@Composable
+private fun UploadsRow(access: UploadAccess?, refused: Boolean, open: (SettingsDialog) -> Unit) {
+  val key = "settings:romm:uploads"
   when (access) {
-    null -> ""
-    UploadAccess.Allowed -> "Allowed"
-    UploadAccess.NotRequested -> "Not allowed by this sign-in"
-    UploadAccess.AccountMayNot -> "Not allowed for your account"
-    UploadAccess.Unknown -> "Up to your API token"
+    // RomM doesn't say what a pasted token may do, and nothing's known while it's asked.
+    null,
+    UploadAccess.Unknown -> SettingRow(key, "Allow uploads", access?.let { "Up to your API token" })
+    UploadAccess.Allowed -> ToggleRow(key, "Allow uploads", checked = true, {}, enabled = false)
+    UploadAccess.AccountMayNot ->
+      ToggleRow(
+        key,
+        "Allow uploads",
+        checked = false,
+        {},
+        consequence = "Not allowed for your account",
+        enabled = false,
+      )
+    UploadAccess.NotRequested ->
+      ToggleRow(
+        key,
+        "Allow uploads",
+        checked = false,
+        { open(SettingsDialog.AllowUploads) },
+        consequence = "Signs in again",
+        enabled = !refused,
+      )
   }
+}
 
-private fun uploadsHelp(access: UploadAccess?): String =
-  when (access) {
-    null -> "Whether this device may upload games that aren't on your server"
-    UploadAccess.Allowed -> "Uploads games that aren't on your server"
-    UploadAccess.NotRequested -> UPLOADS_NOT_REQUESTED
-    UploadAccess.AccountMayNot -> UPLOADS_NOT_FOR_ACCOUNT
-    UploadAccess.Unknown -> "RomM doesn't say whether an API token may upload games"
-  }
+/** What signing out leaves alone. */
+internal const val KEPT_ON_DEVICE = "Games and saves stay on this device"
 
-/** What signing out or in again leaves alone. */
-private const val KEPT_ON_DEVICE = "Games and saves stay on this device"
-
-/** Asks before signing out. */
+/** Asks before signing out of RomM. */
 @Composable
 internal fun SignOutDialog(onSignOut: () -> Unit, onDismissRequest: () -> Unit) {
   ConfirmDialog(
     "signOut",
-    "Sign out of RomM?",
+    "Sign out?",
     "Sign out",
     onConfirm = onSignOut,
     onDismissRequest = onDismissRequest,

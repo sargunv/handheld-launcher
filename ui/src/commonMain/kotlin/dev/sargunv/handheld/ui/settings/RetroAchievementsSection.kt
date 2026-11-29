@@ -1,8 +1,10 @@
 package dev.sargunv.handheld.ui.settings
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -11,58 +13,55 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import com.composeunstyled.Text
 import dev.sargunv.handheld.data.achievements.RetroAchievementsAccount
 import dev.sargunv.handheld.data.achievements.RetroAchievementsSignIn.Attempt
 import dev.sargunv.handheld.data.settings.AchievementSettings
-import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.Button
+import dev.sargunv.handheld.ui.design.ButtonKind
+import dev.sargunv.handheld.ui.design.ConfirmDialog
+import dev.sargunv.handheld.ui.design.Design
+import dev.sargunv.handheld.ui.design.SettingRow
+import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextField
+import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.focus.LocalFocusScope
-import dev.sargunv.handheld.ui.focus.help
 import dev.sargunv.handheld.ui.places.AppState
 import kotlinx.coroutines.launch
 
+/**
+ * The RetroAchievements section: the [signedIn] account and hardcore mode, or the sign-in, with how
+ * its last [attempt] went.
+ */
 internal fun LazyListScope.retroAchievements(
   state: AppState,
   settings: AchievementSettings,
   signedIn: RetroAchievementsAccount?,
   attempt: Attempt?,
+  open: (SettingsDialog) -> Unit,
 ) {
   val account = state.retroAchievements ?: return
-  val view = state.settingsView
-  sectionHeading("RetroAchievements")
   if (signedIn != null) {
-    item(key = "account") {
-      SettingRow(
-        view,
-        "settings:ra:account",
-        "Account",
-        signedIn.username,
-        "The RetroAchievements user this device signed in as",
-      )
-    }
+    item(key = "account") { SettingRow("settings:ra:account", "Account", signedIn.username) }
     item(key = "hardcore") {
-      SettingRow(
-        view,
+      ToggleRow(
         "settings:ra:hardcore",
-        "Hardcore",
-        if (settings.hardcore) "On" else "Off",
-        "In hardcore, games with achievements can't load states or fast forward",
-        onConfirm = {
+        "Hardcore mode",
+        settings.hardcore,
+        onToggle = { on ->
           state.data.settings.update {
-            it.copy(achievements = it.achievements.copy(hardcore = !it.achievements.hardcore))
+            it.copy(achievements = it.achievements.copy(hardcore = on))
           }
         },
+        consequence = HARDCORE_CONSEQUENCE,
       )
     }
     item(key = "signOut") {
       SettingRow(
-        view,
         "settings:ra:signOut",
         "Sign out",
         null,
-        "Signs this device out of RetroAchievements",
-        onConfirm = { state.platform.retroAchievements?.signOut() },
+        onConfirm = { open(SettingsDialog.SignOutOfRetroAchievements) },
       )
     }
     return
@@ -73,8 +72,8 @@ internal fun LazyListScope.retroAchievements(
     TextField(
       key = "settings:ra:username",
       field = account.usernameField,
-      placeholder = "Username",
       label = "Username",
+      placeholder = "Username",
       keyboardOptions =
         KeyboardOptions(
           autoCorrectEnabled = false,
@@ -83,15 +82,15 @@ internal fun LazyListScope.retroAchievements(
         ),
       // Next goes on to the password.
       onSubmit = { scope.launch { focus?.focus("settings:ra:password") } },
-      modifier = Modifier.fillMaxWidth().help(view.help, "settings:ra:username", "Username", null),
+      modifier = FieldModifier,
     )
   }
   item(key = "password") {
     TextField(
       key = "settings:ra:password",
       field = account.passwordField,
-      placeholder = "Password",
       label = "Password",
+      placeholder = "Password",
       keyboardOptions =
         KeyboardOptions(
           autoCorrectEnabled = false,
@@ -99,21 +98,18 @@ internal fun LazyListScope.retroAchievements(
           imeAction = ImeAction.Done,
         ),
       onSubmit = account::submit,
-      modifier =
-        Modifier.fillMaxWidth()
-          .help(view.help, "settings:ra:password", "Password", "Sent only to RetroAchievements"),
+      modifier = FieldModifier,
       secure = true,
     )
   }
   item(key = "signIn") {
-    SettingRow(
-      view,
+    Button(
       "settings:ra:signIn",
       "Sign in",
-      null,
-      "Earns achievements in games that play in Built-in",
+      account::submit,
+      Modifier.padding(vertical = Space.s),
+      kind = ButtonKind.Primary,
       enabled = attempt != Attempt.Running,
-      onConfirm = account::submit,
     )
   }
   val status = account.status(attempt)
@@ -121,10 +117,28 @@ internal fun LazyListScope.retroAchievements(
     item(key = "status") {
       Text(
         status,
-        color = Palette.text,
-        modifier =
-          Modifier.testTag("settings:ra:status").semantics { liveRegion = LiveRegionMode.Polite },
+        Modifier.padding(vertical = Space.s).testTag("settings:ra:status").semantics {
+          liveRegion = LiveRegionMode.Polite
+        },
+        color = if (attempt is Attempt.Failed) Design.colors.fail else Design.colors.ink,
       )
     }
   }
+}
+
+/** What hardcore mode costs, which its name doesn't say. */
+internal const val HARDCORE_CONSEQUENCE = "No save states or fast forward"
+
+private val FieldModifier = Modifier.fillMaxWidth().padding(vertical = Space.xs)
+
+/** Asks before signing out of RetroAchievements. */
+@Composable
+internal fun RetroAchievementsSignOutDialog(onSignOut: () -> Unit, onDismissRequest: () -> Unit) {
+  ConfirmDialog(
+    "raSignOut",
+    "Sign out of RetroAchievements?",
+    "Sign out",
+    onConfirm = onSignOut,
+    onDismissRequest = onDismissRequest,
+  )
 }
