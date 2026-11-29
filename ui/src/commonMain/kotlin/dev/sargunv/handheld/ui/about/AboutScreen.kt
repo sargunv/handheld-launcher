@@ -178,7 +178,7 @@ internal fun LicenceScreen(state: AppState, componentId: String, name: String) {
       }
       HintBar(
         listOf(
-          Hint(Action.Down, "Scroll"),
+          Hint(Action.Down, "Scroll", axis = true),
           Hint(Action.NextShelf, "Next page"),
           Hint(Action.Back, "Back"),
         ),

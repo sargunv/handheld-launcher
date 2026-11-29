@@ -193,6 +193,8 @@ internal fun ComponentSheet() {
           verticalAlignment = Alignment.CenterVertically,
         ) {
           for (button in PadButton.entries) ButtonGlyph(button)
+          ButtonGlyph(PadButton.DpadDown, axis = true)
+          ButtonGlyph(PadButton.DpadRight, axis = true)
         }
       }
       Section("Covers and marks") {

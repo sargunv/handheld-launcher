@@ -4,9 +4,10 @@ import androidx.compose.runtime.Immutable
 
 /**
  * A button hint: what the button for [action] does on this screen. The design's `HintBar` shows a
- * screen's hints.
+ * screen's hints. An [axis] hint is for a direction and its opposite, such as Up and Down to
+ * scroll.
  */
-@Immutable data class Hint(val action: Action, val label: String)
+@Immutable data class Hint(val action: Action, val label: String, val axis: Boolean = false)
 
 /** The name printed on the button: a face button's name is its key code's. */
 internal val PadButton.label: String

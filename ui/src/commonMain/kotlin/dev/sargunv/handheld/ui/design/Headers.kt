@@ -196,7 +196,7 @@ fun HintBar(hints: List<Hint>, modifier: Modifier = Modifier, mainMenu: Boolean 
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        if (button != null) ButtonGlyph(button)
+        if (button != null) ButtonGlyph(button, axis = hint.axis)
         Text(hint.label, role = TextRole.Hint, maxLines = 1)
       }
     }
