@@ -1,8 +1,6 @@
 package dev.sargunv.handheld.ui.manual
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.gestures.ScrollScope
-import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -10,9 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -175,6 +171,11 @@ private data class DrawnPage(
   val sharp: Boolean,
 )
 
+/** The page a turn from elsewhere is sliding the pages to, if any. */
+private class TurnInFlight {
+  var page: Int? = null
+}
+
 /** The pages to draw: those around [page], at the reader's size. */
 private data class PageRequest(val page: Int, val zoomed: Boolean, val width: Int, val height: Int)
 
@@ -247,28 +248,28 @@ fun ManualReader(
 @Composable
 private fun Pages(reader: ManualReaderState, view: ManualView.Open, scroll: ManualScroll) {
   val pager = rememberPagerState(initialPage = reader.page) { view.count }
+  // The page a turn from elsewhere is sliding to, until it gets there or a swipe takes over.
+  val turning = remember(pager, reader) { TurnInFlight() }
   // A turn from anywhere else, such as the controller or the other screen, slides to the page.
   LaunchedEffect(pager, reader) {
     snapshotFlow { reader.page }
-      .collectLatest { if (pager.currentPage != it) pager.animateScrollToPage(it) }
-  }
-  // A swipe turns the page once it settles. A turn from elsewhere cancels the swipe's settling, so
-  // only a swipe that finishes turns.
-  val settle = PagerDefaults.flingBehavior(pager)
-  val fling =
-    remember(settle, pager, reader) {
-      object : TargetedFlingBehavior {
-        override suspend fun ScrollScope.performFling(
-          initialVelocity: Float,
-          onRemainingDistanceUpdated: (Float) -> Unit,
-        ): Float {
-          val left = with(settle) { performFling(initialVelocity, onRemainingDistanceUpdated) }
-          reader.turnTo(pager.currentPage)
-          return left
+      .collectLatest { page ->
+        turning.page = page
+        try {
+          if (pager.currentPage != page) pager.animateScrollToPage(page)
+        } finally {
+          // A newer turn keeps its own; otherwise the slide is over, arrived or taken by a swipe.
+          if (reader.page == page) turning.page = null
         }
       }
-    }
-  HorizontalPager(pager, Modifier.fillMaxSize(), flingBehavior = fling, key = { it }) { index ->
+  }
+  // Wherever the pages come to rest by any other means, a swipe or an accessibility service's page
+  // action, the reader turns there. A turn from elsewhere still sliding wins over where the pages
+  // rest on the way.
+  LaunchedEffect(pager, reader) {
+    snapshotFlow { pager.settledPage }.collect { if (turning.page == null) reader.turnTo(it) }
+  }
+  HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { index ->
     val page = view.pages[index]
     if (page != null) {
       PageAt(index, view.count, page, reader.zoomed, scroll)
@@ -281,7 +282,8 @@ private fun Pages(reader: ManualReaderState, view: ManualView.Open, scroll: Manu
 private fun PageAt(index: Int, count: Int, page: DrawnPage, zoomed: Boolean, scroll: ManualScroll) {
   val description = "Page ${index + 1} of $count"
   if (zoomed) {
-    val pageScroll = rememberScrollState()
+    // Not saved with the page, so a page turned back to starts at its top again.
+    val pageScroll = remember { ScrollState(0) }
     DisposableEffect(scroll, index, pageScroll) {
       scroll.show(index, pageScroll)
       onDispose { scroll.hide(index, pageScroll) }
