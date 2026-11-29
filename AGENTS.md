@@ -45,16 +45,20 @@ It sets the scope and the priorities. Before you build a screen, read
   doesn't lint its Android-only code.
 - `mise run catalog` renders the design system's components and sample screens
   to PNGs, in both themes at several screen sizes, and prints where.
+- `mise run screens` renders every screen of the app in its main states, on a
+  fake RomM library, to PNGs with a `manifest.json`, and prints where: upper
+  screens at 960x540 and 800x360, lower screens at 620x540, in both themes.
+  `--only` picks states by name and `--frame` adds both screens together.
 - session/README.md covers the session's fixtures and its desktop runner.
 
 ## Pull requests
 
 A PR that changes how anything looks shows it: put before and after screenshots
 in its description, in light and dark, at a small and a large screen size, from
-`mise run catalog` or a render of the screen. `gh pr edit <n> --attach <file>`
-(gh 2.102 or later) uploads one; write its reference in the body with the same
-path given to `--attach`, or the image is appended after the description instead
-of inline.
+`mise run screens`, run on the base and on the branch, or `mise run catalog` for
+the design system. `gh pr edit <n> --attach <file>` (gh 2.102 or later) uploads
+one; write its reference in the body with the same path given to `--attach`, or
+the image is appended after the description instead of inline.
 
 ## Android dev device
 

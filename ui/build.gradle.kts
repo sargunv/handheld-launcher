@@ -57,3 +57,21 @@ tasks.register<JavaExec>("catalog") {
   argumentProviders.add(CommandLineArgumentProvider { listOf(dir.get()) })
   jvmArgs("-Djava.awt.headless=true")
 }
+
+// Renders every screen of the app to PNGs, in the directory the `screensDir` property names. The
+// `screensArgs` property passes it options, such as `--frame`.
+tasks.register<JavaExec>("screens") {
+  description = "Renders every screen of the app, in its main states, to PNGs."
+  val test = kotlin.jvm().compilations["test"]
+  classpath = files(test.output.allOutputs, test.runtimeDependencyFiles)
+  mainClass = "dev.sargunv.handheld.ui.screens.ScreensKt"
+  val dir = providers.gradleProperty("screensDir")
+  val options = providers.gradleProperty("screensArgs").orElse("")
+  argumentProviders.add(
+    CommandLineArgumentProvider {
+      listOf(dir.get()) + options.get().split(' ').filter { it.isNotEmpty() }
+    },
+  )
+  jvmArgs("-Djava.awt.headless=true")
+  systemProperty("handheld.licences", rootProject.file("licences/licenses").path)
+}
