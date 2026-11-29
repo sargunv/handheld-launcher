@@ -5,14 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -81,40 +77,5 @@ fun ToastPanel(
   ) {
     Text(title, role = TextRole.ItemTitle)
     if (detail != null) Text(detail, role = TextRole.Detail)
-  }
-}
-
-/**
- * A line of a list that only describes, such as an achievement on the lower screen: its [title],
- * with a [detail] under it and a [value] at its end. Unlike a [ListRow] it takes no focus and does
- * nothing. [quiet] shows the title in the quiet color, for something not reached yet, such as a
- * locked achievement. It's one element for accessibility services.
- */
-@Composable
-fun InfoRow(
-  title: String,
-  modifier: Modifier = Modifier,
-  detail: String? = null,
-  value: String? = null,
-  quiet: Boolean = false,
-) {
-  Row(
-    modifier
-      .fillMaxWidth()
-      .semantics(mergeDescendants = true) {}
-      .heightIn(min = 40.dp)
-      .padding(vertical = Space.s),
-    horizontalArrangement = Arrangement.spacedBy(Space.xl),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-      Text(
-        title,
-        role = TextRole.ItemTitle,
-        color = if (quiet) Design.colors.quiet else Design.colors.ink,
-      )
-      if (detail != null) Text(detail, role = TextRole.Detail)
-    }
-    if (value != null) Text(value, role = TextRole.Value, maxLines = 1)
   }
 }

@@ -1,3 +1,0 @@
-# Files under ui that predate the design system and still draw for themselves.
-# The screen sessions rebuild them from its components and delete their lines;
-# `ui/scripts/check-design.sh --list` lists the files that break its rules.

@@ -204,7 +204,7 @@ private fun LaunchSection(state: AppState, game: LibraryGame) {
     Spacer(Modifier.height(Space.xs))
     for (line in
       chainLines(chain.steps, context.collections, context.platformName, context::name)) {
-      InfoRow(line.text, Modifier.testTag("chain"), muted = !line.wins)
+      InfoRow(line.text, Modifier.testTag("chain"), quiet = !line.wins)
     }
     Text("Game, then collection, then platform", role = TextRole.Detail)
   }

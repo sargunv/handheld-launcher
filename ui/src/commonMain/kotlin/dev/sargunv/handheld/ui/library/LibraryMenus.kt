@@ -5,35 +5,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.settings.LibraryFilter
 import dev.sargunv.handheld.data.settings.LibrarySort
-import dev.sargunv.handheld.domain.LibraryGame
-import dev.sargunv.handheld.domain.LocalGame
-import dev.sargunv.handheld.domain.Rom
-import dev.sargunv.handheld.ui.design.Button
 import dev.sargunv.handheld.ui.design.Dialog
-import dev.sargunv.handheld.ui.design.DialogTitle
 import dev.sargunv.handheld.ui.design.LetterJump
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.SettingRow
 import dev.sargunv.handheld.ui.design.Space
-import dev.sargunv.handheld.ui.game.GameActions
-import dev.sargunv.handheld.ui.game.GameDialog
-import dev.sargunv.handheld.ui.game.GameMenu
 import dev.sargunv.handheld.ui.game.OpenWithScope
-import dev.sargunv.handheld.ui.game.RemoveDialog
-import dev.sargunv.handheld.ui.game.UploadDialog
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.Screen
-import dev.sargunv.handheld.ui.signin.AllowUploadsDialog
-import kotlinx.coroutines.flow.flowOf
 
 /**
  * The Open with choices for [shelf]'s games, each a label and what it opens for, or null while they
@@ -159,91 +142,3 @@ private val LibraryFilter.label: String
 private fun LibrarySort.next() = LibrarySort.entries[(ordinal + 1) % LibrarySort.entries.size]
 
 private fun LibraryFilter.next() = LibraryFilter.entries[(ordinal + 1) % LibraryFilter.entries.size]
-
-/**
- * The menu on a game in a grid: the Game screen's menu, with its questions, such as before removing
- * the game.
- */
-@Composable
-internal fun LibraryGameMenu(state: AppState, game: LibraryGame, onDismissRequest: () -> Unit) {
-  val scope = rememberCoroutineScope()
-  val actions = remember(game) { GameActions(state, scope).apply { dialog = GameDialog.Menu } }
-  val status by
-    remember(game) {
-        when (game) {
-          is Rom -> state.data.downloads.status(game)
-          is LocalGame -> flowOf(RomStatus.OnDevice(game.path))
-        }
-      }
-      .collectAsState(null)
-  val uploading = state.data.uploads.upload.collectAsState().value?.isRunning == true
-  fun close() {
-    actions.dialog = null
-    onDismissRequest()
-  }
-  when (val dialog = actions.dialog) {
-    GameDialog.Menu ->
-      GameMenu(
-        game,
-        status,
-        uploading,
-        onDismissRequest = ::close,
-        onCancelDownload = {
-          close()
-          if (game is Rom) state.data.downloads.cancel(game.id)
-        },
-        onRemove = { actions.dialog = GameDialog.Remove },
-        onUpload = {
-          actions.dialog = null
-          actions.askToUpload()
-        },
-        onOpenWith = {
-          close()
-          state.navigator.push(Screen.OpenWith(OpenWithScope.Game(game.key), game.title))
-        },
-      )
-    GameDialog.Remove ->
-      RemoveDialog(game, ::close) {
-        // The menu stays until the removal is done, to show why it removed nothing if it didn't.
-        actions.remove(game)
-        actions.dialog = null
-      }
-    is GameDialog.Upload ->
-      if (game is LocalGame) {
-        UploadDialog(game, ::close) {
-          actions.upload(game, dialog.access)
-          close()
-        }
-      }
-    is GameDialog.AllowUploads ->
-      AllowUploadsDialog(
-        dialog.reason,
-        onSignInAgain = {
-          close()
-          state.signOut(allowUploads = true, keepQueue = true)
-        },
-        onDismissRequest = ::close,
-      )
-    GameDialog.Leave,
-    null -> {
-      // What the Game page would note, such as an account that may not upload, shows here before
-      // the menu goes, since a grid has nowhere else to show it.
-      val note = actions.notes.firstOrNull()
-      if (note != null) {
-        Dialog(onDismissRequest, initialFocus = "game-menu:note:ok") {
-          Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
-            DialogTitle(note)
-            Button("game-menu:note:ok", "OK", onConfirm = onDismissRequest)
-          }
-        }
-      }
-    }
-  }
-  // Once it asks and notes nothing more, it's done.
-  val done =
-    actions.dialog.let { it == null || it == GameDialog.Leave } &&
-      !actions.checkingUploads &&
-      !actions.removing &&
-      actions.notes.isEmpty()
-  LaunchedEffect(done) { if (done) onDismissRequest() }
-}

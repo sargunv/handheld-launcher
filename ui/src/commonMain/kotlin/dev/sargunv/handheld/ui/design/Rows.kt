@@ -188,8 +188,8 @@ fun Toggle(checked: Boolean, modifier: Modifier = Modifier) {
 
 /**
  * A row of a list that's read rather than chosen, such as a save in a game's history: a [ListRow]'s
- * look at rest, which never takes focus. A [muted] row's title is quiet, such as an achievement
- * still locked.
+ * look at rest, which never takes focus. A [quiet] row's title is quiet, such as an achievement
+ * still locked. It's one element for accessibility services.
  *
  * @param leading drawn before the text, such as a [Thumbnail].
  */
@@ -199,7 +199,7 @@ fun InfoRow(
   modifier: Modifier = Modifier,
   value: String? = null,
   detail: String? = null,
-  muted: Boolean = false,
+  quiet: Boolean = false,
   leading: (@Composable () -> Unit)? = null,
 ) {
   Row(
@@ -212,7 +212,7 @@ fun InfoRow(
       Text(
         title,
         role = TextRole.ItemTitle,
-        color = if (muted) Design.colors.quiet else Design.colors.ink,
+        color = if (quiet) Design.colors.quiet else Design.colors.ink,
       )
       if (detail != null) Text(detail, role = TextRole.Detail)
     }

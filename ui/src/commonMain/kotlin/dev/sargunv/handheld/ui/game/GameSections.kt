@@ -172,7 +172,7 @@ private fun AchievementsSection(state: AppState, rom: Rom) {
             else -> "Locked"
           },
         detail = item.description,
-        muted = shown.linked && !item.unlocked,
+        quiet = shown.linked && !item.unlocked,
         leading = { Thumbnail(item.badgeUrl) },
       )
     }

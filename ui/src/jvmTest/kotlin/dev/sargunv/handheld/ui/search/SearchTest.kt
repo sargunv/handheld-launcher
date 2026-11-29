@@ -127,7 +127,7 @@ class SearchTest {
     press(listOf(Key.ButtonB, Key.DirectionDown))
     assertFocused("game:3")
     press(Key.ButtonX)
-    assertFocused("menu:open-with")
+    assertFocused("menu:game-page")
     press(listOf(Key.ButtonB, Key.ButtonA))
     awaitTag("primary")
     onNodeWithText("Metroid II").assert(isHeading())

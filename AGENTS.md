@@ -13,8 +13,7 @@ It sets the scope and the priorities. Before you build a screen, read
 - `ui/`: the shared Compose Multiplatform interface: design system, focus and
   navigation, screens. Only the design system, the `ui.design` package, draws:
   screens compose its components, and `mise run check` fails on a screen that
-  styles anything itself, except the files `ui/design-allowlist.txt` still
-  lists.
+  styles anything itself.
 - `domain/`: the app's model and rules, with no UI or I/O.
 - `data/`: everything that talks to RomM, RetroAchievements or the device's
   storage.

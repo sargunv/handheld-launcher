@@ -442,9 +442,9 @@ class HomeTest {
     launch()
     assertFocused("RecentlyPlayed:2")
     onNodeWithTag("hint:Menu").assertTextEquals("X", "Menu")
-    // A game's is the one on its page.
+    // A game's is the one on its page, which it leads with, since A here plays the game.
     press(Key.ButtonX)
-    assertFocused("menu:open-with")
+    assertFocused("menu:game-page")
     press(Key.ButtonB)
     assertFocused("RecentlyPlayed:2")
     // A platform's chooses the app its games open in.
