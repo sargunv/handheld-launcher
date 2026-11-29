@@ -8,6 +8,7 @@ import dev.sargunv.handheld.data.downloads.LocalGameState
 import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.downloads.StorageTarget
 import dev.sargunv.handheld.data.downloads.UploadManager
+import dev.sargunv.handheld.data.library.CoverAspects
 import dev.sargunv.handheld.data.library.GameRecord
 import dev.sargunv.handheld.data.library.GameRecords
 import dev.sargunv.handheld.data.library.LibrarySearch
@@ -53,7 +54,8 @@ import kotlinx.coroutines.launch
  * @param credentials where the RomM sign-in is kept.
  * @param dataDir where the download queue, the content scan's cache, the play log, save sync's
  *   records and the built-in session's saves go.
- * @param cacheDir where save sync stages the saves it downloads, and the manuals read are kept.
+ * @param cacheDir where save sync stages the saves it downloads, and the manuals read and the
+ *   covers' shapes are kept.
  * @param settingsFile where the settings are kept.
  * @param storage lists the mounted storage targets, the device's own first.
  * @param canWrite whether the app may write to the storage targets now.
@@ -98,6 +100,9 @@ class HandheldData(
 
   /** When each game was last played on this device. */
   val plays = PlayLog(File(dataDir, "plays.json"), scope)
+
+  /** The shape of each cover's art, as it was when it last loaded. */
+  val coverAspects = CoverAspects(File(cacheDir, "cover-aspects.json"), scope)
 
   /** Finds games by title, offline. */
   val search = LibrarySearch(library, games.localGames())

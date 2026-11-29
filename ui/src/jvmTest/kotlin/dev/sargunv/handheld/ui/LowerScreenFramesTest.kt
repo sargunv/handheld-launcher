@@ -1,0 +1,200 @@
+@file:OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
+
+package dev.sargunv.handheld.ui
+
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.unit.Density
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import dev.sargunv.handheld.data.settings.LibraryTab
+import dev.sargunv.handheld.ui.dualscreen.DualScreenLayout
+import dev.sargunv.handheld.ui.places.LOWER_SCREEN
+import dev.sargunv.handheld.ui.places.OpenTarget
+import dev.sargunv.handheld.ui.screens.FakeLibrary
+import dev.sargunv.handheld.ui.screens.Stage
+import dev.sargunv.handheld.ui.screens.installImageLoader
+import java.nio.file.Files
+import kotlin.math.roundToInt
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.fail
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+
+/**
+ * The lower screen frame by frame, as focus moves and as Back returns to a screen: each frame shows
+ * one item whole, as it settles, and never another item's values, a blank or half-filled page, or
+ * text that has moved. It runs the app on the fake library of `mise run screens`, in the frame of
+ * both screens, and steps the clock one frame at a time.
+ */
+class LowerScreenFramesTest {
+  private val temp = Files.createTempDirectory("handheld-frames").toFile()
+
+  @BeforeTest fun images() = installImageLoader()
+
+  @AfterTest
+  fun cleanUp() {
+    SingletonImageLoader.reset()
+    temp.deleteRecursively()
+  }
+
+  @Test
+  fun homeFocusMoves() = frames {
+    app()
+    awaitFocused("RecentlyPlayed:${FakeLibrary.AdvanceWars.id}")
+    // Along the games played, and down to the platforms.
+    assertFramesBetween(Key.DirectionRight)
+    assertFramesBetween(Key.DirectionDown)
+  }
+
+  @Test
+  fun libraryFocusMoves() = frames {
+    app(OpenTarget.Library(LibraryTab.Platforms))
+    awaitTag("library:tab:Platforms")
+    awaitFocusedPrefix("library:platform:")
+    assertFramesBetween(Key.DirectionRight)
+    // Into a platform's games, and along them.
+    press(Key.ButtonA)
+    awaitFocusedPrefix("game:")
+    assertFramesBetween(Key.DirectionRight)
+  }
+
+  @Test
+  fun backFromAGamePage() = frames {
+    app()
+    awaitFocused("RecentlyPlayed:${FakeLibrary.AdvanceWars.id}")
+    val home = settled()
+    activate("touch:game")
+    awaitTag("primary")
+    settled()
+    // Back shows Home's description at once, as it was.
+    val shown = step(Key.ButtonB) { it == home }
+    for ((frame, page) in shown.withIndex()) {
+      if (page != home) fail("Frame ${frame + 1} after Back isn't Home's:\n${diff(home, page)}")
+    }
+  }
+
+  /**
+   * Checks the frames as [key] moves focus from one item to the next: each frame is all of one
+   * item, as it settles, and the last is the next item's. Then it moves back, settled.
+   */
+  private fun Stage.assertFramesBetween(key: Key) {
+    val from = settled()
+    press(key)
+    val to = settled()
+    check(to != from) { "$key didn't change the lower screen" }
+    press(opposite(key))
+    assertEquals(from, settled(), "Moving back with ${opposite(key)}")
+    val shown = step(key) { it == to }
+    for ((frame, page) in shown.withIndex()) {
+      if (page != from && page != to) {
+        fail("Frame ${frame + 1} after $key is neither item's:\n${diff(to, page)}")
+      }
+    }
+    assertEquals(to, shown.last())
+    press(opposite(key))
+    settled()
+  }
+
+  /**
+   * Presses [key] with the clock stopped, then steps it a frame at a time, noting the lower screen
+   * at each, until [done] holds past the focus's rest. The data layer's reads run on their own
+   * threads meanwhile, so it steps on until they have landed.
+   */
+  private fun Stage.step(key: Key, done: (List<String>) -> Boolean): List<List<String>> {
+    mainClock.autoAdvance = false
+    try {
+      onRoot().performKeyInput { keyDown(key) }
+      onRoot().performKeyInput { keyUp(key) }
+      val shown = mutableListOf<List<String>>()
+      val start = TimeSource.Monotonic.markNow()
+      while (true) {
+        mainClock.advanceTimeByFrame()
+        shown += lowerScreen()
+        // Well past the focus's rest of 120 ms, which the settled page comes after.
+        if (shown.size > RestFrames && done(shown.last())) return shown
+        if (start.elapsedNow() > 10.seconds) {
+          fail(
+            "The lower screen didn't settle after $key; it shows:\n${shown.last().joinToString("\n")}",
+          )
+        }
+      }
+    } finally {
+      mainClock.autoAdvance = true
+    }
+  }
+
+  /** The lower screen once it has settled, past the focus's rest. */
+  private fun Stage.settled(): List<String> {
+    var last = lowerScreen()
+    // The page settles once nothing changes for a while: no rest left, no read to land.
+    var still = 0
+    val start = TimeSource.Monotonic.markNow()
+    while (still < 10) {
+      mainClock.advanceTimeBy(FrameMillis * RestFrames)
+      waitForIdle()
+      val now = lowerScreen()
+      if (now == last) still++ else still = 0
+      last = now
+      check(start.elapsedNow() < 10.seconds) { "The lower screen didn't settle" }
+    }
+    check(last.isNotEmpty()) { "The lower screen is blank" }
+    return last
+  }
+
+  /** Each line of text on the lower screen, with where it is in pixels. */
+  private fun Stage.lowerScreen(): List<String> {
+    val shown = mutableListOf<String>()
+    fun visit(node: SemanticsNode) {
+      node.config.getOrNull(SemanticsProperties.Text)?.let { text ->
+        val b = node.boundsInRoot
+        shown +=
+          "${text.joinToString()} @ ${b.left.roundToInt()},${b.top.roundToInt()} " +
+            "${b.width.roundToInt()}x${b.height.roundToInt()}"
+      }
+      node.children.forEach(::visit)
+    }
+    visit(onNodeWithTag(LOWER_SCREEN, useUnmergedTree = true).fetchSemanticsNode())
+    return shown
+  }
+
+  private fun diff(expected: List<String>, actual: List<String>) =
+    "expected\n  ${expected.joinToString("\n  ")}\nbut showed\n  ${actual.joinToString("\n  ")}"
+
+  private fun opposite(key: Key) =
+    when (key) {
+      Key.DirectionRight -> Key.DirectionLeft
+      Key.DirectionLeft -> Key.DirectionRight
+      Key.DirectionDown -> Key.DirectionUp
+      else -> Key.DirectionDown
+    }
+
+  /** Runs [test] on a stage of both screens at the AYN Thor's size, one pixel a pixel. */
+  private fun frames(test: Stage.() -> Unit) =
+    runSkikoComposeUiTest(Size(1920f, 2205f), Density(2f)) {
+      val stage = Stage(this, DualScreenLayout.Frame, temp)
+      try {
+        stage.test()
+      } finally {
+        stage.close()
+      }
+    }
+
+  private companion object {
+    const val FrameMillis = 16L
+
+    /** Frames enough for the focus's rest to pass. */
+    const val RestFrames = 12
+  }
+}

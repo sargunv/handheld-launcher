@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,10 +98,36 @@ sealed interface CoverMark {
 }
 
 /**
+ * Where covers keep the shape of each art they've loaded, width over height, by its URL, so a cover
+ * whose art has loaded before is that shape from its first frame. The app gives one that outlives
+ * it; without one, covers start from their platform's box shape.
+ */
+interface CoverShapes {
+  /** The shape of the art at [url] when it last loaded, or null when it never has. */
+  operator fun get(url: String): Float?
+
+  /** Notes that the art at [url] loaded at [aspect]. */
+  fun record(url: String, aspect: Float)
+
+  companion object {
+    /** Keeps nothing. */
+    val None =
+      object : CoverShapes {
+        override fun get(url: String): Float? = null
+
+        override fun record(url: String, aspect: Float) = Unit
+      }
+  }
+}
+
+/** The covers' shapes, which [Cover] reads and adds to. */
+val LocalCoverShapes = staticCompositionLocalOf { CoverShapes.None }
+
+/**
  * A game's cover at its art's true shape: [height] high, and as wide as the art is for that height.
- * A cover too wide for the room shrinks to fit it. Until the art loads, a quiet placeholder of the
- * platform's box shape holds its place; without art, or when it fails to load, the cover is made
- * for the game.
+ * A cover too wide for the room shrinks to fit it. Until the art loads, a quiet placeholder holds
+ * its place, at the shape the art had when it last loaded ([LocalCoverShapes]), or else the
+ * platform's box shape; without art, or when it fails to load, the cover is made for the game.
  *
  * @param description what accessibility services say for it; null when its title is beside it.
  */
@@ -115,12 +143,18 @@ fun Cover(
   val painter = art.url?.let { rememberAsyncImagePainter(it) }
   val state = painter?.state?.collectAsState()?.value
   val loaded = state as? AsyncImagePainter.State.Success
-  val aspect =
+  val shapes = LocalCoverShapes.current
+  val url = art.url?.toString()
+  val loadedAspect =
     loaded
       ?.painter
       ?.intrinsicSize
       ?.takeIf { it.height > 0f && it.width > 0f }
-      ?.let { it.width / it.height } ?: look.boxAspect
+      ?.let {
+        it.width / it.height
+      }
+  if (url != null && loadedAspect != null) SideEffect { shapes.record(url, loadedAspect) }
+  val aspect = loadedAspect ?: url?.let { shapes[it] } ?: look.boxAspect
   Box(
     modifier.coverSize(aspect, height).clip(Shapes.cover).clearAndSetSemantics {
       description?.let { contentDescription = it }

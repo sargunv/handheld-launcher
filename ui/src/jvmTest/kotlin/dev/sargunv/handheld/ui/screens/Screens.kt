@@ -184,7 +184,7 @@ private fun manifest(rendered: List<Rendered>): String =
  * which are the catalog's covers and platform pictures, and screenshots made for the games; nothing
  * goes to the network.
  */
-private fun installImageLoader() {
+internal fun installImageLoader() {
   val assets = Files.createTempDirectory("handheld-screens-assets").toFile()
   Runtime.getRuntime().addShutdownHook(Thread { assets.deleteRecursively() })
   SingletonImageLoader.setUnsafe(
