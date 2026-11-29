@@ -35,8 +35,8 @@ import dev.sargunv.handheld.ui.design.FactList
 import dev.sargunv.handheld.ui.design.FastForwardMark
 import dev.sargunv.handheld.ui.design.GameRow
 import dev.sargunv.handheld.ui.design.HintBar
-import dev.sargunv.handheld.ui.design.LetterJump
 import dev.sargunv.handheld.ui.design.InfoRow
+import dev.sargunv.handheld.ui.design.LetterJump
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PageHeader
