@@ -1,12 +1,14 @@
 package dev.sargunv.handheld.ui.game
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -172,67 +174,71 @@ internal fun GameScreen(state: AppState, screen: Screen.Game) {
         return@FocusScope
       }
       Column(Modifier.fillMaxSize()) {
-        Row(
-          Modifier.fillMaxWidth().weight(1f).padding(48.dp),
-          horizontalArrangement = Arrangement.spacedBy(32.dp),
-        ) {
-          Cover(
-            CoverArt(
-              screen.title,
-              current?.platformSlug,
-              current?.platformSlug?.value.orEmpty(),
-              (current as? Rom)?.let { it.coverLargeUrl ?: it.coverSmallUrl },
-            ),
-            height = Design.metrics.pageCoverHeight,
-          )
-          Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(
-              screen.title,
-              color = Palette.text,
-              fontSize = 28.sp,
-              modifier = Modifier.semantics { heading() },
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(48.dp)) {
+          // A wide box, such as a Nintendo 64's, shrinks to leave the details room on a narrow
+          // screen.
+          val coverWidth = maxWidth * 0.4f
+          Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+            Cover(
+              CoverArt(
+                screen.title,
+                current?.platformSlug,
+                current?.platformSlug?.value.orEmpty(),
+                (current as? Rom)?.let { it.coverLargeUrl ?: it.coverSmallUrl },
+              ),
+              height = Design.metrics.pageCoverHeight,
+              modifier = Modifier.widthIn(max = coverWidth),
             )
-            current?.let { GameFacts(state, it) }
-            if (shown == ShownGame.Gone) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
               Text(
-                "File no longer on this device",
-                color = Palette.mutedText,
-                modifier = Modifier.testTag("note"),
+                screen.title,
+                color = Palette.text,
+                fontSize = 28.sp,
+                modifier = Modifier.semantics { heading() },
               )
-            }
-            if (current != null && primary != null) {
-              MenuButton("primary", primary.label, enabled = primary.isAction) {
-                when (primary) {
-                  is PrimaryAction.Download ->
-                    if (current is Rom) state.data.downloads.enqueue(current)
-                  PrimaryAction.Retry -> if (current is Rom) state.data.downloads.retry(current.id)
-                  is PrimaryAction.Play -> actions.play(current, primary.path)
-                  is PrimaryAction.StopUpload -> state.data.uploads.stop()
-                  is PrimaryAction.Waiting -> Unit
+              current?.let { GameFacts(state, it) }
+              if (shown == ShownGame.Gone) {
+                Text(
+                  "File no longer on this device",
+                  color = Palette.mutedText,
+                  modifier = Modifier.testTag("note"),
+                )
+              }
+              if (current != null && primary != null) {
+                MenuButton("primary", primary.label, enabled = primary.isAction) {
+                  when (primary) {
+                    is PrimaryAction.Download ->
+                      if (current is Rom) state.data.downloads.enqueue(current)
+                    PrimaryAction.Retry ->
+                      if (current is Rom) state.data.downloads.retry(current.id)
+                    is PrimaryAction.Play -> actions.play(current, primary.path)
+                    is PrimaryAction.StopUpload -> state.data.uploads.stop()
+                    is PrimaryAction.Waiting -> Unit
+                  }
                 }
               }
-            }
-            val lines = statusLines(status)
-            for ((index, line) in (lines + actions.notes).withIndex()) {
-              // A screen reader says how the last thing the player did here went, such as a play,
-              // and a failed download, when they appear. Progress changes too often to announce.
-              val announce = status is RomStatus.Failed || index >= lines.size
-              Text(
-                line,
-                color = Palette.mutedText,
-                modifier =
-                  Modifier.testTag("note").semantics {
-                    if (announce) liveRegion = LiveRegionMode.Polite
-                  },
-              )
-            }
-            (current as? Rom)?.summary?.let {
-              Text(
-                it,
-                color = Palette.mutedText,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-              )
+              val lines = statusLines(status)
+              for ((index, line) in (lines + actions.notes).withIndex()) {
+                // A screen reader says how the last thing the player did here went, such as a play,
+                // and a failed download, when they appear. Progress changes too often to announce.
+                val announce = status is RomStatus.Failed || index >= lines.size
+                Text(
+                  line,
+                  color = Palette.mutedText,
+                  modifier =
+                    Modifier.testTag("note").semantics {
+                      if (announce) liveRegion = LiveRegionMode.Polite
+                    },
+                )
+              }
+              (current as? Rom)?.summary?.let {
+                Text(
+                  it,
+                  color = Palette.mutedText,
+                  maxLines = 3,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
             }
           }
         }

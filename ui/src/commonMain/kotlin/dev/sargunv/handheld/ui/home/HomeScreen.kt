@@ -86,7 +86,6 @@ internal fun HomePlace(state: AppState) {
   val statuses by
     remember(state.data.downloads) { state.data.downloads.statuses() }.collectAsState(emptyMap())
   var menuOpen by remember { mutableStateOf(false) }
-  val shelvesState = rememberLazyListState()
   // Outlives the menu, which starts work that ends after it closes.
   val scope = rememberCoroutineScope()
   var gameMenuOpen by remember { mutableStateOf(false) }
@@ -131,6 +130,8 @@ internal fun HomePlace(state: AppState) {
   // game to continue starts it over with focus on that game, even when the play history lands
   // after the shelves did.
   val continueKey = playedNow.firstOrNull()?.let { "continue:${it.id}" }
+  // A new game to continue starts the shelves over at the top too, so that game is there to focus.
+  val shelvesState = key(continueKey) { rememberLazyListState() }
   key(continueKey) {
     FocusScope(
       Modifier.fillMaxSize().onAction { action ->
