@@ -28,7 +28,7 @@ import dev.sargunv.handheld.ui.places.signedIn
 internal fun SettingsSecondary(state: AppState) {
   val view = state.settingsView
   val signedIn = state.data.romm.state.collectAsState().value.signedIn == true
-  val section = view.shown(settingsSections(signedIn, state.retroAchievements != null))
+  val section = view.shown(settingsSections(signedIn))
   val settings by state.data.settings.settings.collectAsState()
   Column(verticalArrangement = Arrangement.spacedBy(Space.l)) {
     Text(
@@ -38,22 +38,14 @@ internal fun SettingsSecondary(state: AppState) {
     )
     when (section) {
       SettingsSection.RomM -> RommPicture(state)
-      SettingsSection.RetroAchievements -> RetroAchievementsPicture(state)
-      SettingsSection.Emulators -> {
+      SettingsSection.OpenWith -> {
         val platforms = view.platforms
         val apps = view.apps
         if (platforms != null && apps != null) {
-          val close =
-            Fact("Close emulators", if (settings.closeEmulators) "On" else "Off").takeIf {
-              state.platform.launcher.canCloseEmulators
-            }
-          val aButton = Fact("A button position", settings.input.aButtonPosition.label)
-          FactList(
-            listOfNotNull(aButton, close) +
-              platforms.map { Fact(it.name, platformApp(it, settings, apps)) },
-          )
+          FactList(platforms.map { Fact(it.name, platformApp(it, settings, apps)) })
         }
       }
+      SettingsSection.BuiltInPlayer -> BuiltInPlayerPicture(state)
       SettingsSection.Storage -> {
         val storage = settings.storage
         val byId = view.spaces.associateBy { it.target.id }
@@ -105,31 +97,21 @@ private fun RommPicture(state: AppState) {
 }
 
 /**
- * The account signed in to, its points and hardcore mode, or how the sign-in went. Points show once
- * RetroAchievements has answered, so not offline.
+ * Where the A button sits, and on platforms that offer achievements, the RetroAchievements account
+ * and its points. Points show once RetroAchievements has answered, so not offline.
  */
 @Composable
-private fun RetroAchievementsPicture(state: AppState) {
-  val signIn = state.platform.retroAchievements ?: return
-  val account by signIn.account.collectAsState()
-  val attempt by signIn.attempt.collectAsState()
-  val hardcore = state.data.settings.settings.collectAsState().value.achievements.hardcore
-  val points by signIn.points.collectAsState()
-  val signedIn = account
-  if (signedIn == null) {
-    FactList(
-      listOfNotNull(
-        Fact("Account", "Not signed in"),
-        state.retroAchievements?.status(attempt)?.let { Fact("Sign-in", it) },
-      ),
-    )
-  } else {
-    FactList(
-      listOfNotNull(
-        Fact("Account", signedIn.username),
-        points?.let { Fact("Points", "${it.hardcore} hardcore · ${it.softcore} softcore") },
-        Fact("Hardcore mode", if (hardcore) "On" else "Off"),
-      ),
-    )
-  }
+private fun BuiltInPlayerPicture(state: AppState) {
+  val settings by state.data.settings.settings.collectAsState()
+  val aButton = Fact("A button position", settings.input.aButtonPosition.label)
+  val signIn = state.platform.retroAchievements
+  val account = signIn?.account?.collectAsState()?.value
+  val points = signIn?.points?.collectAsState()?.value?.takeIf { account != null }
+  FactList(
+    listOfNotNull(
+      aButton,
+      signIn?.let { Fact("RetroAchievements", account?.username ?: "Not signed in") },
+      points?.let { Fact("Points", "${it.hardcore} hardcore · ${it.softcore} softcore") },
+    ),
+  )
 }

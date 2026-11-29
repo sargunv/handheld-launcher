@@ -77,7 +77,7 @@ internal fun GameAchievements.summary(): String =
 /** The line over the list of achievements: how many are unlocked, or why there's no list. */
 internal fun GameAchievements.note(): String =
   when (this) {
-    GameAchievements.Off -> "Off · Settings → RetroAchievements"
+    GameAchievements.Off -> "Off · Settings → Built-in player"
     GameAchievements.Loading -> "Loading"
     GameAchievements.NoSet -> "No achievements"
     is GameAchievements.Failed -> label

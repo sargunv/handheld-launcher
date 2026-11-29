@@ -54,7 +54,9 @@ sealed interface OpenTarget {
         "settings" ->
           if (arg == null) Settings(null)
           else
-            SettingsSection.entries.find { it.name.equals(arg, ignoreCase = true) }?.let(::Settings)
+            SettingsSection.entries
+              .find { it.name.equals(arg.replace("-", ""), ignoreCase = true) }
+              ?.let(::Settings)
         else -> null
       }
     }

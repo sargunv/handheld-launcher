@@ -34,8 +34,8 @@ class OpenTargetTest {
     assertEquals(OpenTarget.Settings(null), OpenTarget.parse("settings"))
     assertEquals(OpenTarget.Settings(SettingsSection.RomM), OpenTarget.parse("settings:romm"))
     assertEquals(
-      OpenTarget.Settings(SettingsSection.RetroAchievements),
-      OpenTarget.parse("settings:RetroAchievements"),
+      OpenTarget.Settings(SettingsSection.BuiltInPlayer),
+      OpenTarget.parse("settings:built-in-player"),
     )
   }
 

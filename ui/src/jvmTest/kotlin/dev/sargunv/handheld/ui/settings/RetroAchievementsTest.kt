@@ -60,8 +60,8 @@ class RetroAchievementsTest {
   }
 
   /**
-   * Opens the RetroAchievements section, whose server [accepts] the password or refuses it once
-   * [answer] completes, keeping the account in [accounts].
+   * Opens the Built-in player section, whose RetroAchievements server [accepts] the password or
+   * refuses it once [answer] completes, keeping the account in [accounts].
    */
   private fun ComposeUiTest.launch(
     accepts: Boolean,
@@ -92,15 +92,15 @@ class RetroAchievementsTest {
       launchApp(
         temp,
         retroAchievements = RetroAchievementsSignIn(SecretStore(accounts), client, scope),
-        open = OpenTarget.Settings(SettingsSection.RetroAchievements),
+        open = OpenTarget.Settings(SettingsSection.BuiltInPlayer),
       )
-    awaitFocused("settings:RetroAchievements")
+    awaitFocused("settings:BuiltInPlayer")
     return data
   }
 
   /** Types into the username and password fields, then presses Sign in. */
   private fun ComposeUiTest.signIn(username: String, password: String) {
-    press(Key.DirectionRight)
+    enterUsername()
     for ((tag, text) in
       listOf("settings:ra:username" to username, "settings:ra:password" to password)) {
       awaitFocused(tag)
@@ -110,6 +110,13 @@ class RetroAchievementsTest {
     }
     awaitFocused("settings:ra:signIn")
     press(Key.ButtonA)
+  }
+
+  /** Moves focus into the section, past the A button's position to the username. */
+  private fun ComposeUiTest.enterUsername() {
+    press(Key.DirectionRight)
+    awaitFocused("settings:aButton")
+    press(Key.DirectionDown)
   }
 
   @Test
@@ -144,7 +151,7 @@ class RetroAchievementsTest {
     signIn("player", "hunter2")
     awaitText("Signing in")
     press(listOf(Key.DirectionLeft, Key.DirectionUp))
-    awaitFocused("settings:RomM")
+    awaitFocused("settings:OpenWith")
     held.complete(Unit)
     waitUntil(timeoutMillis = 5_000) {
       vault.read() == RetroAchievementsAccount("Player", "ra_token")
@@ -154,7 +161,7 @@ class RetroAchievementsTest {
   @Test
   fun nextOnTheUsernameGoesOnToThePassword() = runComposeUiTest {
     launch(accepts = true)
-    press(Key.DirectionRight)
+    enterUsername()
     awaitFocused("settings:ra:username")
     press(Key.ButtonA)
     onNode(hasSetTextAction()).performTextInput("player")

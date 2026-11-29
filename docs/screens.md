@@ -22,7 +22,7 @@ layout, behavior and wording, not the visual design.
   holds **Home**, **Library**, **Downloads** (with the number of games in the
   queue) and **Settings**. Choosing one goes there. Home is where the app opens,
   and B on another top-level page goes back to Home. Before sign-in it offers
-  only Settings, with About.
+  only Settings, with Built-in player and About.
 - **The scope of a choice comes from where it was made.** Something chosen from
   a game's menu applies to that game, from a platform's menu to the platform,
   and from a collection's menu to the collection. A page's options apply to that
@@ -186,7 +186,7 @@ matches the file to a game of the server, the page becomes that game's.
 ## Open with
 
 From the menu of a game, a platform or a collection, from a grid's options, or
-from Settings → Emulators for a platform. It lists Built-in, the app's own
+from Settings → Open with for a platform. It lists Built-in, the app's own
 player, and every installed app, and A chooses one for what it was opened from.
 The lower screen names where the game, or the platform's games, open and the
 rule that decides it. The whole chain is on a game's Details.
@@ -203,16 +203,17 @@ volume it's going to, and that volume's free space.
 Sections in a list on the left, the focused section's settings on the right.
 Each setting reads plainly from its name and value; none needs help to explain
 it. Every on/off setting is the same toggle, and an action that can't be undone,
-such as signing out, asks first.
+such as signing out, asks first. Before sign-in, it offers only Built-in player
+and About.
 
 - **RomM:** the server and account, whether uploads are allowed, Sync now, and
   Sign out. When the server refuses the sign-in, it says so here, with Sign in
   again.
-- **RetroAchievements:** the account and hardcore mode, or the sign-in when
-  there's no account.
-- **Emulators:** the A button's position for built-in games, Close emulators
-  where the device allows it, and every platform's default app, each opening
-  Open with for that platform.
+- **Open with:** Close emulators where the device allows it, and every
+  platform's app, each opening Open with for that platform.
+- **Built-in player:** the A button's position, Bottom or Right, and the
+  RetroAchievements account with hardcore mode, or its sign-in when there's no
+  account.
 - **Storage:** each storage volume with its free space, turned on or off, in the
   order new games fill them. Confirm turns one on or off, and its menu moves it
   up or down. New games go to the first that's on and has room; the last one on
@@ -225,9 +226,10 @@ The lower screen pictures the focused section's state:
 
 - **RomM:** the server, the account, the last sync, the library's size, and
   whether uploads are allowed.
-- **RetroAchievements:** the account and its points.
+- **Open with:** each platform's app.
+- **Built-in player:** the A button's position, and the RetroAchievements
+  account and its points, or "Not signed in".
 - **Storage:** each volume's fill.
-- **Emulators:** the A button's position and each platform's app.
 - **About:** the app's version and licence.
 
 ## During play

@@ -15,7 +15,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import dev.sargunv.handheld.data.achievements.RetroAchievementsAccount
 import dev.sargunv.handheld.data.achievements.RetroAchievementsSignIn.Attempt
+import dev.sargunv.handheld.data.settings.AButtonPosition
 import dev.sargunv.handheld.data.settings.AchievementSettings
+import dev.sargunv.handheld.data.settings.Settings
 import dev.sargunv.handheld.ui.design.Button
 import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.ConfirmDialog
@@ -30,10 +32,43 @@ import dev.sargunv.handheld.ui.places.AppState
 import kotlinx.coroutines.launch
 
 /**
- * The RetroAchievements section: the [signedIn] account and hardcore mode, or the sign-in, with how
- * its last [attempt] went.
+ * The Built-in player section: where the A button sits, and on platforms that offer achievements,
+ * the RetroAchievements account.
  */
-internal fun LazyListScope.retroAchievements(
+internal fun LazyListScope.builtInPlayer(
+  state: AppState,
+  settings: Settings,
+  signedIn: RetroAchievementsAccount?,
+  attempt: Attempt?,
+  open: (SettingsDialog) -> Unit,
+) {
+  // The built-in player's RetroPad is positional, so it maps the face buttons by where they sit.
+  item(key = "aButton") {
+    val position = settings.input.aButtonPosition
+    val other =
+      when (position) {
+        AButtonPosition.South -> AButtonPosition.East
+        AButtonPosition.East -> AButtonPosition.South
+      }
+    SettingRow(
+      "settings:aButton",
+      "A button position",
+      position.label,
+      onConfirm = {
+        state.data.settings.update { it.copy(input = it.input.copy(aButtonPosition = other)) }
+      },
+    )
+  }
+  if (state.retroAchievements == null) return
+  settingsHeading("retroAchievements", "RetroAchievements")
+  retroAchievements(state, settings.achievements, signedIn, attempt, open)
+}
+
+/**
+ * The RetroAchievements settings: the [signedIn] account and hardcore mode, or the sign-in, with
+ * how its last [attempt] went.
+ */
+private fun LazyListScope.retroAchievements(
   state: AppState,
   settings: AchievementSettings,
   signedIn: RetroAchievementsAccount?,
@@ -125,6 +160,14 @@ internal fun LazyListScope.retroAchievements(
     }
   }
 }
+
+/** Where the A button sits, in words. */
+internal val AButtonPosition.label: String
+  get() =
+    when (this) {
+      AButtonPosition.South -> "Bottom"
+      AButtonPosition.East -> "Right"
+    }
 
 /** What hardcore mode costs, which its name doesn't say. */
 internal const val HARDCORE_CONSEQUENCE = "No save states or fast forward"

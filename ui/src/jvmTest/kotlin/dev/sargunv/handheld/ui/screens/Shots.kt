@@ -220,19 +220,20 @@ internal val Shots: List<Shot> =
     },
     // Settings.
     Shot("settings", "romm") { settings(SettingsSection.RomM) },
-    Shot("settings", "retroachievements") {
-      settings(SettingsSection.RetroAchievements)
+    Shot("settings", "open-with") {
+      settings(SettingsSection.OpenWith)
+      awaitTag("settings:openWith:gba")
+    },
+    Shot("settings", "built-in-player") {
+      settings(SettingsSection.BuiltInPlayer)
       awaitTag("settings:ra:account")
       if (hasLower) awaitText("1240 hardcore")
     },
-    Shot("settings", "retroachievements-signed-out") {
-      app(OpenTarget.Settings(SettingsSection.RetroAchievements), retroAchievements = false)
-      awaitFocused(SettingsSection.RetroAchievements.tag)
+    Shot("settings", "built-in-player-signed-out") {
+      app(OpenTarget.Settings(SettingsSection.BuiltInPlayer), retroAchievements = false)
+      awaitFocused(SettingsSection.BuiltInPlayer.tag)
       awaitTag("settings:ra:username")
-    },
-    Shot("settings", "emulators") {
-      settings(SettingsSection.Emulators)
-      awaitTag("settings:emulators:gba")
+      if (hasLower) awaitText("Not signed in")
     },
     Shot("settings", "storage") {
       settings(SettingsSection.Storage)
