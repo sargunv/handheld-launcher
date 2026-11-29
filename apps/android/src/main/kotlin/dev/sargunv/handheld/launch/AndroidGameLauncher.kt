@@ -3,6 +3,7 @@ package dev.sargunv.handheld.launch
 import androidx.activity.ComponentActivity
 import co.touchlab.kermit.Logger
 import dev.sargunv.handheld.HandheldApp
+import dev.sargunv.handheld.data.downloads.launchFile
 import dev.sargunv.handheld.data.firmware.FirmwareInstall
 import dev.sargunv.handheld.data.firmware.FirmwareInstaller
 import dev.sargunv.handheld.data.romm.RommException
@@ -26,7 +27,6 @@ import dev.sargunv.handheld.domain.launch.LaunchSubject
 import dev.sargunv.handheld.domain.launch.LaunchTarget
 import dev.sargunv.handheld.domain.launch.RuleChain
 import dev.sargunv.handheld.domain.saves.BiosKnowledge
-import dev.sargunv.handheld.domain.storage.GameLayout
 import dev.sargunv.handheld.session.romGameId
 import dev.sargunv.handheld.ui.game.GameLauncher
 import dev.sargunv.handheld.ui.game.noEmulator
@@ -385,14 +385,3 @@ private val log = Logger.withTag("Play")
 /** The ROM id of a RomM game, whose save syncs, or null for a local game, whose save stays here. */
 private val LibraryGame.romId: Long?
   get() = (key as? GameKey.Romm)?.romId
-
-/**
- * The file to launch for a game at [path]: the path itself for a file, or for a folder, the file an
- * emulator opens among those in it and its subfolders. Null for an empty folder.
- */
-internal fun launchFile(path: String): String? {
-  val folder = File(path)
-  if (!folder.isDirectory) return path
-  val files = folder.walkTopDown().filter { it.isFile }.map { it.relativeTo(folder).path }.toList()
-  return GameLayout.launchFile(files)?.let { File(folder, it).path }
-}

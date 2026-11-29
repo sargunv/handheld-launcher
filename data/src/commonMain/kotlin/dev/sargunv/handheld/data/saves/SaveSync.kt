@@ -733,8 +733,8 @@ private fun aboutFile(kept: File) = File(kept.parentFile, "$ABOUT_FOLDER/${kept.
 private const val ABOUT_FOLDER = "about"
 
 /**
- * What the history knows of a copy it kept, with times in milliseconds since the epoch. A copy
- * without it, or whose [isSave] is false, isn't a save.
+ * What the history knows of a copy it kept, with times in milliseconds since the epoch. A copy kept
+ * before the history noted this has none, and [keptAsSave] tells whether it's a save.
  */
 @Serializable
 private data class KeptAbout(
@@ -743,9 +743,51 @@ private data class KeptAbout(
   val isSave: Boolean = false,
 )
 
-/** Whether the history kept [kept] as a save, as [keepInHistory] noted it. */
-private fun isKeptSave(kept: File): Boolean =
-  kept.isFile && JsonFile(aboutFile(kept), KeptAbout.serializer()).read()?.isSave == true
+/**
+ * A copy in the history, as [keepInHistory] named it: `<epoch millis>-<origin>-<name>`, in the
+ * folder of the save's owner, or null for a file it didn't keep.
+ */
+private class KeptName(val owner: String, val keptAt: Instant, val copy: SaveCopy, val name: String)
+
+private fun keptName(file: File): KeptName? {
+  val owner = file.parentFile?.name?.substringAfter('-', missingDelimiterValue = "") ?: return null
+  val (stamp, origin, name) = file.name.split('-', limit = 3).takeIf { it.size == 3 } ?: return null
+  val keptAt = Instant.fromEpochMilliseconds(stamp.toLongOrNull() ?: return null)
+  val copy = SaveCopy.entries.find { it.name.lowercase() == origin } ?: return null
+  return KeptName(owner, keptAt, copy, name)
+}
+
+/**
+ * Whether the history kept the copy [kept] as a save, which a restore can put in place of one, as
+ * its [about] note says. A copy kept before the history wrote notes has none, and then it's a save
+ * when save sync kept it, which tells from where it is and its name:
+ * - Only save sync keeps copies in a folder other than the built-in session's.
+ * - In the built-in session's, adopting a local game also kept every file of the game's folder, as
+ *   a device copy. Save sync's copies there are the server's, or the device's save memory, which
+ *   the session names `.srm`. The adopted save states, their pictures, backups and core files
+ *   aren't saves. An adopted save memory file has a name like save sync's copy, and it's a save
+ *   too: the local game's.
+ *
+ * The note isn't written here for a copy without one: the history lists copies without waiting for
+ * a sync, so a note written here could take the place of the one a copy being kept is about to get.
+ */
+private fun keptAsSave(kept: KeptName, about: KeptAbout?): Boolean =
+  when {
+    about != null -> about.isSave
+    kept.owner != BUILT_IN_APP -> true
+    kept.copy == SaveCopy.Server -> true
+    else -> kept.name.endsWith(BuiltInSaves.SAVE_RAM_EXTENSION)
+  }
+
+private fun readAbout(kept: File): KeptAbout? =
+  JsonFile(aboutFile(kept), KeptAbout.serializer()).read()
+
+/** Whether the history kept [kept] as a save, as [keptAsSave] tells. */
+private fun isKeptSave(kept: File): Boolean {
+  if (!kept.isFile) return false
+  val name = keptName(kept) ?: return false
+  return keptAsSave(name, readAbout(kept))
+}
 
 /**
  * The copies of the ROM [romId]'s files kept in [history], the history folder of a [SaveSync], for
@@ -762,24 +804,20 @@ fun keptSaves(history: File, romId: Long): List<KeptSave> =
         .listFiles { file -> file.isFile }
         .orEmpty()
         .mapNotNull { file ->
-          // Named <epoch millis>-<origin>-<name>, as keepInHistory names them.
-          val (stamp, origin, name) =
-            file.name.split('-', limit = 3).takeIf { it.size == 3 } ?: return@mapNotNull null
-          val keptAt = Instant.fromEpochMilliseconds(stamp.toLongOrNull() ?: return@mapNotNull null)
-          val copy =
-            SaveCopy.entries.find { it.name.lowercase() == origin } ?: return@mapNotNull null
-          val about = JsonFile(aboutFile(file), KeptAbout.serializer()).read()
+          val kept = keptName(file) ?: return@mapNotNull null
+          val about = readAbout(file)
           KeptSave(
             path = file.path,
-            keptAt = keptAt,
-            copy = copy,
+            keptAt = kept.keptAt,
+            copy = kept.copy,
             emulator = emulator,
             sizeBytes = file.length(),
-            name = name,
-            savedAt = about?.savedAt?.let(Instant::fromEpochMilliseconds) ?: keptAt,
+            name = kept.name,
+            savedAt = about?.savedAt?.let(Instant::fromEpochMilliseconds) ?: kept.keptAt,
             from =
-              about?.from?.toOrigin() ?: SaveOrigin.ThisDevice.takeIf { copy == SaveCopy.Device },
-            isSave = about?.isSave == true,
+              about?.from?.toOrigin()
+                ?: SaveOrigin.ThisDevice.takeIf { kept.copy == SaveCopy.Device },
+            isSave = keptAsSave(kept, about),
           )
         }
     }
