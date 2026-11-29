@@ -52,6 +52,10 @@ import kotlinx.coroutines.launch
 class Stage internal constructor() {
   internal var root: LayoutCoordinates? = null
 
+  /** The tone the screen is tinted toward, and how far, as the [Backdrop] eases between them. */
+  internal val tone = Animatable(PlatformLook.Neutral.tone)
+  internal val tint = Animatable(0f)
+
   // The screens that set a platform, newest last; the newest one shows. A screen leaving during a
   // transition then doesn't take the tone of the one arriving.
   private val platforms = mutableStateListOf<Pair<Any, PlatformSlug?>>()
@@ -125,8 +129,8 @@ fun PlatformTone(platform: PlatformSlug?) {
 @Composable
 internal fun Backdrop(stage: Stage, colors: DesignColors, modifier: Modifier = Modifier) {
   val atmosphere = colors.atmosphere
-  val tone = remember { Animatable(PlatformLook.Neutral.tone) }
-  val tint = remember { Animatable(0f) }
+  val tone = stage.tone
+  val tint = stage.tint
 
   // The platform the screen opens on shows at once; later ones ease in.
   LaunchedEffect(stage) {
@@ -206,3 +210,10 @@ private fun grilleBrush(density: Density, color: Color): Brush {
   }
   return ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated))
 }
+
+/**
+ * A plate's or a shelf's [surface] as it shows now: tinted toward the platform's tone on its pages,
+ * as the ground is. Read it while drawing, so it follows the tone as it eases.
+ */
+internal fun Stage?.furniture(colors: DesignColors, surface: Color): Color =
+  if (this == null) surface else colors.furniture(surface, tone.value, tint.value)

@@ -23,6 +23,8 @@ import dev.sargunv.handheld.ui.about.AboutScreen
 import dev.sargunv.handheld.ui.about.AboutSecondary
 import dev.sargunv.handheld.ui.about.LicenceScreen
 import dev.sargunv.handheld.ui.design.LowerPage
+import dev.sargunv.handheld.ui.design.PageHeader
+import dev.sargunv.handheld.ui.design.PageName
 import dev.sargunv.handheld.ui.downloads.DownloadsPlace
 import dev.sargunv.handheld.ui.downloads.DownloadsSecondary
 import dev.sargunv.handheld.ui.game.DetailsScreen
@@ -221,7 +223,7 @@ private fun PlacesScreen(state: AppState, places: SaveableStateHolder, homeKey: 
     enabled = state.place != Place.Home,
   ) {
     Column(Modifier.fillMaxSize()) {
-      PlaceHeader(state.place, state)
+      PlaceHeader(state.place)
       Box(Modifier.fillMaxWidth().weight(1f)) {
         places.SaveableStateProvider(if (state.place == Place.Home) homeKey else state.place.name) {
           when (state.place) {
@@ -237,8 +239,17 @@ private fun PlacesScreen(state: AppState, places: SaveableStateHolder, homeKey: 
   }
 }
 
-/** The [place]'s name, with the sync's state as its status. */
+/**
+ * The [place]'s name. Home has no header, so its first shelf starts at the top, and the Library's
+ * tabs are its header, so for those it's only what accessibility services say.
+ */
 @Composable
-internal fun PlaceHeader(place: Place, state: AppState) {
-  SyncPageHeader(place.title, state, titleModifier = Modifier.testTag("place:${place.name}"))
+internal fun PlaceHeader(place: Place) {
+  val tag = Modifier.testTag("place:${place.name}")
+  when (place) {
+    Place.Home,
+    Place.Library -> PageName(place.title, tag)
+    Place.Downloads,
+    Place.Settings -> PageHeader(place.title, titleModifier = tag)
+  }
 }

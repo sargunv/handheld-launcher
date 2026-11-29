@@ -32,11 +32,23 @@ internal constructor(
   val fail: Color,
   /** Marks and text drawn over art, which is dark or light whatever the theme. */
   val onArt: Color,
+  /** The plates fixed along a page's edges, which its content passes under: solid, no grille. */
+  val plate: Color,
+  /** A shelf's front, which covers and tiles stand on. */
+  val shelf: Color,
+  /** The lit edge of a plate or a shelf, on the side toward the light. */
+  val edge: Color,
+  /** The shadow a plate or a shelf casts on the ground, and on content passing under a plate. */
+  val cast: Color,
   internal val lift: LiftShadow,
   internal val atmosphere: Atmosphere,
 ) {
   /** The ground, tinted toward a platform's [tone], for its pages. */
   fun toned(tone: Color): Color = lerp(ground, tone, atmosphere.toneTint)
+
+  /** A plate or a shelf's [surface] on a platform's pages, tinted toward its [tone]. */
+  internal fun furniture(surface: Color, tone: Color, tint: Float): Color =
+    lerp(surface, tone, FurnitureTint * tint)
 
   /** A platform tile's fill: the raised surface mixed with its [tone]. */
   fun tile(tone: Color): Color = lerp(raised, tone, 0.38f)
@@ -63,6 +75,10 @@ internal constructor(
         line = Color(0xFF3A3733),
         fail = Color(0xFFC4503F),
         onArt = Color(0xFFF4F0EA),
+        plate = Color(0xFF292724),
+        shelf = Color(0xFF2B2926),
+        edge = Color(0xFFEBE6DE).copy(alpha = 0.10f),
+        cast = Color.Black.copy(alpha = 0.5f),
         lift =
           LiftShadow(
             far = ShadowLayer(30, -14, 22, Color.Black.copy(alpha = 0.75f)),
@@ -87,6 +103,11 @@ internal constructor(
         line = Color(0xFFCDC8C0),
         fail = Color(0xFFB4402F),
         onArt = Color(0xFFF4F0EA),
+        plate = Color(0xFFF2F0EC),
+        // Softer than the plates, so a shelf doesn't read as a table's row.
+        shelf = Color(0xFFECEAE5),
+        edge = Color.White.copy(alpha = 0.95f),
+        cast = Color(0xFF34281C).copy(alpha = 0.16f),
         lift =
           LiftShadow(
             far = ShadowLayer(26, -14, 20, Color(0xFF34281C).copy(alpha = 0.45f)),
@@ -102,6 +123,9 @@ internal constructor(
       )
   }
 }
+
+/** How far a platform's pages tint the plates and shelves toward its tone. */
+private const val FurnitureTint = 0.07f
 
 /** One layer of a box shadow, as CSS writes it: blur, spread and vertical offset, in dp. */
 @Immutable

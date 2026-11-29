@@ -22,7 +22,7 @@ import dev.sargunv.handheld.ui.design.Button
 import dev.sargunv.handheld.ui.design.ButtonGlyph
 import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.ChoiceCard
-import dev.sargunv.handheld.ui.design.CollectionTile
+import dev.sargunv.handheld.ui.design.CollectionStack
 import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverArt
 import dev.sargunv.handheld.ui.design.CoverMark
@@ -209,6 +209,7 @@ internal fun ComponentSheet() {
             Hint(Action.Menu, "Menu"),
             Hint(Action.Back, "Back"),
           ),
+          status = "Syncing",
         )
         Row(
           horizontalArrangement = Arrangement.spacedBy(Space.m),
@@ -285,10 +286,11 @@ internal fun ComponentSheet() {
             Modifier.width(168.dp),
             facts = "25 games · 3 on this device",
           )
-          CollectionTile(
+          CollectionStack(
             "sheet:collection",
             "Couch co-op",
-            Modifier.width(168.dp),
+            listOf(FinalFantasyX.art, FZeroGx.art, FinalFantasyX.art),
+            112.dp,
             facts = "14 games",
           )
         }

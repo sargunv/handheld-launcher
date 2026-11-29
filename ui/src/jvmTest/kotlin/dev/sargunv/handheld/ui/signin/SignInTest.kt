@@ -126,7 +126,8 @@ class SignInTest {
   fun eachScreenShowsItsButtonHints() = runComposeUiTest {
     launch()
     onNodeWithTag("hint:Confirm").assertTextEquals("A", "Choose")
-    onNodeWithTag("hint:MainMenu").assertTextEquals("Start", "Main menu")
+    // Start opens the main menu on every screen, so no hint says it.
+    onNodeWithTag("hint:MainMenu").assertDoesNotExist()
     // The first screen has nothing to go back to.
     onNodeWithTag("hint:Back").assertDoesNotExist()
     press(Key.ButtonA)

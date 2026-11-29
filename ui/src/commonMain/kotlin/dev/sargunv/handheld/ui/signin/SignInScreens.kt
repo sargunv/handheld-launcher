@@ -163,7 +163,7 @@ fun SignInSecondary(state: AppState) {
 @Composable
 private fun SettingsScreen(state: AppState, onAbout: () -> Unit) {
   Column(Modifier.fillMaxSize()) {
-    PlaceHeader(Place.Settings, state)
+    PlaceHeader(Place.Settings)
     Box(Modifier.fillMaxWidth().weight(1f)) { SettingsPage(state, onAbout) }
   }
 }

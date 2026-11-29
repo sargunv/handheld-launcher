@@ -24,7 +24,6 @@ import dev.sargunv.handheld.data.downloads.StorageSpace
 import dev.sargunv.handheld.data.downloads.StorageTarget
 import dev.sargunv.handheld.data.romm.RommAccount
 import dev.sargunv.handheld.domain.Platform
-import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.TwoPanes
@@ -36,6 +35,7 @@ import dev.sargunv.handheld.ui.game.InstalledApp
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.places.AppState
+import dev.sargunv.handheld.ui.places.SyncHintBar
 import dev.sargunv.handheld.ui.places.signedIn
 import kotlinx.coroutines.channels.Channel
 
@@ -193,7 +193,8 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
           }
         },
       )
-      HintBar(
+      SyncHintBar(
+        state,
         listOfNotNull(
           Hint(Action.Confirm, "Choose"),
           // Signed in, Settings is a place, which Back leaves for Home.

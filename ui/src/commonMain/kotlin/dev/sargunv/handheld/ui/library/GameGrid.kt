@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,10 +30,10 @@ import dev.sargunv.handheld.ui.design.CoverMark
 import dev.sargunv.handheld.ui.design.CoverTile
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.EmptyState
-import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PlaceholderCover
 import dev.sargunv.handheld.ui.design.PlatformTone
+import dev.sargunv.handheld.ui.design.rememberShelfGridState
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.focus.LocalFocusScope
 import dev.sargunv.handheld.ui.game.GameItemMenu
@@ -48,6 +46,7 @@ import dev.sargunv.handheld.ui.places.Focused
 import dev.sargunv.handheld.ui.places.NOT_ON_SERVER
 import dev.sargunv.handheld.ui.places.Place
 import dev.sargunv.handheld.ui.places.Screen
+import dev.sargunv.handheld.ui.places.SyncHintBar
 import dev.sargunv.handheld.ui.places.where
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -159,13 +158,14 @@ internal fun GameGridPane(
                   PlaceholderGrid()
                 grid.games.isEmpty() -> EmptyGames(source)
                 grid.shown.isEmpty() -> EmptyState(noMatches(grid.filter))
-                else -> GameGrid(state, grid, onMenu = { menuFor = it })
+                else -> GameGrid(state, grid, source.isPlatform, onMenu = { menuFor = it })
               }
             }
           }
         }
       }
-      HintBar(
+      SyncHintBar(
+        state,
         buildList {
           if (focusedGame != null) add(Hint(Action.Confirm, "Open"))
           add(Hint(Action.Back, backHint))
@@ -208,21 +208,40 @@ private fun noMatches(filter: LibraryFilter): String =
     LibraryFilter.All -> "No games"
   }
 
+/** Whether the source's games are one platform's, whose covers are one shape. */
+private val GridSource.isPlatform: Boolean
+  get() = this is GridSource.OfShelf && shelf is LibraryShelf.OfPlatform
+
 /** A grid of covers that aren't known yet, while the first sync runs. */
 @Composable
 private fun PlaceholderGrid() {
   val height = Design.metrics.gridCoverHeight
-  CoverGrid(Modifier.fillMaxSize()) {
-    items(PlaceholderCount) { PlaceholderCover(height) }
+  CoverGrid(
+    List(PlaceholderCount) { it },
+    key = { "placeholder:$it" },
+    art = { CoverArt("", null, "") },
+    height = height,
+    modifier = Modifier.fillMaxSize(),
+  ) { _, _ ->
+    PlaceholderCover(height)
   }
 }
 
 private const val PlaceholderCount = 18
 
+/**
+ * The covers of [games], each on its row's shelf. One [platform]'s covers are one shape, so they're
+ * larger, and their rows fill the width.
+ */
 @Composable
-private fun GameGrid(state: AppState, games: GridGames, onMenu: (LibraryGame) -> Unit) {
+private fun GameGrid(
+  state: AppState,
+  games: GridGames,
+  platform: Boolean,
+  onMenu: (LibraryGame) -> Unit,
+) {
   val view = state.libraryView
-  val grid = rememberLazyGridState()
+  val grid = rememberShelfGridState()
   val scope = LocalFocusScope.current
   val currentGames by rememberUpdatedState(games)
   LaunchedEffect(view, scope) {
@@ -233,33 +252,41 @@ private fun GameGrid(state: AppState, games: GridGames, onMenu: (LibraryGame) ->
       scope?.focus(gameTag(current.shown[target]))
     }
   }
-  val height = Design.metrics.gridCoverHeight
-  CoverGrid(Modifier.fillMaxSize().testTag("library:grid"), state = grid) {
-    items(games.shown, key = { gameTag(it) }) { game ->
-      val status = statusOf(game, games.statuses)
-      CoverTile(
-        key = gameTag(game),
-        art = coverArt(game, games.platforms[game.platformId]),
-        height = height,
-        modifier = Modifier.onFocusChanged { if (it.isFocused) view.focusGame(game.key) },
-        facts = gameFacts(game, games.platforms[game.platformId]),
-        mark = coverMark(game, status),
-        description =
-          when (game) {
-            is Rom -> game.title
-            is LocalGame -> "${game.title}, ${NOT_ON_SERVER.lowercase()}"
-          },
-        stateDescription = status.where,
-        onConfirm = { state.navigator.push(Screen.Game(game.key, game.title)) },
-        onAction = { action ->
-          if (action == Action.Menu) onMenu(game)
-          action == Action.Menu
+  val metrics = Design.metrics
+  val height = if (platform) metrics.shelfCoverHeight else metrics.gridCoverHeight
+  CoverGrid(
+    games.shown,
+    key = ::gameTag,
+    art = { coverArt(it, games.platforms[it.platformId]) },
+    height = height,
+    modifier = Modifier.fillMaxSize().testTag("library:grid"),
+    fill = platform,
+    state = grid,
+  ) { game, aspect ->
+    val status = statusOf(game, games.statuses)
+    CoverTile(
+      key = gameTag(game),
+      art = coverArt(game, games.platforms[game.platformId]),
+      height = height,
+      modifier = Modifier.onFocusChanged { if (it.isFocused) view.focusGame(game.key) },
+      facts = gameFacts(game, games.platforms[game.platformId]),
+      mark = coverMark(game, status),
+      description =
+        when (game) {
+          is Rom -> game.title
+          is LocalGame -> "${game.title}, ${NOT_ON_SERVER.lowercase()}"
         },
-        // Tools find the games on the device by these, as the project's notes say.
-        coverModifier =
-          if (status is RomStatus.OnDevice) Modifier.testTag(onDeviceTag(game)) else Modifier,
-      )
-    }
+      stateDescription = status.where,
+      onConfirm = { state.navigator.push(Screen.Game(game.key, game.title)) },
+      onAction = { action ->
+        if (action == Action.Menu) onMenu(game)
+        action == Action.Menu
+      },
+      // Tools find the games on the device by these, as the project's notes say.
+      coverModifier =
+        if (status is RomStatus.OnDevice) Modifier.testTag(onDeviceTag(game)) else Modifier,
+      aspect = aspect,
+    )
   }
 }
 

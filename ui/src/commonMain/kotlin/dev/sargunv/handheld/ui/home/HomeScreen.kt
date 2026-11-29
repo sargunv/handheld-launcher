@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.romm.SyncStatus
 import dev.sargunv.handheld.data.settings.HomeSettings
@@ -34,17 +35,15 @@ import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.ui.design.Button
 import dev.sargunv.handheld.ui.design.ButtonKind
-import dev.sargunv.handheld.ui.design.CollectionTile
+import dev.sargunv.handheld.ui.design.CollectionStack
 import dev.sargunv.handheld.ui.design.CoverTile
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.Dialog
 import dev.sargunv.handheld.ui.design.EmptyState
-import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.PlaceholderCover
 import dev.sargunv.handheld.ui.design.PlaceholderTile
 import dev.sargunv.handheld.ui.design.PlatformTile
 import dev.sargunv.handheld.ui.design.Shelf
-import dev.sargunv.handheld.ui.design.ShelfRow
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.focus.FocusLazyColumn
@@ -60,6 +59,7 @@ import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.Focused
 import dev.sargunv.handheld.ui.places.ItemMenu
 import dev.sargunv.handheld.ui.places.Screen
+import dev.sargunv.handheld.ui.places.SyncHintBar
 import dev.sargunv.handheld.ui.places.coverArt
 import dev.sargunv.handheld.ui.places.coverDescription
 import dev.sargunv.handheld.ui.places.coverMark
@@ -68,6 +68,7 @@ import dev.sargunv.handheld.ui.places.gameFacts
 import dev.sargunv.handheld.ui.places.label
 import dev.sargunv.handheld.ui.places.onDeviceCount
 import dev.sargunv.handheld.ui.places.platformName
+import dev.sargunv.handheld.ui.places.rememberStackCovers
 
 /**
  * Home: the shelves in the order the player set, Recently played first by default, its first game
@@ -152,12 +153,13 @@ internal fun HomePlace(state: AppState) {
               }
             shown.isEmpty() -> EmptyState("All shelves off", detail = "Home options")
             else ->
-              Shelves(home, shown, shelves, statuses, names, ::openGame) { tab, shelfKey ->
+              Shelves(data, home, shown, shelves, statuses, names, ::openGame) { tab, shelfKey ->
                 state.openShelf(tab, shelfKey, OpenedFrom.Home)
               }
           }
         }
-        HintBar(
+        SyncHintBar(
+          state,
           buildList {
             if (hasItem) add(Hint(Action.Confirm, "Open"))
             if (hasItem) add(Hint(Action.Menu, "Menu"))
@@ -185,9 +187,13 @@ private fun gameKey(shelf: HomeShelf, game: LibraryGame): String =
     is GameKey.Local -> "${shelf.name}:local:${key.path}"
   }
 
-/** The [shown] shelves, each in a row that scrolls sideways, under one another. */
+/**
+ * The [shown] shelves, each in a row that scrolls sideways, under one another, from the top of the
+ * screen: Home has no header.
+ */
 @Composable
 private fun Shelves(
+  data: HandheldData,
   home: HomeModel,
   shown: List<HomeShelf>,
   shelves: HomeShelves,
@@ -199,65 +205,69 @@ private fun Shelves(
   val metrics = Design.metrics
   FocusLazyColumn(
     modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(top = Space.s, bottom = Space.xl),
+    contentPadding = PaddingValues(top = Space.xl, bottom = Space.xl),
   ) {
     for (shelf in shown) {
       item(key = shelf.name) {
-        Shelf(shelf.title, Modifier.testTag("shelf:${shelf.name}")) {
-          ShelfRow {
-            when (shelf) {
-              HomeShelf.RecentlyPlayed,
-              HomeShelf.RecentlyAdded -> {
-                val games = if (shelf == HomeShelf.RecentlyPlayed) shelves.played else shelves.added
-                // Every cover is the same size, so only focus makes one larger.
-                items(games, key = { game -> gameKey(shelf, game) }) { game ->
-                  val status = statusOf(game, statuses)
-                  val platform = platformName(game, names)
-                  CoverTile(
-                    gameKey(shelf, game),
-                    coverArt(game, platform),
-                    metrics.shelfCoverHeight,
-                    Modifier.onFocused { home.focus(HomeItem.Game(shelf, game.key)) },
-                    facts = gameFacts(game, platform),
-                    mark = coverMark(game, status),
-                    description = coverDescription(game, status),
-                    onConfirm = { onOpenGame(game) },
-                  )
-                }
+        val modifier = Modifier.testTag("shelf:${shelf.name}")
+        when (shelf) {
+          HomeShelf.RecentlyPlayed,
+          HomeShelf.RecentlyAdded ->
+            Shelf(shelf.title, metrics.shelfCoverHeight, modifier) {
+              val games = if (shelf == HomeShelf.RecentlyPlayed) shelves.played else shelves.added
+              // Every cover is the same size, so only focus makes one larger.
+              items(games, key = { game -> gameKey(shelf, game) }) { game ->
+                val status = statusOf(game, statuses)
+                val platform = platformName(game, names)
+                CoverTile(
+                  gameKey(shelf, game),
+                  coverArt(game, platform),
+                  metrics.shelfCoverHeight,
+                  Modifier.onFocused { home.focus(HomeItem.Game(shelf, game.key)) },
+                  facts = gameFacts(game, platform),
+                  mark = coverMark(game, status),
+                  description = coverDescription(game, status),
+                  onConfirm = { onOpenGame(game) },
+                )
               }
-              HomeShelf.Platforms ->
-                items(shelves.platforms, key = { "platform:${it.platform.id}" }) { shelf ->
-                  val platform = shelf.platform
-                  val key = LibraryShelf.OfPlatform(platform).key
-                  PlatformTile(
-                    key,
-                    platform.name,
-                    platform.slug,
-                    Modifier.width(metrics.tileWidth).onFocused {
-                      home.focus(HomeItem.Platform(platform.id))
-                    },
-                    facts = shelfFacts(shelf.games, shelf.onDevice),
-                    art = platform.artUrl,
-                    onConfirm = { onOpenShelf(LibraryTab.Platforms, key) },
-                  )
-                }
-              HomeShelf.Collections ->
-                items(shelves.collections, key = { "${it.collection.kind}:${it.collection.id}" }) {
-                  shelf ->
-                  val collection = shelf.collection
-                  val key = LibraryShelf.OfCollection(collection).key
-                  CollectionTile(
-                    key,
-                    collection.name,
-                    Modifier.width(metrics.tileWidth).onFocused {
-                      home.focus(HomeItem.Collection(collection.kind, collection.id))
-                    },
-                    facts = shelfFacts(shelf.games, shelf.onDevice),
-                    onConfirm = { onOpenShelf(LibraryTab.Collections, key) },
-                  )
-                }
             }
-          }
+          HomeShelf.Platforms ->
+            Shelf(shelf.title, metrics.platformTileHeight, modifier, labels = false) {
+              items(shelves.platforms, key = { "platform:${it.platform.id}" }) { shelf ->
+                val platform = shelf.platform
+                val key = LibraryShelf.OfPlatform(platform).key
+                PlatformTile(
+                  key,
+                  platform.name,
+                  platform.slug,
+                  Modifier.width(metrics.tileWidth).onFocused {
+                    home.focus(HomeItem.Platform(platform.id))
+                  },
+                  facts = shelfFacts(shelf.games, shelf.onDevice),
+                  art = platform.artUrl,
+                  onConfirm = { onOpenShelf(LibraryTab.Platforms, key) },
+                )
+              }
+            }
+          HomeShelf.Collections ->
+            Shelf(shelf.title, metrics.stackHeight, modifier) {
+              items(shelves.collections, key = { "${it.collection.kind}:${it.collection.id}" }) {
+                shelf ->
+                val collection = shelf.collection
+                val key = LibraryShelf.OfCollection(collection).key
+                CollectionStack(
+                  key,
+                  collection.name,
+                  rememberStackCovers(data, collection),
+                  metrics.stackHeight,
+                  Modifier.onFocused {
+                    home.focus(HomeItem.Collection(collection.kind, collection.id))
+                  },
+                  facts = shelfFacts(shelf.games, shelf.onDevice),
+                  onConfirm = { onOpenShelf(LibraryTab.Collections, key) },
+                )
+              }
+            }
         }
       }
     }
@@ -276,17 +286,22 @@ private fun shelfFacts(games: Int, onDevice: Int) =
 @Composable
 private fun Placeholders(shown: List<HomeShelf>) {
   val metrics = Design.metrics
-  Column(Modifier.fillMaxSize().padding(top = Space.s).testTag("home:placeholders")) {
+  Column(Modifier.fillMaxSize().padding(top = Space.xl).testTag("home:placeholders")) {
     for (shelf in shown) {
-      Shelf(shelf.title) {
-        ShelfRow {
-          when (shelf) {
-            HomeShelf.RecentlyPlayed,
-            HomeShelf.RecentlyAdded -> items(8) { PlaceholderCover(metrics.shelfCoverHeight) }
-            HomeShelf.Platforms -> items(6) { PlaceholderTile(platform = true) }
-            HomeShelf.Collections -> items(6) { PlaceholderTile() }
+      when (shelf) {
+        HomeShelf.RecentlyPlayed,
+        HomeShelf.RecentlyAdded ->
+          Shelf(shelf.title, metrics.shelfCoverHeight) {
+            items(8) { PlaceholderCover(metrics.shelfCoverHeight) }
           }
-        }
+        HomeShelf.Platforms ->
+          Shelf(shelf.title, metrics.platformTileHeight, labels = false) {
+            items(6) { PlaceholderTile() }
+          }
+        HomeShelf.Collections ->
+          Shelf(shelf.title, metrics.stackHeight) {
+            items(6) { PlaceholderCover(metrics.stackHeight) }
+          }
       }
     }
   }

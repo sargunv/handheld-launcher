@@ -34,7 +34,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import dev.sargunv.handheld.ui.focus.touchOnly
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
@@ -67,8 +70,22 @@ fun PageHeader(
 }
 
 /**
- * The header inside a platform or a collection: its [title] between its neighbors' names, which L
- * and R step to, and [status] at the end, such as how many games it holds.
+ * The name of a page that shows no header, such as Home, for accessibility services, which say it
+ * as the page's heading. Nothing draws.
+ */
+@Composable
+fun PageName(title: String, modifier: Modifier = Modifier) {
+  Box(
+    modifier.semantics {
+      heading()
+      text = AnnotatedString(title)
+    },
+  )
+}
+
+/**
+ * The plate along the top inside a platform or a collection: its [title] between its neighbors'
+ * names, which L and R step to, and [status] at the end, such as how many games it holds.
  */
 @Composable
 fun NeighborHeader(
@@ -79,7 +96,7 @@ fun NeighborHeader(
   status: String? = null,
   titleModifier: Modifier = Modifier,
 ) {
-  HeaderRow(modifier) {
+  TopPlate(modifier) {
     Row(
       Modifier.weight(1f),
       horizontalArrangement = Arrangement.spacedBy(Space.m),
@@ -109,8 +126,9 @@ fun NeighborHeader(
 }
 
 /**
- * A page's tabs, which L and R switch, with the buttons at either end. Every label is the same size
- * and weight, so no tab moves as the selection does: the [selected] one is in ink, with a mark
+ * A page's tabs on the plate along its top, which L and R switch, with the buttons at either end,
+ * and [status] at the plate's end, such as how many games the tab holds. Every label is the same
+ * size and weight, so no tab moves as the selection does: the [selected] one is in ink, with a mark
  * under it, and the rest are quiet. On a switch the labels cross-fade and the mark slides to the
  * new tab. A tap on a tab selects it.
  *
@@ -122,6 +140,7 @@ fun Tabs(
   selected: Int,
   onSelect: (Int) -> Unit,
   modifier: Modifier = Modifier,
+  status: String? = null,
   tabModifier: (Int) -> Modifier = { Modifier },
 ) {
   val colors = Design.colors
@@ -134,9 +153,9 @@ fun Tabs(
     // The mark starts under the selected tab, and slides only when the selection moves.
     if (markX.value.isNaN()) markX.snapTo(target) else markX.animateTo(target, switchSpec())
   }
-  HeaderRow(modifier) {
+  TopPlate(modifier) {
     Row(
-      Modifier.drawBehind {
+      Modifier.weight(1f).drawBehind {
         val tab = tabBounds[selected] ?: return@drawBehind
         val x = markX.value.takeUnless { it.isNaN() } ?: tab.center.x
         val width = Space.xl.toPx()
@@ -174,6 +193,8 @@ fun Tabs(
       }
       ShelfGlyph(Action.NextShelf)
     }
+    if (status != null) Spacer(Modifier.width(Space.xl))
+    Status(status, Modifier)
   }
 }
 
@@ -193,6 +214,22 @@ private fun HeaderRow(modifier: Modifier, content: @Composable RowScope.() -> Un
   )
 }
 
+/** The plate along a page's top, over its content, which passes under it and is cut at its edge. */
+@Composable
+private fun TopPlate(modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+  Row(
+    modifier
+      .fillMaxWidth()
+      // Over the content after it, so its shadow falls on that.
+      .zIndex(1f)
+      .plate(below = false)
+      .height(TopPlateHeight)
+      .padding(horizontal = Design.metrics.pageMargin),
+    verticalAlignment = Alignment.CenterVertically,
+    content = content,
+  )
+}
+
 @Composable
 private fun Status(status: String?, modifier: Modifier) {
   if (status == null) return
@@ -205,22 +242,33 @@ private fun Status(status: String?, modifier: Modifier) {
 }
 
 /**
- * The button hints along the bottom edge of the upper screen. Each screen places one and fills it
- * with what its buttons do there. Each hint names the button that performs its action.
+ * The plate along the bottom edge of the upper screen, which the page's content passes under. It
+ * holds the button hints at its end, each naming the button that performs its action, and at its
+ * start [status], the sync's state on the pages that show it, the one place it shows. Each screen
+ * places one and fills it with what its buttons do there. Start opens the main menu on every page,
+ * so no hint says it.
  *
- * @param mainMenu ends the hints with the main menu's, for a screen where Start opens it.
+ * @param statusModifier applies to the status, such as a test tag.
  */
 @Composable
-fun HintBar(hints: List<Hint>, modifier: Modifier = Modifier, mainMenu: Boolean = true) {
+fun HintBar(
+  hints: List<Hint>,
+  modifier: Modifier = Modifier,
+  status: String? = null,
+  statusModifier: Modifier = Modifier,
+) {
   Row(
     modifier
       .fillMaxWidth()
+      .plate(below = true)
       .padding(horizontal = Design.metrics.pageMargin)
       .height(Design.metrics.hintBarHeight),
-    horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.End),
+    horizontalArrangement = Arrangement.spacedBy(22.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    for (hint in if (mainMenu) hints + MainMenuHint else hints) {
+    Status(status, statusModifier)
+    Spacer(Modifier.weight(1f))
+    for (hint in hints) {
       val button = buttonFor(hint.action)
       // The button and what it does make one element for accessibility services.
       Row(
@@ -234,8 +282,6 @@ fun HintBar(hints: List<Hint>, modifier: Modifier = Modifier, mainMenu: Boolean 
     }
   }
 }
-
-private val MainMenuHint = Hint(Action.MainMenu, "Main menu")
 
 /** The button that steps between shelves or tabs, which accessibility services skip. */
 @Composable

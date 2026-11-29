@@ -71,7 +71,6 @@ internal fun ManualScreen(state: AppState, screen: Screen.Manual) {
  * [reader], the manual's place.
  *
  * @param hints the screen's own hints, after the manual's, such as Back.
- * @param mainMenu ends the hints with the main menu's, for a screen where Start opens it.
  */
 @Composable
 fun ManualPage(
@@ -80,7 +79,6 @@ fun ManualPage(
   reader: ManualReaderState,
   modifier: Modifier = Modifier,
   hints: List<Hint> = emptyList(),
-  mainMenu: Boolean = true,
 ) {
   val scope = rememberCoroutineScope()
   val step = with(LocalDensity.current) { (Space.xxl * 3).toPx() }
@@ -129,7 +127,6 @@ fun ManualPage(
           }
           addAll(hints)
         },
-        mainMenu = mainMenu,
       )
     }
   }

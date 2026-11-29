@@ -57,11 +57,14 @@ class DesignMetrics internal constructor(val width: Dp, val height: Dp) {
   val pageTop: Dp
     get() = if (isShort) 14.dp else 26.dp
 
-  /** A cover on a shelf. */
-  val shelfCoverHeight: Dp = 132.dp * coverScale
+  /** A cover on a shelf, and in a grid of one platform's games, whose covers are one shape. */
+  val shelfCoverHeight: Dp = 150.dp * coverScale
 
-  /** A cover in a grid. */
-  val gridCoverHeight: Dp = 140.dp * coverScale
+  /** A cover in a grid of mixed shapes. */
+  val gridCoverHeight: Dp = 136.dp * coverScale
+
+  /** A collection's stack of covers on a shelf, smaller than the games', as a box of boxes. */
+  val stackHeight: Dp = 112.dp * coverScale
 
   /** The cover on a game's page. */
   val pageCoverHeight: Dp = 300.dp * coverScale
@@ -79,19 +82,14 @@ class DesignMetrics internal constructor(val width: Dp, val height: Dp) {
   val formWidth: Dp
     get() = 560.dp
 
-  /** The narrowest a grid's cell gets before the grid drops a column. */
-  val gridCellWidth: Dp = 104.dp * coverScale
-
-  /** A platform's or collection's tile. */
+  /** A platform's tile. */
   val tileWidth: Dp = 168.dp
-
-  val tileHeight: Dp = 92.dp
 
   /** A platform's tile, which has room for a picture of its hardware over its name. */
   val platformTileHeight: Dp
-    get() = if (isShort) 132.dp else 152.dp
+    get() = if (isShort) 112.dp else 124.dp
 
-  /** The room under a cover for its label while it's focused. */
+  /** The room under a named shelf's front for the focused cover's label. */
   val coverLabelHeight: Dp
     get() = 54.dp
 

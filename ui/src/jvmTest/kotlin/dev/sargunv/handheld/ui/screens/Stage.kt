@@ -78,6 +78,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.skia.Image
 
 /**
  * Where a [Shot] shows its state: a test of the app's UI, in [layout], in the theme [dark] picks,
@@ -137,22 +138,23 @@ internal class Stage(
     return remember {
       val dataDir = File(temp, "data").apply { mkdirs() }
       HandheldData(
-        credentials =
-          if (signedIn) {
-            Vault.InMemory(
-              RommCredentials(TestServer, "rmm_token", 1, "player", "thor", AllScopes),
-            )
-          } else {
-            Vault.InMemory()
-          },
-        library = LibraryCache.open(path = null),
-        dataDir = dataDir,
-        cacheDir = dataDir,
-        settingsFile = dataDir.resolve("settings.json"),
-        storage = { storage },
-        scope = appScope,
-        engine = fakeServer(scope, syncs)(),
-      )
+          credentials =
+            if (signedIn) {
+              Vault.InMemory(
+                RommCredentials(TestServer, "rmm_token", 1, "player", "thor", AllScopes),
+              )
+            } else {
+              Vault.InMemory()
+            },
+          library = LibraryCache.open(path = null),
+          dataDir = dataDir,
+          cacheDir = dataDir,
+          settingsFile = dataDir.resolve("settings.json"),
+          storage = { storage },
+          scope = appScope,
+          engine = fakeServer(scope, syncs)(),
+        )
+        .also(::knowCoverShapes)
     }
   }
 
@@ -362,4 +364,17 @@ private fun Stage.retroAchievementsSignIn(signedIn: Boolean): RetroAchievementsS
     client,
     scope,
   )
+}
+
+/**
+ * Notes the shape of each of the fake server's covers in [data], as a device that has shown them
+ * before knows them, so the shots show each cover at its art's shape rather than its box's.
+ */
+private fun knowCoverShapes(data: HandheldData) {
+  val covers = File(checkNotNull(Stage::class.java.classLoader.getResource("catalog")).toURI())
+  for (file in covers.listFiles().orEmpty().filter { it.extension == "jpg" }) {
+    val image = Image.makeFromEncoded(file.readBytes())
+    val url = "$AssetsUrl${CoversPath.removePrefix("assets/")}/${file.name}"
+    data.coverAspects.record(url, image.width.toFloat() / image.height)
+  }
 }

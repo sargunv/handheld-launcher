@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -38,7 +39,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -198,40 +201,109 @@ private val ShadowRoom = 24.dp
 private val HardwareRise = 3.dp
 
 /**
- * A collection's tile: its [name] and [facts], such as how many games it holds, on the raised
- * surface. In a grid it takes the cell's width.
+ * A collection on a shelf, as a stack of up to three of its [covers], [height] high: the first
+ * whole at the front, and the others behind it stepping out to its end, each darker. Its [name] and
+ * [facts] are always under the shelf's front, since the stack names nothing itself. Focus lifts the
+ * front cover off the shelf. While its [covers] load, a quiet placeholder stands in front; a
+ * collection with none has a cover made for it there.
+ *
+ * @param description what accessibility services say for it, its name and facts by default.
  */
 @Composable
-fun CollectionTile(
+fun CollectionStack(
   key: String,
   name: String,
+  covers: List<CoverArt>?,
+  height: Dp,
   modifier: Modifier = Modifier,
   facts: String? = null,
   description: String? = null,
   onConfirm: (() -> Unit)? = null,
   onAction: (Action) -> Boolean = { false },
 ) {
-  val metrics = Design.metrics
-  Column(
-    modifier
-      .widthIn(min = metrics.tileWidth)
-      .fillMaxWidth()
-      .focusItem(
+  val interactions = remember { MutableInteractionSource() }
+  val focused by interactions.collectIsFocusedAsState()
+  val width = stackWidth(height)
+  val shown = covers?.take(3)?.ifEmpty { listOf(CoverArt(name, null, "Collection")) }
+  Layout(
+    content = {
+      if (shown == null) {
+        PlaceholderCover(height)
+      } else {
+        Stack(shown, height, width, focused)
+      }
+      CoverLabel(name, facts)
+    },
+    modifier =
+      modifier.focusItem(
         key,
-        lift = Lift.Object,
+        lift = Lift.None,
+        interactionSource = interactions,
         onConfirm = onConfirm,
         description = description ?: listOfNotNull(name, facts).joinToString(", "),
         onAction = onAction,
+      ),
+    measurePolicy = standingPolicy(height, width, kept = false),
+  )
+}
+
+/**
+ * The [covers] of a stack, [height] high in [width], all in the front cover's box, as one pile of
+ * boxes: the first at the front, which lifts while [focused], and each behind it reaching
+ * [StackStep] further past the front's end.
+ */
+@Composable
+private fun Stack(covers: List<CoverArt>, height: Dp, width: Dp, focused: Boolean) {
+  val shapes = LocalCoverShapes.current
+  val aspect =
+    remember(covers.first(), shapes) {
+      reservedAspect(covers.first(), shapes).coerceAtMost(StackCoverAspect)
+    }
+  Layout(
+    content = {
+      // The front last, so it draws over the rest.
+      for (index in covers.indices.reversed()) {
+        val look =
+          if (index == 0) {
+            Modifier.lift(focused, Lift.Object, Shapes.cover)
+          } else {
+            Modifier.drawWithContent {
+              drawContent()
+              drawRect(Color.Black, alpha = StackShade * index)
+            }
+          }
+        Cover(covers[index], height, look, aspect = aspect)
+      }
+    },
+    modifier = Modifier.size(width, height),
+  ) { measurables, constraints ->
+    val step = StackStep.roundToPx()
+    val most =
+      Constraints(
+        maxWidth = (height * StackCoverAspect).roundToPx(),
+        maxHeight = height.roundToPx(),
       )
-      .background(Design.colors.raised, Shapes.control)
-      .height(metrics.tileHeight)
-      .padding(Space.m),
-    verticalArrangement = Arrangement.spacedBy(Space.xxs, Alignment.Bottom),
-  ) {
-    Text(name, role = TextRole.ItemTitle, maxLines = 2)
-    if (facts != null) Text(facts, role = TextRole.Detail, maxLines = 2)
+    val placeables = measurables.map { it.measure(most) }
+    layout(constraints.maxWidth, constraints.maxHeight) {
+      placeables.forEachIndexed { order, placeable ->
+        val index = placeables.lastIndex - order
+        placeable.place(step * index, constraints.maxHeight - placeable.height)
+      }
+    }
   }
 }
+
+/** How wide a [CollectionStack] [height] high is, so a grid can lay it out. */
+fun stackWidth(height: Dp): Dp = height * StackCoverAspect + StackStep * 2
+
+/** The widest a stack's cover gets, for its height. */
+private const val StackCoverAspect = 1.02f
+
+/** How far each cover behind a stack's front steps out to its end. */
+private val StackStep = 20.dp
+
+/** How much darker each cover behind a stack's front is. */
+private const val StackShade = 0.2f
 
 /**
  * A quiet stand-in for a cover that isn't known yet, as before the first sync: the platform's box
@@ -247,19 +319,13 @@ fun PlaceholderCover(height: Dp, modifier: Modifier = Modifier, platform: Platfo
   )
 }
 
-/**
- * A quiet stand-in for a platform's or a collection's tile that isn't known yet, at a [platform]
- * tile's height or a collection's.
- */
+/** A quiet stand-in for a platform's tile that isn't known yet. */
 @Composable
-fun PlaceholderTile(modifier: Modifier = Modifier, platform: Boolean = false) {
+fun PlaceholderTile(modifier: Modifier = Modifier) {
   val metrics = Design.metrics
   Box(
     modifier
-      .size(
-        metrics.tileWidth,
-        if (platform) metrics.platformTileHeight else metrics.tileHeight,
-      )
+      .size(metrics.tileWidth, metrics.platformTileHeight)
       .background(Design.colors.line.copy(alpha = 0.6f), Shapes.control),
   )
 }

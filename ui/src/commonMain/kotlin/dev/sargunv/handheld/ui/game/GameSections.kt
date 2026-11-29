@@ -21,6 +21,7 @@ import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.design.Fact
+import dev.sargunv.handheld.ui.design.FactCard
 import dev.sargunv.handheld.ui.design.FactList
 import dev.sargunv.handheld.ui.design.InfoRow
 import dev.sargunv.handheld.ui.design.Section
@@ -41,8 +42,8 @@ import kotlin.time.Instant
 internal fun GameSections(state: AppState, game: LibraryGame) {
   when (game) {
     is Rom -> {
-      AboutSection(state, game)
       SavesSection(state, game)
+      AboutSection(state, game)
       AchievementsSection(state, game)
     }
     is LocalGame ->
@@ -57,8 +58,26 @@ internal fun GameSections(state: AppState, game: LibraryGame) {
 }
 
 /**
- * About: the full summary, then the release date, who made and published it, the players, the
- * regions, its series and the collections it's in, as far as the server knows them.
+ * The game's catalogue card, under its cover: when it was released, its genres, who published it
+ * and its regions, as far as the server knows them.
+ */
+@Composable
+internal fun CatalogueCard(game: LibraryGame, modifier: Modifier = Modifier) {
+  val rom = game as? Rom ?: return
+  val facts = buildList {
+    rom.releaseDate?.let { add(Fact("Released", releaseDate(it))) }
+    if (rom.genres.isNotEmpty()) add(Fact("Genre", rom.genres.take(2).joinToString(", ")))
+    (rom.publishers.firstOrNull() ?: rom.companies.firstOrNull())?.let {
+      add(Fact("Publisher", it))
+    }
+    if (rom.regions.isNotEmpty()) add(Fact("Region", rom.regions.joinToString(", ")))
+  }
+  if (facts.isNotEmpty()) FactCard(facts, modifier.testTag("game:catalogue"))
+}
+
+/**
+ * About: the full summary, then who made the game, the players, its series and the collections it's
+ * in, as far as the server knows them. The catalogue card under the cover has the rest.
  */
 @Composable
 private fun AboutSection(state: AppState, rom: Rom) {
@@ -67,17 +86,13 @@ private fun AboutSection(state: AppState, rom: Rom) {
       value = state.data.library.collectionsOf(rom.id).map { it.name }
     }
   val facts = buildList {
-    rom.releaseDate?.let { add(Fact("Released", releaseDate(it))) }
     // The metadata often names companies without saying which made the game and which published it.
     if (rom.developers.isEmpty() && rom.publishers.isEmpty()) {
-      if (rom.companies.isNotEmpty()) add(Fact("Companies", rom.companies.joinToString(", ")))
-    } else {
-      if (rom.developers.isNotEmpty()) add(Fact("Developer", rom.developers.joinToString(", ")))
-      if (rom.publishers.isNotEmpty()) add(Fact("Publisher", rom.publishers.joinToString(", ")))
+      if (rom.companies.size > 1) add(Fact("Companies", rom.companies.joinToString(", ")))
+    } else if (rom.developers.isNotEmpty()) {
+      add(Fact("Developer", rom.developers.joinToString(", ")))
     }
-    if (rom.genres.isNotEmpty()) add(Fact("Genres", rom.genres.joinToString(", ")))
     rom.playerCount?.let { add(Fact("Players", it)) }
-    if (rom.regions.isNotEmpty()) add(Fact("Regions", rom.regions.joinToString(", ")))
     if (rom.franchises.isNotEmpty()) add(Fact("Series", rom.franchises.joinToString(", ")))
     if (collections.isNotEmpty()) {
       add(Fact("Collections", collections.joinToString(", "), tag = "game:collections"))

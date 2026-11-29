@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -28,7 +27,7 @@ import dev.sargunv.handheld.ui.design.CoverGrid
 import dev.sargunv.handheld.ui.design.CoverTile
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.EmptyState
-import dev.sargunv.handheld.ui.design.HintBar
+import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.TextField
 import dev.sargunv.handheld.ui.focus.FocusScope
@@ -42,7 +41,7 @@ import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.Focused
 import dev.sargunv.handheld.ui.places.ItemMenu
 import dev.sargunv.handheld.ui.places.Screen
-import dev.sargunv.handheld.ui.places.SyncPageHeader
+import dev.sargunv.handheld.ui.places.SyncHintBar
 import dev.sargunv.handheld.ui.places.coverArt
 import dev.sargunv.handheld.ui.places.coverDescription
 import dev.sargunv.handheld.ui.places.coverMark
@@ -92,7 +91,7 @@ internal fun SearchScreen(state: AppState) {
         true
       },
     ) {
-      SyncPageHeader("Search", state)
+      PageHeader("Search")
       val shown = results
       if (shown == null) {
         Spacer(Modifier.weight(1f))
@@ -123,26 +122,32 @@ internal fun SearchScreen(state: AppState) {
               EmptyState("Search by title", detail = "Your library and local games")
             shown.isEmpty() -> EmptyState("No matches", detail = "“${query.trim()}”")
             else ->
-              CoverGrid(Modifier.fillMaxSize().testTag("search:results")) {
-                items(shown, key = { gameTag(it) }) { game ->
-                  val status = statusOf(game, statuses)
-                  val platform = platformName(game, names)
-                  CoverTile(
-                    gameTag(game),
-                    coverArt(game, platform),
-                    Design.metrics.gridCoverHeight,
-                    Modifier.describes(state, Focused.OnGame(game)),
-                    facts = gameFacts(game, platform),
-                    mark = coverMark(game, status),
-                    description = coverDescription(game, status),
-                    onConfirm = { state.navigator.push(Screen.Game(game.key, game.title)) },
-                  )
-                }
+              CoverGrid(
+                shown,
+                key = ::gameTag,
+                art = { coverArt(it, platformName(it, names)) },
+                height = Design.metrics.gridCoverHeight,
+                modifier = Modifier.fillMaxSize().testTag("search:results"),
+              ) { game, aspect ->
+                val status = statusOf(game, statuses)
+                val platform = platformName(game, names)
+                CoverTile(
+                  gameTag(game),
+                  coverArt(game, platform),
+                  Design.metrics.gridCoverHeight,
+                  Modifier.describes(state, Focused.OnGame(game)),
+                  facts = gameFacts(game, platform),
+                  mark = coverMark(game, status),
+                  description = coverDescription(game, status),
+                  onConfirm = { state.navigator.push(Screen.Game(game.key, game.title)) },
+                  aspect = aspect,
+                )
               }
           }
         }
       }
-      HintBar(
+      SyncHintBar(
+        state,
         buildList {
           if (focusedGame != null) {
             add(Hint(Action.Confirm, "Open"))

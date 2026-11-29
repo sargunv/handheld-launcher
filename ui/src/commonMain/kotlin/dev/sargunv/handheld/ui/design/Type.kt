@@ -21,7 +21,7 @@ import org.jetbrains.compose.resources.Font
 enum class TextRole {
   /** A page's name in its header. */
   PageTitle,
-  /** A shelf's or a section's name over its items, quiet. */
+  /** A shelf's name on its front, or a section's over its items, quiet. */
   ShelfTitle,
   /** Running text, such as a summary. */
   Body,
