@@ -259,11 +259,12 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
   /**
    * Saves to or loads from [slot], as [picking] says. Saving over a filled slot asks first. Saving
    * goes back to the main list, which says so; loading resumes the game. A slot [canChoose] refuses
-   * does nothing.
+   * does nothing, and so does any slot while the overwrite question is open, such as one tapped on
+   * the lower screen.
    */
   fun choose(slot: StateSlot) {
     val action = picking ?: return
-    if (busy || !canChoose(slot)) return
+    if (busy || overwriting != null || !canChoose(slot)) return
     if (action == SlotAction.Save && !slot.isEmpty) {
       overwriting = slot
       return
@@ -274,6 +275,7 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
   /** Writes over the slot [overwriting] asked about. */
   fun confirmOverwrite() {
     val slot = overwriting ?: return
+    if (busy) return
     overwriting = null
     run(SlotAction.Save, slot)
   }

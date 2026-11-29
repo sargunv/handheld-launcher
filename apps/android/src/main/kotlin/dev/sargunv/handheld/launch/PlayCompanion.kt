@@ -22,8 +22,11 @@ import dev.sargunv.handheld.ui.play.PlayLowerScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** A game playing in another app, [game] named [title], as the companion shows it. */
-data class CompanionPlay(val game: GameKey, val title: String)
+/**
+ * A game playing in another app, [game] named [title], as the companion shows it, with the emulator
+ * its save syncs under, or null when it doesn't sync.
+ */
+data class CompanionPlay(val game: GameKey, val title: String, val saveEmulator: String?)
 
 /**
  * The companion on the second display while a game plays in another app, for [Plays.companion]: the
@@ -47,7 +50,7 @@ class PlayCompanionActivity : ComponentActivity() {
       Box(Modifier.fillMaxSize().exposeTestTags()) {
         companion.collectAsState().value?.let { play ->
           val record by remember(play.game) { app.data.record(play.game) }.collectAsState(null)
-          PlayLowerScreen(play.title, record)
+          PlayLowerScreen(play.title, record, play.saveEmulator)
         }
       }
     }

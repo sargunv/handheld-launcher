@@ -137,7 +137,7 @@ internal class Plays(
      * returns the notes once the launcher is back in front and [save], unless null, has synced.
      */
     suspend fun standalone(save: GameSave?, launch: suspend () -> Boolean): List<String> {
-      companionPlay.value = CompanionPlay(game, title)
+      companionPlay.value = CompanionPlay(game, title, save?.emulator)
       return startGame(
         start = {
           var started = false

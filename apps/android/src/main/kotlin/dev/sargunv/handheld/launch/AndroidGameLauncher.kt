@@ -175,6 +175,7 @@ internal class AndroidGameLauncher(
           lowerScreenWidthShare = core.lowerScreenWidthShare,
           achievementsConsole = retroAchievementsConsole(platform),
           hardcore = settings.achievements.hardcore,
+          saveEmulator = save?.emulator,
         )
       notes +=
         play.builtIn(save) { activity.startActivity(SessionActivity.intent(activity, launch)) }

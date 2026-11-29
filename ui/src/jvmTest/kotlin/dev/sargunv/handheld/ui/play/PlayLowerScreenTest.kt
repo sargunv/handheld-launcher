@@ -22,6 +22,14 @@ class PlayLowerScreenTest {
       lastPlayed = null,
       saves =
         listOf(
+          // Another emulator's save, checked last, which isn't the one playing.
+          SaveStatus(
+            emulator = "mgba",
+            state = SaveState.ServerNewer,
+            checkedAt = Clock.System.now(),
+            syncedAt = null,
+            origin = SaveOrigin.ThisDevice,
+          ),
           SaveStatus(
             emulator = "gambatte",
             state = SaveState.Synced,
@@ -36,7 +44,7 @@ class PlayLowerScreenTest {
   @Test
   fun aDriftingLabelShowsForHalfAMinuteThenItsBlack() = runComposeUiTest {
     mainClock.autoAdvance = false
-    setContent { PlayLowerScreen("Taiko", record) }
+    setContent { PlayLowerScreen("Taiko", record, "gambatte") }
     mainClock.advanceTimeByFrame()
     onNodeWithText("Tap for manual and saves").assertExists()
     mainClock.advanceTimeBy(31_000)
@@ -48,7 +56,7 @@ class PlayLowerScreenTest {
   @Test
   fun aTapShowsTheSavesUntilItsIdleAgain() = runComposeUiTest {
     mainClock.autoAdvance = false
-    setContent { PlayLowerScreen("Taiko", record) }
+    setContent { PlayLowerScreen("Taiko", record, "gambatte") }
     mainClock.advanceTimeByFrame()
     onNodeWithTag("play:resting").performSemanticsAction(SemanticsActions.OnClick)
     mainClock.advanceTimeByFrame()
@@ -71,7 +79,7 @@ class PlayLowerScreenTest {
         hardcore = false,
         items = listOf(AchievementItem(1, "Mushroom Man", "Grab a mushroom", 1, unlocked = true)),
       )
-    setContent { PlayLowerScreen("Super Mario Land", record, achievements = { set }) }
+    setContent { PlayLowerScreen("Super Mario Land", record, "gambatte", achievements = { set }) }
     mainClock.advanceTimeByFrame()
     onNodeWithTag("play:resting").performSemanticsAction(SemanticsActions.OnClick)
     mainClock.advanceTimeByFrame()

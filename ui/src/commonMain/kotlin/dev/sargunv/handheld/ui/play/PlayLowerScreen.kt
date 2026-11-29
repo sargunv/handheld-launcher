@@ -40,14 +40,16 @@ import kotlinx.coroutines.delay
  * The lower screen while a game plays, in the built-in session or in another app, when the game
  * doesn't use it. It's black: for its first half minute a dim label drifts across it, then it's
  * fully black. A tap wakes it, and a couple of idle minutes put it back to black. Awake, it shows
- * the saves' state, from [record] once it has loaded, and with [achievements], which reads them,
- * the game's achievements. It has no actions, and takes no focus, so the controller stays with the
- * game.
+ * the state of the save of [saveEmulator], the emulator the game plays in, from [record] once it
+ * has loaded, or that the game's save doesn't sync when that's null, and with [achievements], which
+ * reads them, the game's achievements. It has no actions, and takes no focus, so the controller
+ * stays with the game.
  */
 @Composable
 fun PlayLowerScreen(
   title: String,
   record: GameRecord?,
+  saveEmulator: String?,
   modifier: Modifier = Modifier,
   achievements: (suspend () -> GameAchievements)? = null,
 ) {
@@ -67,6 +69,7 @@ fun PlayLowerScreen(
     PlayLowerContent(
       title,
       record,
+      saveEmulator,
       achievements,
       awake = awake,
       labelShows = labelShows,
@@ -84,6 +87,7 @@ fun PlayLowerScreen(
 internal fun PlayLowerContent(
   title: String,
   record: GameRecord?,
+  saveEmulator: String?,
   achievements: (suspend () -> GameAchievements)?,
   awake: Boolean,
   labelShows: Boolean,
@@ -94,6 +98,7 @@ internal fun PlayLowerContent(
     Awake(
       title,
       record,
+      saveEmulator,
       achievements,
       Modifier.pointerInput(Unit) {
         awaitPointerEventScope {
@@ -118,6 +123,7 @@ internal fun PlayLowerContent(
 private fun Awake(
   title: String,
   record: GameRecord?,
+  saveEmulator: String?,
   read: (suspend () -> GameAchievements)?,
   modifier: Modifier,
 ) {
@@ -134,7 +140,7 @@ private fun Awake(
   Column(modifier.fillMaxSize().testTag("play:awake").verticalScroll(rememberScrollState())) {
     LowerPage {
       Text(title, Modifier.semantics { heading() }, role = TextRole.LowerTitle, maxLines = 2)
-      if (record != null) FactList(saveFacts(record, Clock.System.now()))
+      if (record != null) FactList(saveFacts(record, saveEmulator, Clock.System.now()))
       // A game that doesn't take part in RetroAchievements doesn't mention them.
       achievements
         ?.takeIf { it != GameAchievements.Off }
@@ -144,11 +150,15 @@ private fun Awake(
 }
 
 /**
- * The saves' state, as facts: which device's save is playing, how it last synced, and when next.
+ * The state of the save of [emulator], as facts: which device's save is playing, how it last
+ * synced, and when next. The game's other emulators' saves aren't the one playing, so they don't
+ * show.
  */
-internal fun saveFacts(record: GameRecord, now: Instant): List<Fact> {
-  if (!record.savesSync) return listOf(Fact("Saves", "On this device only", "fact:saves"))
-  val save = record.saves.firstOrNull()
+internal fun saveFacts(record: GameRecord, emulator: String?, now: Instant): List<Fact> {
+  if (!record.savesSync || emulator == null) {
+    return listOf(Fact("Saves", "On this device only", "fact:saves"))
+  }
+  val save = record.saves.firstOrNull { it.emulator == emulator }
   val next = Fact("Next sync", "After play", "fact:next")
   if (save == null) return listOf(Fact("Save", "Not on RomM yet", "fact:save"), next)
   val origin =

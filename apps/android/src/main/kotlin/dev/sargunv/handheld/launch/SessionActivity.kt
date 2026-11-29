@@ -93,6 +93,8 @@ data class SessionLaunch(
   val lowerScreenWidthShare: Float?,
   val achievementsConsole: Int?,
   val hardcore: Boolean,
+  /** The emulator the game's save syncs under, or null when it doesn't sync. */
+  val saveEmulator: String? = null,
 )
 
 /**
@@ -248,6 +250,7 @@ class SessionActivity : ComponentActivity() {
           PlayLowerScreen(
             launch.title,
             record,
+            launch.saveEmulator,
             achievements = sessionMenu?.let { it::achievements },
           )
         }
