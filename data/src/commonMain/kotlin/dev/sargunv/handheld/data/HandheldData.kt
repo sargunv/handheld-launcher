@@ -5,9 +5,12 @@ import dev.sargunv.handheld.data.cache.LibraryCache
 import dev.sargunv.handheld.data.downloads.DeviceGames
 import dev.sargunv.handheld.data.downloads.DownloadManager
 import dev.sargunv.handheld.data.downloads.LocalGameState
+import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.downloads.StorageTarget
 import dev.sargunv.handheld.data.downloads.UploadManager
+import dev.sargunv.handheld.data.library.CoverAspects
 import dev.sargunv.handheld.data.library.GameRecord
+import dev.sargunv.handheld.data.library.GameRecords
 import dev.sargunv.handheld.data.library.LibrarySearch
 import dev.sargunv.handheld.data.library.LibraryShelves
 import dev.sargunv.handheld.data.library.PlayLog
@@ -22,6 +25,7 @@ import dev.sargunv.handheld.data.settings.SettingsStore
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.PerGameState
+import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.domain.saves.BuiltInSaves
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
@@ -34,6 +38,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -49,7 +54,8 @@ import kotlinx.coroutines.launch
  * @param credentials where the RomM sign-in is kept.
  * @param dataDir where the download queue, the content scan's cache, the play log, save sync's
  *   records and the built-in session's saves go.
- * @param cacheDir where save sync stages the saves it downloads, and the manuals read are kept.
+ * @param cacheDir where save sync stages the saves it downloads, and the manuals read and the
+ *   covers' shapes are kept.
  * @param settingsFile where the settings are kept.
  * @param storage lists the mounted storage targets, the device's own first.
  * @param canWrite whether the app may write to the storage targets now.
@@ -95,17 +101,70 @@ class HandheldData(
   /** When each game was last played on this device. */
   val plays = PlayLog(File(dataDir, "plays.json"), scope)
 
+  /** The shape of each cover's art, as it was when it last loaded. */
+  val coverAspects = CoverAspects(File(cacheDir, "cover-aspects.json"), scope)
+
   /** Finds games by title, offline. */
   val search = LibrarySearch(library, games.localGames())
 
-  /** The platforms and collections with games, with their counts. */
-  val shelves = LibraryShelves(library, downloads.statuses(), games.localGames())
+  /**
+   * The signed-in account's save sync, or null while signed out. There's one for each account, so
+   * its syncs run one at a time.
+   */
+  val saveSync: StateFlow<SaveSync?> =
+    romm.state
+      .map { account ->
+        (account as? RommAccount)?.let {
+          SaveSync(
+            it.client,
+            it.saveRecords,
+            it.saveHistory,
+            File(cacheDir, "save-staging"),
+            deviceId = it.credentials.deviceId,
+          )
+        }
+      }
+      .stateIn(scope, SharingStarted.Eagerly, null)
+
+  // What the screens share, kept hot: each is read once in [scope] and kept up to date for as long
+  // as it runs, so a screen that shows later starts from its current value, not from a query, and
+  // a focused item is described from memory. Each is null until it's first been read.
 
   /**
-   * The games played most recently, on this device or as the server last said of any device, the
-   * latest first, local games included.
+   * The library's games that are on the device or in the queue, by ROM id, as
+   * [DownloadManager.statuses] says. A game missing here is only on the server.
    */
-  fun recentlyPlayed(limit: Int): Flow<List<LibraryGame>> =
+  val statuses: StateFlow<Map<Long, RomStatus>?> =
+    downloads.statuses().stateIn(scope, SharingStarted.Eagerly, null)
+
+  /** Each platform's name by its id, as the library last synced them. */
+  val platformNames: StateFlow<Map<Long, String>?> =
+    library
+      .platforms()
+      .map { platforms -> platforms.associate { it.id to it.name } }
+      .distinctUntilChanged()
+      .stateIn(scope, SharingStarted.Eagerly, null)
+
+  /** The platforms and collections with games, with their counts. */
+  val shelves = LibraryShelves(library, statuses.filterNotNull(), games.localGames(), scope)
+
+  /** The player's record with every game, which a game's description looks its own up in. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  val records: StateFlow<GameRecords?> =
+    combine(
+        library.lastPlayed(),
+        plays.lastPlayed,
+        saveSync.flatMapLatest { it?.statuses() ?: flowOf(emptyMap()) },
+        ::GameRecords,
+      )
+      .distinctUntilChanged()
+      .stateIn(scope, SharingStarted.Eagerly, null)
+
+  /**
+   * The [RECENT_GAMES] games played most recently, on this device or as the server last said of any
+   * device, the latest first, local games included.
+   */
+  val recentlyPlayed: StateFlow<List<LibraryGame>?> =
     combine(
         library.lastPlayed(),
         plays.lastPlayed,
@@ -117,25 +176,18 @@ class HandheldData(
         val ordered = times.entries.sortedByDescending { it.value }.map { it.key }
         val roms =
           library.roms(ordered.mapNotNull { (it as? GameKey.Romm)?.romId }).associateBy { it.key }
-        ordered.mapNotNull { roms[it] ?: localByKey[it] }.take(limit)
+        ordered.mapNotNull { roms[it] ?: localByKey[it] }.take(RECENT_GAMES)
       }
       .distinctUntilChanged()
+      .stateIn(scope, SharingStarted.Eagerly, null)
+
+  /** The [RECENT_GAMES] games the server added most recently, the latest first. */
+  val recentlyAdded: StateFlow<List<Rom>?> =
+    library.recentlyAdded(RECENT_GAMES).stateIn(scope, SharingStarted.Eagerly, null)
 
   /** The player's record with [game]: when it was last played, and its saves' state. */
-  @OptIn(ExperimentalCoroutinesApi::class)
   fun record(game: GameKey): Flow<GameRecord> =
-    when (game) {
-      is GameKey.Romm ->
-        combine(
-          library.lastPlayed(game.romId),
-          plays.lastPlayed(game),
-          saveSync.flatMapLatest { it?.statuses(game.romId) ?: flowOf(emptyList()) },
-        ) { server, device, saves ->
-          GameRecord(latest(server, device), saves, savesSync = true)
-        }
-      is GameKey.Local ->
-        plays.lastPlayed(game).map { GameRecord(it, emptyList(), savesSync = false) }
-    }.distinctUntilChanged()
+    records.filterNotNull().map { it[game] }.distinctUntilChanged()
 
   /**
    * Signs out of the server, and stops an upload that's sending. Unless [keepQueue], the downloads
@@ -161,25 +213,6 @@ class HandheldData(
         (games.localGame(key.path).first { it != null } as? LocalGameState.Local)?.game
     }
 
-  /**
-   * The signed-in account's save sync, or null while signed out. There's one for each account, so
-   * its syncs run one at a time.
-   */
-  val saveSync: StateFlow<SaveSync?> =
-    romm.state
-      .map { account ->
-        (account as? RommAccount)?.let {
-          SaveSync(
-            it.client,
-            it.saveRecords,
-            it.saveHistory,
-            File(cacheDir, "save-staging"),
-            deviceId = it.credentials.deviceId,
-          )
-        }
-      }
-      .stateIn(scope, SharingStarted.Eagerly, null)
-
   /** The built-in session's save folders, with the signed-in account's save history. */
   val builtInSaveFolders =
     BuiltInSaveFolders(BuiltInSaves(File(dataDir, "saves").path)) {
@@ -200,4 +233,9 @@ class HandheldData(
       ),
       scope,
     )
+
+  companion object {
+    /** How many games [recentlyPlayed] and [recentlyAdded] hold, which is a shelf's worth. */
+    const val RECENT_GAMES = 20
+  }
 }

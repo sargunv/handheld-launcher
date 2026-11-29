@@ -89,17 +89,19 @@ internal fun rememberOpenWithChoices(
         }
       }
       .collectAsState(null)
-  return platforms?.let { among ->
-    among.map { platform ->
-      val label = if (among.size == 1) "Open with" else "Open ${platform.name} games with"
-      OpenWithChoice(
-        label,
-        OpenWithScope.Collection(collection.launchId, platform.slug),
-        platform.name,
-      )
-    }
-  }
+  return platforms?.let { openWithChoices(collection, it) }
 }
+
+/** Open with for [collection]'s games on each platform [among] them. */
+internal fun openWithChoices(collection: Collection, among: List<Platform>) =
+  among.map { platform ->
+    val label = if (among.size == 1) "Open with" else "Open ${platform.name} games with"
+    OpenWithChoice(
+      label,
+      OpenWithScope.Collection(collection.launchId, platform.slug),
+      platform.name,
+    )
+  }
 
 /** A menu of Open with [choices] for the games of [title], a platform or a collection. */
 @Composable

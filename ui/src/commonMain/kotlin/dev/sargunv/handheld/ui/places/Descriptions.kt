@@ -12,8 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -21,15 +20,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.settings.LibraryTab
-import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
-import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.domain.Rom
-import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverMosaic
+import dev.sargunv.handheld.ui.design.CoverSlot
 import dev.sargunv.handheld.ui.design.CoverStrip
 import dev.sargunv.handheld.ui.design.Design
+import dev.sargunv.handheld.ui.design.PlaceholderText
+import dev.sargunv.handheld.ui.design.PlaceholderTouchButton
 import dev.sargunv.handheld.ui.design.PlatformTone
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
@@ -39,28 +38,28 @@ import dev.sargunv.handheld.ui.downloads.downloadFailedLabel
 import dev.sargunv.handheld.ui.library.LibraryShelf
 import dev.sargunv.handheld.ui.library.OpenedFrom
 import dev.sargunv.handheld.ui.library.progress
-import dev.sargunv.handheld.ui.library.statusOf
 import kotlin.time.Clock
-import kotlinx.coroutines.flow.flowOf
 
 // The lower screen's descriptions of the focused item, which Home and the Library share. Each
 // fills the lower screen's page, inside its LowerPage, and its touch buttons sit at the bottom.
-
-/** How many covers a platform's strip or a collection's mosaic draws from. */
-private const val DESCRIPTION_COVERS = 18
+// Each draws a Description, which is all of one item, keyed by that item, so nothing of the last
+// item, such as its cover's image, carries over. A part not read yet holds its place.
 
 /**
- * The lower screen's description of [focused], as on Home: a game, a platform or a collection, with
- * its touch shortcuts. It draws nothing for anything else, or nothing focused.
+ * The lower screen's [description] of the focused item: a game, a platform or a collection, with
+ * its touch shortcuts. It draws nothing for [Description.None].
  */
 @Composable
-fun FocusedDescription(state: AppState, focused: Focused?) {
-  when (focused) {
-    is Focused.OnGame -> FocusedGame(state, focused.game)
-    is Focused.OnPlatform -> FocusedPlatform(state, focused.platform)
-    is Focused.OnCollection -> FocusedCollection(state, focused.collection)
-    is Focused.OnComponent,
-    null -> Unit
+fun Description(state: AppState, description: Description) {
+  when (description) {
+    is Description.OfGame -> key(description.game.key) { GameDescription(state, description) }
+    is Description.OfPlatform ->
+      key(description.platform.id) { PlatformDescription(state, description) }
+    is Description.OfCollection ->
+      key(description.collection.kind, description.collection.id) {
+        CollectionDescription(state, description)
+      }
+    Description.None -> Unit
   }
 }
 
@@ -70,30 +69,19 @@ fun FocusedDescription(state: AppState, focused: Focused?) {
  * or Download it and to its Game page.
  */
 @Composable
-fun FocusedGame(
+fun GameDescription(
   state: AppState,
-  game: LibraryGame,
+  description: Description.OfGame,
   adds: @Composable ColumnScope.() -> Unit = {},
 ) {
-  val names = rememberPlatformNames(state)
-  val platform = platformName(game, names)
-  val status by
-    remember(game) {
-        when (game) {
-          is Rom -> state.data.downloads.status(game)
-          is LocalGame -> flowOf(RomStatus.OnDevice(game.path))
-        }
-      }
-      .collectAsState(null)
-  val record by remember(game.key) { state.data.record(game.key) }.collectAsState(null)
+  val (game, platform, status, record) = description
   val now = remember(record) { Clock.System.now() }
-  val shown = status ?: statusOf(game, emptyMap())
   Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.l)) {
     Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
-      Cover(
+      CoverSlot(
         coverArt(game, platform, large = true),
         Design.metrics.lowerCoverHeight,
-        mark = coverMark(game, shown),
+        mark = status?.let { coverMark(game, it) },
       )
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s)) {
         Text(game.title, Modifier.semantics { heading() }, role = TextRole.LowerTitle, maxLines = 3)
@@ -102,8 +90,10 @@ fun FocusedGame(
           if (game is LocalGame) Modifier.testTag("game:not-on-server") else Modifier,
           role = TextRole.Facts,
         )
-        Text(statusLabel(shown), role = TextRole.Facts)
-        record?.let { Text(recordLine(it, now), role = TextRole.Facts) }
+        if (status != null) Text(statusLabel(status), role = TextRole.Facts)
+        else PlaceholderText(TextRole.Facts)
+        if (record != null) Text(recordLine(record, now), role = TextRole.Facts)
+        else PlaceholderText(TextRole.Facts)
       }
     }
     // The full summary, which touch scrolls when it runs long.
@@ -112,16 +102,18 @@ fun FocusedGame(
     }
     adds()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-      val primary = touchPrimary(game, status)
-      if (primary != null) {
-        val (label, action) = primary
-        TouchButton(
-          label,
-          { action(state) },
-          Modifier.weight(1f),
-          primary = true,
-          tag = "touch:primary",
-        )
+      if (status == null) {
+        PlaceholderTouchButton(Modifier.weight(1f))
+      } else {
+        touchPrimary(game, status)?.let { (label, action) ->
+          TouchButton(
+            label,
+            { action(state) },
+            Modifier.weight(1f),
+            primary = true,
+            tag = "touch:primary",
+          )
+        }
       }
       TouchButton(
         "Game page",
@@ -148,7 +140,7 @@ private fun statusLabel(status: RomStatus): String =
 /** The touch shortcut that gets or plays [game] for its [status], or null while it's on its way. */
 private fun touchPrimary(
   game: LibraryGame,
-  status: RomStatus?,
+  status: RomStatus,
 ): Pair<String, (AppState) -> Unit>? =
   when (status) {
     is RomStatus.OnDevice ->
@@ -160,8 +152,7 @@ private fun touchPrimary(
         "Retry download" to { state -> state.data.downloads.retry(rom.id) }
       }
     RomStatus.Queued,
-    is RomStatus.Downloading,
-    null -> null
+    is RomStatus.Downloading -> null
   }
 
 /**
@@ -170,20 +161,13 @@ private fun touchPrimary(
  * to choose the app they open in.
  */
 @Composable
-fun FocusedPlatform(state: AppState, platform: Platform) {
+fun PlatformDescription(state: AppState, description: Description.OfPlatform) {
+  val platform = description.platform
+  val counts = description.shelf
   PlatformTone(platform.slug)
-  val shelves by
-    remember(state.data.shelves) { state.data.shelves.platforms() }.collectAsState(null)
-  val counts = shelves?.find { it.platform.id == platform.id }
-  val library = state.data.library
-  val covers by
-    remember(library, platform.id) {
-        library.recentlyAddedOnPlatform(platform.id, DESCRIPTION_COVERS)
-      }
-      .collectAsState(emptyList())
   Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.l)) {
     ShelfHeading(platform.name, counts?.games, counts?.onDevice)
-    CoverStrip(covers.map { coverArt(it, platform.name) }, Design.metrics.shelfCoverHeight)
+    CoverStrip(description.covers, Design.metrics.shelfCoverHeight)
     Spacer(Modifier.weight(1f))
     ShelfTouchButtons(
       state,
@@ -201,26 +185,16 @@ fun FocusedPlatform(state: AppState, platform: Platform) {
  * choose the app they open in, for each platform among them.
  */
 @Composable
-fun FocusedCollection(state: AppState, collection: Collection) {
-  val shelves by
-    remember(state.data.shelves) { state.data.shelves.collections() }.collectAsState(null)
-  val counts = shelves?.find {
-    it.collection.kind == collection.kind && it.collection.id == collection.id
-  }
-  val library = state.data.library
-  val covers by
-    remember(library, collection.kind, collection.id) {
-        library.recentlyAddedInCollection(collection.kind, collection.id, DESCRIPTION_COVERS)
-      }
-      .collectAsState(emptyList())
-  val names = rememberPlatformNames(state)
+fun CollectionDescription(state: AppState, description: Description.OfCollection) {
+  val collection = description.collection
+  val counts = description.shelf
   Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.l)) {
     ShelfHeading(collection.name, counts?.games ?: collection.romCount, counts?.onDevice)
     if (collection.description.isNotBlank()) {
       Text(collection.description, role = TextRole.Body, maxLines = 2)
     }
     CoverMosaic(
-      covers.map { coverArt(it, platformName(it, names)) },
+      description.covers,
       Design.metrics.mosaicCoverHeight,
       Modifier.weight(1f),
       rows = 3,
@@ -230,7 +204,7 @@ fun FocusedCollection(state: AppState, collection: Collection) {
       openTab = LibraryTab.Collections,
       shelfKey = LibraryShelf.OfCollection(collection).key,
       title = collection.name,
-      choices = rememberOpenWithChoices(state, collection),
+      choices = counts?.let { openWithChoices(collection, it.platforms) },
     )
   }
 }
@@ -240,8 +214,11 @@ fun FocusedCollection(state: AppState, collection: Collection) {
 private fun ShelfHeading(title: String, games: Int?, onDevice: Int?) {
   Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
     Text(title, Modifier.semantics { heading() }, role = TextRole.LowerTitle, maxLines = 2)
-    val facts = listOfNotNull(games?.let(::gameCount), onDevice?.let(::onDeviceCount))
-    if (facts.isNotEmpty()) Text(facts.joinToString(" · "), role = TextRole.Facts)
+    if (games != null && onDevice != null) {
+      Text("${gameCount(games)} · ${onDeviceCount(onDevice)}", role = TextRole.Facts)
+    } else {
+      PlaceholderText(TextRole.Facts)
+    }
   }
 }
 

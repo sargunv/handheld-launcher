@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -269,6 +270,19 @@ fun PlaceholderLine(width: Dp, modifier: Modifier = Modifier) {
   Box(
     modifier.size(width, Space.m).background(Design.colors.line.copy(alpha = 0.6f), Shapes.pill),
   )
+}
+
+/**
+ * A quiet stand-in for a line of text in [role] that isn't known yet: as high as the line, so the
+ * line takes its place without moving what's under it.
+ */
+@Composable
+fun PlaceholderText(role: TextRole, modifier: Modifier = Modifier, width: Dp = 160.dp) {
+  Box(modifier.clearAndSetSemantics {}, contentAlignment = Alignment.CenterStart) {
+    // An empty line of the role's, for its height.
+    Text(" ", role = role, maxLines = 1)
+    PlaceholderLine(width)
+  }
 }
 
 /**

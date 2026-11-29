@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.romm.SyncStatus
@@ -47,7 +48,6 @@ import dev.sargunv.handheld.ui.places.Focused
 import dev.sargunv.handheld.ui.places.NOT_ON_SERVER
 import dev.sargunv.handheld.ui.places.Place
 import dev.sargunv.handheld.ui.places.Screen
-import dev.sargunv.handheld.ui.places.describes
 import dev.sargunv.handheld.ui.places.where
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -136,8 +136,7 @@ internal fun GameGridPane(
   // The options sort and filter, which a grid with no games at all has no use for.
   val hasOptions = !grid?.games.isNullOrEmpty()
   // The game the hints are for: the focused one, while the grid shows it.
-  val focusedGame =
-    (state.focused as? Focused.OnGame)?.game?.takeIf { grid?.shown?.contains(it) == true }
+  val focusedGame = (view.focused as? Focused.OnGame)?.game
 
   Box(
     Modifier.fillMaxSize().onAction { action ->
@@ -242,7 +241,7 @@ private fun GameGrid(state: AppState, games: GridGames, onMenu: (LibraryGame) ->
         key = gameTag(game),
         art = coverArt(game, games.platforms[game.platformId]),
         height = height,
-        modifier = Modifier.describes(state, Focused.OnGame(game)),
+        modifier = Modifier.onFocusChanged { if (it.isFocused) view.focusGame(game.key) },
         facts = gameFacts(game, games.platforms[game.platformId]),
         mark = coverMark(game, status),
         description =

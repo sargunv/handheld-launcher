@@ -42,14 +42,19 @@ class ShelvesTest {
 
   @Test
   fun countsACollectionsGamesAndLeavesOutEmptyOnes() {
+    val gba = Platform(1, PlatformSlug("gba"), "gba", "Game Boy Advance", 2)
+    val snes = Platform(2, PlatformSlug("snes"), "snes", "Super Nintendo", 1)
+    val n64 = Platform(3, PlatformSlug("n64"), "n64", "Nintendo 64", 0)
     val favorites = Collection(CollectionKind.Regular, 1, "Favorites", "", 3, isFavorite = true)
     val empty = Collection(CollectionKind.Smart, 1, "Empty", "", 0, isFavorite = false)
 
     assertEquals(
-      listOf(CollectionShelf(favorites, games = 3, onDevice = 2)),
+      listOf(CollectionShelf(favorites, games = 3, onDevice = 2, platforms = listOf(gba, snes))),
       collectionShelves(
         listOf(favorites, empty),
         members = mapOf((CollectionKind.Regular to 1L) to setOf(1L, 2L, 3L)),
+        platforms = listOf(gba, snes, n64),
+        romPlatforms = mapOf(1L to 1L, 2L to 1L, 3L to 2L),
         statuses = statuses,
       ),
     )

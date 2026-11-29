@@ -1,16 +1,21 @@
 package dev.sargunv.handheld.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import coil3.compose.setSingletonImageLoaderFactory
 import dev.sargunv.handheld.data.HandheldData
+import dev.sargunv.handheld.ui.design.CoverShapes
 import dev.sargunv.handheld.ui.design.DesignScreen
+import dev.sargunv.handheld.ui.design.LocalCoverShapes
 import dev.sargunv.handheld.ui.design.coverImageLoader
 import dev.sargunv.handheld.ui.dualscreen.DualScreen
 import dev.sargunv.handheld.ui.dualscreen.DualScreenLayout
@@ -31,6 +36,7 @@ import dev.sargunv.handheld.ui.places.signedIn
 import dev.sargunv.handheld.ui.signin.SignInPrimary
 import dev.sargunv.handheld.ui.signin.SignInSecondary
 import java.io.File
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
@@ -72,7 +78,13 @@ fun App(
 ) {
   setSingletonImageLoaderFactory { context -> coverImageLoader(context, coverCacheDir) }
   val settings by data.settings.settings.collectAsState()
-  val state = remember(data, platform) { AppState(data, platform) }
+  // The screens' holders work on the composition's dispatcher: the UI's.
+  val effects = rememberCoroutineScope()
+  val state =
+    remember(data, platform) {
+      AppState(data, platform, effects.coroutineContext.minusKey(Job))
+    }
+  DisposableEffect(state) { onDispose { state.navigator.clear() } }
   val signedIn = data.romm.state.collectAsState().value.signedIn
   LaunchedEffect(openRequests, state) {
     openRequests.collectLatest { target ->
@@ -88,31 +100,44 @@ fun App(
     }
   }
   var mainMenuOpen by remember { mutableStateOf(false) }
-  val primary: @Composable () -> Unit = {
-    DesignScreen(
-      Modifier.onAction { action ->
-        if (action == Action.MainMenu && signedIn != null) {
-          mainMenuOpen = true
-          true
-        } else {
-          false
-        }
-      },
-    ) {
-      when (signedIn) {
-        null -> Unit
-        false -> SignInPrimary(state)
-        true -> MainPrimary(state)
+  // Covers keep their art's shapes in the data, so they outlive the window.
+  val coverShapes =
+    remember(data) {
+      object : CoverShapes {
+        override fun get(url: String) = data.coverAspects[url]
+
+        override fun record(url: String, aspect: Float) = data.coverAspects.record(url, aspect)
       }
-      if (mainMenuOpen) MainMenu(state, onDismissRequest = { mainMenuOpen = false })
+    }
+  val primary: @Composable () -> Unit = {
+    CompositionLocalProvider(LocalCoverShapes provides coverShapes) {
+      DesignScreen(
+        Modifier.onAction { action ->
+          if (action == Action.MainMenu && signedIn != null) {
+            mainMenuOpen = true
+            true
+          } else {
+            false
+          }
+        },
+      ) {
+        when (signedIn) {
+          null -> Unit
+          false -> SignInPrimary(state)
+          true -> MainPrimary(state)
+        }
+        if (mainMenuOpen) MainMenu(state, onDismissRequest = { mainMenuOpen = false })
+      }
     }
   }
   val secondary: @Composable () -> Unit = {
-    DesignScreen {
-      when (signedIn) {
-        null -> Unit
-        false -> SignInSecondary(state)
-        true -> MainSecondary(state)
+    CompositionLocalProvider(LocalCoverShapes provides coverShapes) {
+      DesignScreen {
+        when (signedIn) {
+          null -> Unit
+          false -> SignInSecondary(state)
+          true -> MainSecondary(state)
+        }
       }
     }
   }

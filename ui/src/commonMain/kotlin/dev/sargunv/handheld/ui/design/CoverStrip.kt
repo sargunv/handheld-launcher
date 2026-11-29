@@ -2,6 +2,7 @@ package dev.sargunv.handheld.ui.design
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
@@ -33,7 +34,8 @@ fun CoverMosaic(covers: List<CoverArt>, height: Dp, modifier: Modifier = Modifie
 @Composable
 private fun CoverRows(covers: List<CoverArt>, height: Dp, rows: Int, modifier: Modifier) {
   Layout(
-    content = { for (art in covers) Cover(art, height) },
+    // Keyed by art, so a cover never starts from another's loaded image.
+    content = { for (art in covers) key(art) { Cover(art, height) } },
     modifier = modifier.fillMaxWidth().clearAndSetSemantics {},
   ) { measurables, constraints ->
     val gap = Space.s.roundToPx()

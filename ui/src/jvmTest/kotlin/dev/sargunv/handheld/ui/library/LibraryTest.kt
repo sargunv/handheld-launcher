@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -410,7 +411,8 @@ class LibraryTest {
     press(listOf(Key.ButtonSelect, Key.DirectionDown, Key.ButtonA, Key.ButtonB))
     awaitText("None on this device")
     onNodeWithTag("hint:Confirm").assertDoesNotExist()
-    onNodeWithText("Alpha").assertDoesNotExist()
+    // The lower screen goes on to the platform once focus has rested.
+    waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isEmpty() }
     // The options are still there, to filter back.
     onNodeWithTag("hint:Options").assertExists()
   }
