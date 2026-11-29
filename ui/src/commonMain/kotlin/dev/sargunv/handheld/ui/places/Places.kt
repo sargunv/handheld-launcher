@@ -1,17 +1,13 @@
 package dev.sargunv.handheld.ui.places
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -19,24 +15,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.navigation3.runtime.NavEntry
 import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
-import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.about.AboutScreen
 import dev.sargunv.handheld.ui.about.AboutSecondary
 import dev.sargunv.handheld.ui.about.LicenceScreen
-import dev.sargunv.handheld.ui.design.Button
-import dev.sargunv.handheld.ui.design.Cover
-import dev.sargunv.handheld.ui.design.CoverArt
-import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.LowerPage
-import dev.sargunv.handheld.ui.design.Space
-import dev.sargunv.handheld.ui.design.Text
-import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.downloads.DownloadsPlace
 import dev.sargunv.handheld.ui.downloads.DownloadsSecondary
 import dev.sargunv.handheld.ui.game.DetailsScreen
@@ -52,7 +38,6 @@ import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.library.LibraryPlace
 import dev.sargunv.handheld.ui.library.LibrarySecondary
 import dev.sargunv.handheld.ui.library.progress
-import dev.sargunv.handheld.ui.library.statusOf
 import dev.sargunv.handheld.ui.manual.ManualScreen
 import dev.sargunv.handheld.ui.manual.ManualSecondary
 import dev.sargunv.handheld.ui.navigation.BackHandler
@@ -166,49 +151,6 @@ private suspend fun AppState.followAdoptions() {
     .collect()
 }
 
-/**
- * The lower screen's description of a shelf of games: its [title], how many [games] it holds and
- * how many are [onDevice] when that's known, and what it's [about].
- */
-@Composable
-internal fun ShelfDescription(title: String, games: Int, onDevice: Int?, about: String?) {
-  Text(title, Modifier.semantics { heading() }, role = TextRole.LowerTitle)
-  Text(
-    listOfNotNull(gameCount(games), onDevice?.let(::onDeviceCount)).joinToString(" · "),
-    role = TextRole.Facts,
-  )
-  if (!about.isNullOrBlank()) Text(about, role = TextRole.Body)
-}
-
-/** The lower screen's description of a game. */
-@Composable
-internal fun GameDescription(state: AppState, game: LibraryGame) {
-  val library = state.data.library
-  val platforms by remember(library) { library.platforms() }.collectAsState(emptyList())
-  val statuses by
-    remember(state.data.downloads) { state.data.downloads.statuses() }.collectAsState(emptyMap())
-  val platform = platforms.find { it.id == game.platformId }?.name ?: game.platformSlug.value
-  Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
-    Cover(
-      CoverArt(
-        game.title,
-        game.platformSlug,
-        platform,
-        (game as? Rom)?.let { it.coverLargeUrl ?: it.coverSmallUrl },
-      ),
-      height = Design.metrics.lowerCoverHeight,
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-      Text(game.title, Modifier.semantics { heading() }, role = TextRole.LowerTitle)
-      Text(platform, role = TextRole.Facts)
-      Text(statusOf(game, statuses).where, role = TextRole.Facts)
-      if (game is LocalGame) {
-        Text(NOT_ON_SERVER, Modifier.testTag("game:not-on-server"), role = TextRole.Facts)
-      }
-    }
-  }
-}
-
 private fun homeKey(start: Int) = "${Place.Home.name}:$start"
 
 /** What a local game is marked with, wherever it shows. */
@@ -272,20 +214,4 @@ private fun PlacesScreen(state: AppState, places: SaveableStateHolder, homeKey: 
 @Composable
 internal fun PlaceHeader(place: Place, state: AppState) {
   SyncPageHeader(place.title, state, titleModifier = Modifier.testTag("place:${place.name}"))
-}
-
-/**
- * A button in a menu.
- *
- * @param enabled whether pressing it does something now. Accessibility services say when it
- *   doesn't; it still takes focus.
- */
-@Composable
-internal fun MenuButton(
-  key: String,
-  label: String,
-  enabled: Boolean = true,
-  onConfirm: () -> Unit,
-) {
-  Button(key, label, onConfirm, enabled = enabled)
 }
