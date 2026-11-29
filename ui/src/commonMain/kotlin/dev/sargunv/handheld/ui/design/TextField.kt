@@ -41,6 +41,8 @@ import dev.sargunv.handheld.ui.input.Action
  * @param label names the field, above it and to accessibility services.
  * @param placeholder shows in the empty field, such as an example of what goes in it.
  * @param secure hides what's typed, for secrets.
+ * @param editOnStart starts editing as soon as the field first takes focus, as a search's field
+ *   does, so the player can type straight away.
  */
 @Composable
 fun TextField(
@@ -52,8 +54,11 @@ fun TextField(
   onSubmit: () -> Unit,
   modifier: Modifier = Modifier,
   secure: Boolean = false,
+  editOnStart: Boolean = false,
 ) {
   var editing by remember { mutableStateOf(false) }
+  // Waits for the field to take focus, so the screen putting focus on it doesn't end the editing.
+  var startPending by remember { mutableStateOf(editOnStart) }
   val itemRequester = remember { FocusRequester() }
   val fieldRequester = remember { FocusRequester() }
   fun stopEditing() {
@@ -77,6 +82,12 @@ fun TextField(
     Box(
       Modifier.fillMaxWidth()
         .focusRequester(itemRequester)
+        .onFocusChanged {
+          if (it.isFocused && startPending) {
+            startPending = false
+            editing = true
+          }
+        }
         .focusItem(
           key,
           lift = Lift.Button,

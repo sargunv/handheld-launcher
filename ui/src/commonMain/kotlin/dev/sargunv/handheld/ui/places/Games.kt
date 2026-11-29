@@ -1,0 +1,85 @@
+package dev.sargunv.handheld.ui.places
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import dev.sargunv.handheld.data.downloads.RomStatus
+import dev.sargunv.handheld.data.library.GameRecord
+import dev.sargunv.handheld.data.saves.SaveState
+import dev.sargunv.handheld.domain.LibraryGame
+import dev.sargunv.handheld.domain.LocalGame
+import dev.sargunv.handheld.domain.Rom
+import dev.sargunv.handheld.ui.design.CoverArt
+import dev.sargunv.handheld.ui.design.CoverMark
+import dev.sargunv.handheld.ui.labelled
+import dev.sargunv.handheld.ui.library.progress
+import dev.sargunv.handheld.ui.saves.ago
+import kotlin.time.Instant
+
+/** Each platform's name by its id, as the library last synced them. */
+@Composable
+internal fun rememberPlatformNames(state: AppState): Map<Long, String> {
+  val library = state.data.library
+  val platforms by remember(library) { library.platforms() }.collectAsState(emptyList())
+  return remember(platforms) { platforms.associate { it.id to it.name } }
+}
+
+/** [game]'s platform's name from [names], or its slug while the platforms aren't known. */
+internal fun platformName(game: LibraryGame, names: Map<Long, String>): String =
+  names[game.platformId] ?: game.platformSlug.value
+
+/** What [game]'s cover shows: its art, the [large] size when it's drawn big, or a made cover. */
+internal fun coverArt(game: LibraryGame, platformName: String, large: Boolean = false) =
+  CoverArt(
+    game.title,
+    game.platformSlug,
+    platformName,
+    (game as? Rom)?.let { if (large) it.coverLargeUrl ?: it.coverSmallUrl else it.coverSmallUrl },
+  )
+
+/** The mark [game]'s cover shows for its [status]: on the device, on its way, or failed. */
+internal fun coverMark(game: LibraryGame, status: RomStatus): CoverMark? =
+  when {
+    game is LocalGame -> CoverMark.NotOnServer
+    status is RomStatus.OnDevice -> CoverMark.OnDevice
+    status is RomStatus.Queued -> CoverMark.Queued
+    status is RomStatus.Downloading -> CoverMark.Downloading(status.progress)
+    status is RomStatus.Failed -> CoverMark.Failed
+    else -> null
+  }
+
+/**
+ * [game]'s facts, most important first: its platform, its release year and up to [genres] genres,
+ * as in "PlayStation 2 · 2001 · Platformer". A local game has its platform and that it isn't on the
+ * server.
+ */
+internal fun gameFacts(game: LibraryGame, platformName: String, genres: Int = 2): String =
+  when (game) {
+    // An ISO instant starts with its year.
+    is Rom ->
+      (listOfNotNull(platformName, game.releaseDate?.toString()?.take(4)) +
+        game.genres.take(genres))
+    is LocalGame -> listOf(platformName, NOT_ON_SERVER)
+  }.joinToString(" · ")
+
+/**
+ * The player's [record] with a game as [now] sees it: when it was last played, and its saves'
+ * state, as in "Played 2 days ago · Saves synced".
+ */
+internal fun recordLine(record: GameRecord, now: Instant): String {
+  val played = record.lastPlayed?.let { "Played ${ago(it, now)}" } ?: "Never played"
+  val latest = record.saves.firstOrNull()?.state
+  val saves =
+    when {
+      !record.savesSync -> "Saves on this device only"
+      latest == null -> "No saves"
+      latest == SaveState.Synced -> "Saves synced"
+      latest == SaveState.ServerNewer -> "Newer save on RomM"
+      latest == SaveState.Conflict -> "Save conflict"
+      latest == SaveState.NoFolder -> "Save on RomM only"
+      latest is SaveState.NotSynced -> labelled("Saves not synced", latest.reason)
+      else -> null
+    }
+  return listOfNotNull(played, saves).joinToString(" · ")
+}

@@ -53,7 +53,7 @@ class OpenRequestTest {
     awaitTag("primary")
     onNodeWithText("Game 2").assert(isHeading())
     press(Key.ButtonB)
-    awaitTag("continue:1")
+    awaitTag("RecentlyPlayed:1")
   }
 
   @Test

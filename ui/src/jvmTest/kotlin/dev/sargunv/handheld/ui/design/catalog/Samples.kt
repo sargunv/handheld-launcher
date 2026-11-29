@@ -121,7 +121,7 @@ internal val FZeroGx = FakeGame(4490, "F-Zero GX", "ngc", NGC, 2003, "Racing", "
 private val BeyondGoodAndEvil =
   FakeGame(4502, "Beyond Good & Evil", "ngc", NGC, 2003, "Adventure", "ngc-4502")
 
-private val RecentlyPlayed =
+internal val RecentlyPlayed =
   listOf(
     FakeGame(5160, "Dragon Quest VIII", "ps2", PS2, 2004, "Role-playing", "ps2-5160"),
     FZeroGx,

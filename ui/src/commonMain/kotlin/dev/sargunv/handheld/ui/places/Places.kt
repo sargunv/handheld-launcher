@@ -115,20 +115,14 @@ fun MainSecondary(state: AppState) {
       is Screen.OpenWith -> OpenWithSecondary(state, screen)
       Screen.About -> AboutSecondary(state)
       is Screen.Licence -> AboutSecondary(state, screen.componentId)
-      Screen.Search -> Unit
-      Screen.Places -> {
-        val focused = state.focused
-        when {
-          state.place == Place.Downloads -> DownloadsSecondary(state)
-          state.place == Place.Library -> LibrarySecondary(state)
-          state.place == Place.Settings -> SettingsSecondary(state)
-          focused is Focused.OnGame -> GameDescription(state, focused.game)
-          focused is Focused.OnCollection -> {
-            val collection = focused.collection
-            ShelfDescription(collection.name, collection.romCount, null, collection.description)
-          }
+      Screen.Search -> FocusedDescription(state, state.focused)
+      Screen.Places ->
+        when (state.place) {
+          Place.Downloads -> DownloadsSecondary(state)
+          Place.Library -> LibrarySecondary(state)
+          Place.Settings -> SettingsSecondary(state)
+          Place.Home -> FocusedDescription(state, state.focused)
         }
-      }
     }
   }
 }
@@ -224,13 +218,14 @@ internal val RomStatus.where: String
     }
 
 /**
- * What accessibility services say for a game's cover: its title, and whether it's on the device,
- * which the cover doesn't show.
+ * What accessibility services say for a game's cover: its title, whether it's on the device, which
+ * the cover only marks, and for a local game, that it isn't on the server.
  */
-internal fun coverDescription(rom: Rom, status: RomStatus): String {
+internal fun coverDescription(game: LibraryGame, status: RomStatus): String {
   val percent =
     (status as? RomStatus.Downloading)?.progress?.let { " ${(it * 100).toInt()}%" }.orEmpty()
-  return "${rom.title}, ${status.where.lowercase()}$percent"
+  val local = if (game is LocalGame) ", ${NOT_ON_SERVER.lowercase()}" else ""
+  return "${game.title}, ${status.where.lowercase()}$percent$local"
 }
 
 /**

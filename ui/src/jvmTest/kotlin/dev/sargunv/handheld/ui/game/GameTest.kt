@@ -1,6 +1,7 @@
 package dev.sargunv.handheld.ui.game
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.sargunv.handheld.data.Vault
 import dev.sargunv.handheld.data.auth.RommCredentials
@@ -70,16 +72,16 @@ class GameTest {
     )
   }
 
-  /** Launches with the game on the device, and opens its page from Home. */
+  /** Launches with the game on the device, and opens its page from Home's lower screen. */
   private fun ComposeUiTest.openGame(
     launcher: GameLauncher,
     apps: AppCatalog = AppCatalog.None,
     romHeaders: RomHeaders = RomHeaders.None,
   ) {
     launchHome(launcher, apps, romHeaders)
-    press(Key.ButtonX)
-    onNodeWithTag("menu:game").assertIsFocused()
-    press(Key.ButtonA)
+    awaitTag("touch:game")
+    onNodeWithTag("touch:game").performSemanticsAction(SemanticsActions.OnClick)
+    awaitTag("primary")
     awaitText("Play")
   }
 
@@ -100,7 +102,7 @@ class GameTest {
       apps = apps,
       romHeaders = romHeaders,
     )
-    awaitTag("continue:1")
+    awaitTag("RecentlyPlayed:1")
     // Home knows the game is on the device once its folder has been read.
     waitUntil(timeoutMillis = 5_000) {
       onAllNodes(hasTestTag("hint:Confirm") and hasText("Play")).fetchSemanticsNodes().isNotEmpty()
@@ -141,7 +143,7 @@ class GameTest {
     assertEquals(listOf(gameFile.path), launcher.played)
     onNodeWithTag("primary").assertIsFocused()
     press(Key.ButtonB)
-    awaitTag("continue:1")
+    awaitTag("RecentlyPlayed:1")
   }
 
   @Test
@@ -163,7 +165,7 @@ class GameTest {
     // Leaving stops the launch.
     press(Key.ButtonB)
     press(listOf(Key.DirectionRight, Key.ButtonA))
-    awaitTag("continue:1")
+    awaitTag("RecentlyPlayed:1")
     assertTrue(launcher.canceled)
     assertTrue(launcher.played.isEmpty())
   }
@@ -255,7 +257,7 @@ class GameTest {
 
     // The setting, in Settings → Emulators, is off by default, and turning it on explains it first.
     press(Key.ButtonB)
-    awaitTag("continue:1")
+    awaitTag("RecentlyPlayed:1")
     openEmulatorsSettings()
     onNodeWithTag("settings:closeEmulators").assertIsOff()
     press(Key.ButtonA)
@@ -267,7 +269,7 @@ class GameTest {
     press(Key.ButtonB)
 
     // Confirm on the game being played plays it.
-    awaitTag("continue:1")
+    awaitTag("RecentlyPlayed:1")
     press(Key.ButtonA)
     awaitText("ARMSX2 may still be running")
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
@@ -280,7 +282,7 @@ class GameTest {
   fun theCloseEmulatorsSettingShowsOnlyWhereTheDeviceCanClose() = runComposeUiTest {
     openGame(FakeLauncher())
     press(Key.ButtonB)
-    awaitTag("continue:1")
+    awaitTag("RecentlyPlayed:1")
     openEmulatorsSettings()
     onNodeWithTag("settings:closeEmulators").assertDoesNotExist()
   }

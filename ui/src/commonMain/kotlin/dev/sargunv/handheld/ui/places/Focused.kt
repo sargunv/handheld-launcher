@@ -10,12 +10,15 @@ import androidx.compose.ui.node.currentValueOf
 import com.mikepenz.aboutlibraries.entity.Library
 import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.LibraryGame
+import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.ui.focus.LocalFocusScope
 
 /** What the lower screen describes: the item focused on the upper one. */
 @Immutable
 sealed interface Focused {
   data class OnGame(val game: LibraryGame) : Focused
+
+  data class OnPlatform(val platform: Platform) : Focused
 
   data class OnCollection(val collection: Collection) : Focused
 

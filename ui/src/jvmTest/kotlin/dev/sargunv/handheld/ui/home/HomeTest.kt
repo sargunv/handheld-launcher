@@ -72,14 +72,29 @@ class HomeTest {
    * A server with three games on one platform. The user played game 2 last and game 1 before it,
    * and game 3 was added most recently. One collection holds games 1 and 2.
    */
-  private fun server(fail: Boolean = false, played: Boolean = true) = fakeRomm { path, request ->
+  /** The games the server says were played, the latest first. */
+  private var playedGames = listOf(2, 1)
+
+  /** Holds the server's answers until it completes, so the first sync waits. */
+  private val held = CompletableDeferred<Unit>().apply { complete(Unit) }
+
+  private fun server(
+    fail: Boolean = false,
+    played: Boolean = true,
+    hold: CompletableDeferred<Unit> = held,
+  ) = fakeRomm { path, request ->
+    hold.await()
     if (fail) return@fakeRomm respondError(HttpStatusCode.InternalServerError)
+    val games = (1..3).map { id -> rom(id, added = "2024-01-0$id", lastPlayed = lastPlayed(id)) }
     json(
       when (path) {
         "platforms" -> "[${platform(roms = 3)}]"
         "roms" ->
-          if (request.lastPlayed) page(if (played) listOf(game(2), game(1)) else emptyList())
-          else page(listOf(game(1), game(2), game(3)))
+          if (request.lastPlayed) {
+            page(if (played) playedGames.map { games[it - 1] } else emptyList())
+          } else {
+            page(games)
+          }
         "roms/identifiers" -> "[1, 2, 3]"
         "collections" -> "[${collection(1, "Favourites", listOf(1, 2))}]"
         "collections/smart" -> "[]"
@@ -88,16 +103,21 @@ class HomeTest {
     )
   }
 
+  /** When the server says game [id] was last played: later the earlier it is in [playedGames]. */
+  private fun lastPlayed(id: Int): String? =
+    playedGames.indexOf(id).takeIf { it >= 0 }?.let { "2025-0${9 - it}-01" }
+
   private fun ComposeUiTest.launch(
     fail: Boolean = false,
     played: Boolean = true,
     settings: Settings = Settings(),
     storage: List<StorageTarget> = emptyList(),
     launcher: GameLauncher = GameLauncher.Unsupported,
+    hold: CompletableDeferred<Unit> = held,
   ) =
     launchApp(
       temp,
-      server(fail, played),
+      server(fail, played, hold),
       storage = storage,
       settings = settings,
       launcher = launcher,
@@ -121,14 +141,14 @@ class HomeTest {
   @Test
   fun coversHeadersAndHintsDescribeThemselvesToAccessibilityServices() = runComposeUiTest {
     launch()
-    awaitTag("continue:2")
+    awaitTag("RecentlyPlayed:2")
     // A cover is one button, which says the game's title once and whether it's on the device.
-    onNodeWithTag("continue:2")
+    onNodeWithTag("RecentlyPlayed:2")
       .assertContentDescriptionEquals("Game 2, not on this device")
       .assert(expectValue(SemanticsProperties.Role, Role.Button))
       .assertHasClickAction()
     onAllNodesWithText("Game 2").assertCountEquals(0)
-    onNodeWithText("Continue playing").assert(isHeading())
+    onNodeWithText("Recently played").assert(isHeading())
     onNodeWithTag("place:Home").assert(isHeading()).assertTextEquals("Home")
     // Each hint is one element: the button, then what it does.
     onNodeWithTag("hint:Confirm").assertTextEquals("A", "Open")
@@ -137,7 +157,7 @@ class HomeTest {
   @Test
   fun aScreenReaderPicksAPlaceInTheMainMenu() = runComposeUiTest {
     launch()
-    awaitTag("continue:2")
+    awaitTag("RecentlyPlayed:2")
     press(Key.ButtonStart)
     awaitTag("main:Downloads")
     onNodeWithTag("main:Home").assertIsSelected()
@@ -151,20 +171,28 @@ class HomeTest {
   @Test
   fun aScreenReaderCantPressWhatsBehindAMenu() = runComposeUiTest {
     launch()
-    awaitTag("continue:2")
+    awaitTag("RecentlyPlayed:2")
     press(Key.ButtonStart)
     awaitTag("main:Home")
     onNodeWithTag("main:Settings").assertHasClickAction()
-    onNodeWithTag("continue:2").assertHasNoClickAction()
+    onNodeWithTag("RecentlyPlayed:2").assertHasNoClickAction()
   }
 
   @Test
   fun focusesTheLastPlayedGameFirst() = runComposeUiTest {
     launch()
-    awaitTag("continue:2")
-    assertFocused("continue:2")
-    press(Key.DirectionDown)
+    awaitTag("RecentlyPlayed:2")
+    Thread.sleep(500)
+    waitForIdle()
+    println(
+      "DEBUGFOCUS " +
+        onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().map { it.config },
+    )
+    assertFocused("RecentlyPlayed:2")
+    press(Key.DirectionRight)
     assertFocused("RecentlyPlayed:1")
+    press(Key.DirectionDown)
+    assertFocused("platform:1")
     press(Key.DirectionDown)
     assertFocused("collection:Regular:1")
     press(Key.DirectionDown)
@@ -175,7 +203,7 @@ class HomeTest {
   @Test
   fun theMainMenuGoesToPlacesAndBackComesHome() = runComposeUiTest {
     launch()
-    awaitTag("continue:2")
+    awaitTag("RecentlyPlayed:2")
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.DirectionRight))
     assertFocused("RecentlyAdded:2")
     // Focus starts on the place showing.
@@ -208,7 +236,7 @@ class HomeTest {
   @Test
   fun theMainMenuLeavesAGameForAPlace() = runComposeUiTest {
     launch()
-    awaitTag("continue:2")
+    awaitTag("RecentlyPlayed:2")
     press(Key.ButtonA)
     awaitTag("primary")
     // Nothing covered by the game is the current place.
@@ -220,13 +248,13 @@ class HomeTest {
     onNodeWithTag("primary").assertDoesNotExist()
     // Back from Settings goes Home, not to the game.
     press(Key.ButtonB)
-    awaitFocused("continue:2")
+    awaitFocused("RecentlyPlayed:2")
   }
 
   @Test
   fun aGameOpensItsScreenAndBackComesHome() = runComposeUiTest {
     launch()
-    awaitTag("continue:2")
+    awaitTag("RecentlyPlayed:2")
     // The game being played isn't on the device, so Confirm opens its page rather than playing.
     onNodeWithTag("hint:Confirm").assertTextEquals("A", "Open")
     press(Key.ButtonA)
@@ -235,17 +263,17 @@ class HomeTest {
     assertFocused("primary")
     onNode(hasTestTag("primary") and hasText("Download (1 KiB)")).assertExists()
     press(Key.ButtonB)
-    assertFocused("continue:2")
+    assertFocused("RecentlyPlayed:2")
   }
 
   @Test
   fun aCollectionOpensItsGamesAndBackComesHome() = runComposeUiTest {
     launch()
-    awaitTag("continue:2")
+    awaitTag("RecentlyPlayed:2")
     press(listOf(Key.DirectionDown, Key.DirectionDown))
     assertFocused("collection:Regular:1")
     onNodeWithTag("collection:Regular:1")
-      .assertContentDescriptionEquals("Favourites, 2 games")
+      .assertContentDescriptionEquals("Favourites, 2 games · 0 on this device")
       .assertHasClickAction()
     onNodeWithTag("hint:Confirm").assertTextEquals("A", "Open")
     press(Key.ButtonA)
@@ -266,26 +294,26 @@ class HomeTest {
   @Test
   fun homeStartsOverOnHomeWithFocusOnItsFirstItem() = runComposeUiTest {
     launch()
-    awaitTag("continue:2")
+    awaitTag("RecentlyPlayed:2")
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.DirectionRight))
     assertFocused("RecentlyAdded:2")
     pressHome()
-    awaitFocused("continue:2")
+    awaitFocused("RecentlyPlayed:2")
     goFromHome(Place.Library)
     awaitTag("library:platform:1")
     pressHome()
     onNodeWithTag("place:Home").assertExists()
-    awaitFocused("continue:2")
+    awaitFocused("RecentlyPlayed:2")
   }
 
   @Test
   fun homeLeavesAGameForHome() = runComposeUiTest {
     launch()
-    awaitTag("continue:2")
-    press(listOf(Key.DirectionDown, Key.ButtonA))
+    awaitTag("RecentlyPlayed:2")
+    press(listOf(Key.DirectionRight, Key.ButtonA))
     awaitTag("primary")
     pressHome()
-    awaitFocused("continue:2")
+    awaitFocused("RecentlyPlayed:2")
     onNodeWithTag("primary").assertDoesNotExist()
   }
 
@@ -298,7 +326,7 @@ class HomeTest {
     val hold = CompletableDeferred<Unit>()
     val launcher = FakeLauncher(hold = hold)
     launch(storage = listOf(StorageTarget(storage.path, "Test storage")), launcher = launcher)
-    awaitTag("continue:2")
+    awaitTag("RecentlyPlayed:2")
     waitUntil(timeoutMillis = 5_000) {
       onAllNodes(hasTestTag("hint:Confirm") and hasText("Play")).fetchSemanticsNodes().isNotEmpty()
     }
@@ -313,7 +341,7 @@ class HomeTest {
   @Test
   fun homeClosesAnOpenDialogFirst() = runComposeUiTest {
     launch()
-    awaitTag("continue:2")
+    awaitTag("RecentlyPlayed:2")
     goFromHome(Place.Library)
     awaitTag("library:platform:1")
     press(Key.ButtonStart)
@@ -325,13 +353,13 @@ class HomeTest {
     // The next press goes Home.
     pressHome()
     onNodeWithTag("place:Home").assertExists()
-    awaitFocused("continue:2")
+    awaitFocused("RecentlyPlayed:2")
   }
 
   @Test
   fun aDialogOpenedAfterHomeStaysOpen() = runComposeUiTest {
     launch()
-    awaitTag("continue:2")
+    awaitTag("RecentlyPlayed:2")
     pressHome()
     press(Key.ButtonStart)
     awaitTag("main:Home")
@@ -342,7 +370,7 @@ class HomeTest {
   @Test
   fun aGameQueuesAndDownloadsOpensAndCancelsIt() = runComposeUiTest {
     launch()
-    awaitTag("continue:2")
+    awaitTag("RecentlyPlayed:2")
     press(Key.ButtonA)
     awaitTag("primary")
     // Download is the primary action, so the menu doesn't repeat it.
@@ -379,56 +407,99 @@ class HomeTest {
   }
 
   @Test
-  fun theMenuHidesAShelfAndShowsItAgain() = runComposeUiTest {
-    val settings = launch().settings.settings
-    awaitTag("continue:2")
-    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonX))
-    assertFocused("menu:hide")
+  fun aSyncThatLandsLeavesFocusWhereItIs() = runComposeUiTest {
+    val data = launch()
+    assertFocused("RecentlyPlayed:2")
+    // Game 3 is played elsewhere, so it comes first, and game 2 moves along the shelf.
+    playedGames = listOf(3, 2, 1)
+    data.romm.syncNow()
+    awaitTag("RecentlyPlayed:3")
+    assertFocused("RecentlyPlayed:2")
+    // When the focused game leaves its shelf, focus stays on the shelf.
+    press(Key.DirectionRight)
+    assertFocused("RecentlyPlayed:1")
+    playedGames = listOf(3, 2)
+    data.romm.syncNow()
+    waitUntil(timeoutMillis = 5_000) {
+      onAllNodes(hasTestTag("RecentlyPlayed:1")).fetchSemanticsNodes().isEmpty()
+    }
+    awaitFocused("RecentlyPlayed:3")
+  }
+
+  @Test
+  fun placeholdersShowUntilTheFirstSyncThenTheLastGamePlayedHasFocus() = runComposeUiTest {
+    val hold = CompletableDeferred<Unit>()
+    launch(hold = hold)
+    awaitTag("home:placeholders")
+    onNodeWithText("Recently played").assertExists()
+    hold.complete(Unit)
+    assertFocused("RecentlyPlayed:2")
+    onNodeWithTag("home:placeholders").assertDoesNotExist()
+  }
+
+  @Test
+  fun xOpensTheFocusedItemsMenu() = runComposeUiTest {
+    launch()
+    assertFocused("RecentlyPlayed:2")
+    onNodeWithTag("hint:Menu").assertTextEquals("X", "Menu")
+    // A game's is the one on its page.
+    press(Key.ButtonX)
+    assertFocused("menu:open-with")
+    press(Key.ButtonB)
+    assertFocused("RecentlyPlayed:2")
+    // A platform's chooses the app its games open in.
+    press(listOf(Key.DirectionDown, Key.ButtonX))
+    assertFocused("menu:open-with")
     press(Key.ButtonA)
+    awaitText("Open Game Boy games with")
+  }
+
+  @Test
+  fun theOptionsTurnAShelfOffAndOnAgain() = runComposeUiTest {
+    val settings = launch().settings.settings
+    assertFocused("RecentlyPlayed:2")
+    onNodeWithTag("hint:Options").assertTextEquals("Select", "Options")
+    press(Key.ButtonSelect)
+    assertFocused("options:RecentlyPlayed")
+    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     onNodeWithTag("shelf:Collections").assertDoesNotExist()
     assertEquals(setOf(HomeShelf.Collections), settings.value.home.hidden)
-
-    // Focus went back to the game being played, whose menu shows the hidden shelves too.
-    assertFocused("continue:2")
-    press(Key.ButtonX)
-    assertFocused("menu:game")
-    press(listOf(Key.DirectionDown, Key.DirectionDown))
-    assertFocused("menu:show:Collections")
     press(Key.ButtonA)
-    // The shelf is back below the others, which may hold it out of view.
     waitUntil(timeoutMillis = 5_000) { settings.value.home == HomeSettings() }
   }
 
   @Test
-  fun theMenuShowsHiddenShelvesWhenNothingElseShows() = runComposeUiTest {
-    val hidden = HomeSettings().hide(HomeShelf.Collections).hide(HomeShelf.RecentlyAdded)
-    launch(played = false, settings = Settings(home = hidden))
-    waitUntil(timeoutMillis = 5_000) {
-      onAllNodes(hasText("No shelves", substring = true)).fetchSemanticsNodes().isNotEmpty()
-    }
-    waitForIdle()
-    press(Key.ButtonX)
-    assertFocused("menu:show:Collections")
+  fun theOptionsMoveAShelf() = runComposeUiTest {
+    val settings = launch().settings.settings
+    assertFocused("RecentlyPlayed:2")
+    press(Key.ButtonSelect)
+    assertFocused("options:RecentlyPlayed")
+    // The first shelf can only move down.
+    press(listOf(Key.DirectionRight, Key.DirectionRight))
+    assertFocused("options:down:RecentlyPlayed")
     press(Key.ButtonA)
-    awaitTag("collection:Regular:1")
-    assertFocused("collection:Regular:1")
+    assertEquals(
+      listOf(
+        HomeShelf.Platforms,
+        HomeShelf.RecentlyPlayed,
+        HomeShelf.Collections,
+        HomeShelf.RecentlyAdded,
+      ),
+      settings.value.home.visible,
+    )
+    // Focus moves with the shelf.
+    assertFocused("options:down:RecentlyPlayed")
+    press(Key.ButtonB)
+    assertFocused("RecentlyPlayed:2")
   }
 
   @Test
-  fun theMenuMovesAShelf() = runComposeUiTest {
-    val settings = launch().settings.settings
-    awaitTag("continue:2")
-    press(listOf(Key.DirectionDown, Key.ButtonX))
-    // Recently played is the first shelf, so it can only move down.
-    assertFocused("menu:hide")
-    onNodeWithTag("menu:up").assertDoesNotExist()
-    press(listOf(Key.DirectionDown, Key.ButtonA))
-    assertEquals(
-      listOf(HomeShelf.Collections, HomeShelf.RecentlyPlayed, HomeShelf.RecentlyAdded),
-      settings.value.home.visible,
-    )
-    // Focus stays on the shelf, in its new place.
-    assertFocused("RecentlyPlayed:1")
+  fun everyShelfOffSaysSo() = runComposeUiTest {
+    val off = HomeShelf.entries.fold(HomeSettings()) { home, shelf -> home.hide(shelf) }
+    launch(settings = Settings(home = off))
+    awaitText("All shelves off")
+    press(Key.ButtonSelect)
+    assertFocused("options:RecentlyPlayed")
   }
 
   @Test
@@ -439,10 +510,5 @@ class HomeTest {
         .fetchSemanticsNodes()
         .isNotEmpty()
     }
-  }
-
-  private companion object {
-    /** Game [id], added on the [id]th of January and last played in month [id]. */
-    fun game(id: Int) = rom(id, added = "2024-01-0$id", lastPlayed = "2025-0$id-01")
   }
 }
