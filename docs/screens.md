@@ -220,8 +220,8 @@ such as signing out, asks first.
 
 The lower screen pictures the focused section's state:
 
-- **Controls:** a controller, with the confirm button and the A button's
-  position marked.
+- **Controls:** the face buttons where they sit, with the confirm and back
+  buttons marked and named.
 - **RomM:** the server, the account, the last sync, the library's size, and
   whether uploads are allowed.
 - **RetroAchievements:** the account and its points.

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -23,13 +24,13 @@ import dev.sargunv.handheld.domain.platform.PlatformSlug
 import dev.sargunv.handheld.ui.design.Button
 import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.ConfirmDialog
-import dev.sargunv.handheld.ui.design.ControllerPicture
 import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverArt
 import dev.sargunv.handheld.ui.design.CoverGrid
 import dev.sargunv.handheld.ui.design.CoverMark
 import dev.sargunv.handheld.ui.design.CoverTile
 import dev.sargunv.handheld.ui.design.Design
+import dev.sargunv.handheld.ui.design.FaceButtons
 import dev.sargunv.handheld.ui.design.Fact
 import dev.sargunv.handheld.ui.design.FactList
 import dev.sargunv.handheld.ui.design.HintBar
@@ -50,7 +51,9 @@ import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.design.TouchButton
 import dev.sargunv.handheld.ui.design.TwoPanes
 import dev.sargunv.handheld.ui.input.Action
+import dev.sargunv.handheld.ui.input.FacePosition
 import dev.sargunv.handheld.ui.input.Hint
+import dev.sargunv.handheld.ui.input.PadButton
 import java.io.File
 
 /** A sample screen of the catalog, with the item that has focus. */
@@ -111,6 +114,12 @@ internal data class FakeGame(
 
 private fun resource(name: String): File =
   File(checkNotNull(FakeGame::class.java.classLoader.getResource("catalog/$name.jpg")).toURI())
+
+/** RomM's picture of [slug]'s hardware, or null for a platform the catalog has none for. */
+internal fun platformArt(slug: String): File? =
+  FakeGame::class.java.classLoader.getResource("catalog/platforms/$slug.ico")?.let {
+    File(it.toURI())
+  }
 
 private const val PS2 = "PlayStation 2"
 private const val NGC = "Nintendo GameCube"
@@ -191,7 +200,9 @@ private fun HomeSample() {
               "platform:${platform.slug}",
               platform.name,
               PlatformSlug(platform.slug),
+              Modifier.width(metrics.tileWidth),
               facts = "${platform.games} games · ${platform.onDevice} on this device",
+              art = platformArt(platform.slug),
             )
           }
         }
@@ -363,14 +374,16 @@ private fun SettingsLowerSample() {
     verticalArrangement = Arrangement.spacedBy(Space.l),
   ) {
     Text("Controls", role = TextRole.LowerTitle)
-    ControllerPicture(
-      "X",
-      "A",
-      "B",
-      "Y",
+    FaceButtons(
+      mapOf(
+        FacePosition.North to PadButton.X,
+        FacePosition.East to PadButton.A,
+        FacePosition.South to PadButton.B,
+        FacePosition.West to PadButton.Y,
+      ),
+      confirm = PadButton.B,
+      back = PadButton.A,
       Modifier.align(Alignment.CenterHorizontally),
-      marked = "B",
-      markedLabel = "Confirm",
     )
     FactList(listOf(Fact("Confirm button", "B"), Fact("A button position", "Right")))
   }

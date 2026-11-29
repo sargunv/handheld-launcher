@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -17,13 +18,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import dev.sargunv.handheld.ui.input.FacePosition
 import dev.sargunv.handheld.ui.input.PadButton
 import dev.sargunv.handheld.ui.input.label
@@ -157,13 +161,23 @@ private val PadButton.position: FacePosition
     }
 
 /**
- * [text] in the glyph role, placed so its capitals sit on the middle of its bounds. The font's
- * ascent and descent aren't even about its capitals, so centring the line box would set them low.
+ * [text] in the glyph role, at [fontSize] if given, placed so its capitals sit on the middle of its
+ * bounds. The font's ascent and descent aren't even about its capitals, so centring the line box
+ * would set them low.
  */
 @Composable
-internal fun CapCentered(text: String, modifier: Modifier, color: Color = Color.Unspecified) {
-  val style = Design.type[TextRole.Glyph]
-  Layout({ Text(text, role = TextRole.Glyph, color = color, maxLines = 1) }, modifier) {
+internal fun CapCentered(
+  text: String,
+  modifier: Modifier,
+  color: Color = Color.Unspecified,
+  fontSize: TextUnit = TextUnit.Unspecified,
+) {
+  val style =
+    Design.type[TextRole.Glyph].let {
+      if (fontSize.isSpecified) it.copy(fontSize = fontSize) else it
+    }
+  val shown = if (color.isSpecified) color else Design.colors.ink
+  Layout({ BasicText(text, style = style.copy(color = shown), maxLines = 1) }, modifier) {
     measurables,
     constraints ->
     val label = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))

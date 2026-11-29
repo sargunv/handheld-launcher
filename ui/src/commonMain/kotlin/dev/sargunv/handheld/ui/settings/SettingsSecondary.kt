@@ -3,6 +3,7 @@ package dev.sargunv.handheld.ui.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -13,16 +14,19 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.sargunv.handheld.data.romm.RommAccount
 import dev.sargunv.handheld.data.settings.AButtonPosition
+import dev.sargunv.handheld.data.settings.ConfirmButton
 import dev.sargunv.handheld.data.settings.InputSettings
 import dev.sargunv.handheld.ui.about.APP_LICENCE
 import dev.sargunv.handheld.ui.about.AppName
-import dev.sargunv.handheld.ui.design.ControllerPicture
+import dev.sargunv.handheld.ui.design.FaceButtons
 import dev.sargunv.handheld.ui.design.Fact
 import dev.sargunv.handheld.ui.design.FactList
 import dev.sargunv.handheld.ui.design.ProgressBar
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
+import dev.sargunv.handheld.ui.input.FacePosition
+import dev.sargunv.handheld.ui.input.PadButton
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.gameCount
 import dev.sargunv.handheld.ui.places.label
@@ -85,24 +89,40 @@ internal fun SettingsSecondary(state: AppState) {
   }
 }
 
-/** A controller with the button that confirms marked, where the A button sits. */
+/** The face buttons where they sit, with the ones that confirm and go back named. */
 @Composable
 private fun ControlsPicture(input: InputSettings) {
-  val confirm = input.confirmButton.label
+  val (confirm, back) =
+    when (input.confirmButton) {
+      ConfirmButton.A -> PadButton.A to PadButton.B
+      ConfirmButton.B -> PadButton.B to PadButton.A
+    }
+  val positions =
+    when (input.aButtonPosition) {
+      AButtonPosition.South ->
+        mapOf(
+          FacePosition.North to PadButton.Y,
+          FacePosition.East to PadButton.B,
+          FacePosition.South to PadButton.A,
+          FacePosition.West to PadButton.X,
+        )
+      AButtonPosition.East ->
+        mapOf(
+          FacePosition.North to PadButton.X,
+          FacePosition.East to PadButton.A,
+          FacePosition.South to PadButton.B,
+          FacePosition.West to PadButton.Y,
+        )
+    }
   Column(
     Modifier.fillMaxWidth(),
     horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(Space.l),
+    verticalArrangement = Arrangement.spacedBy(Space.xl),
   ) {
-    when (input.aButtonPosition) {
-      AButtonPosition.South ->
-        ControllerPicture("Y", "B", "A", "X", marked = confirm, markedLabel = "Confirm")
-      AButtonPosition.East ->
-        ControllerPicture("X", "A", "B", "Y", marked = confirm, markedLabel = "Confirm")
-    }
+    FaceButtons(positions, confirm, back, Modifier.padding(top = Space.m))
     FactList(
       listOf(
-        Fact("Confirm button", confirm),
+        Fact("Confirm button", input.confirmButton.label),
         Fact("A button position", input.aButtonPosition.label),
       ),
     )

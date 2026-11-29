@@ -23,13 +23,13 @@ import dev.sargunv.handheld.ui.design.ButtonGlyph
 import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.ChoiceCard
 import dev.sargunv.handheld.ui.design.CollectionTile
-import dev.sargunv.handheld.ui.design.ControllerPicture
 import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverArt
 import dev.sargunv.handheld.ui.design.CoverMark
 import dev.sargunv.handheld.ui.design.CoverMosaic
 import dev.sargunv.handheld.ui.design.CoverStrip
 import dev.sargunv.handheld.ui.design.EmptyState
+import dev.sargunv.handheld.ui.design.FaceButtons
 import dev.sargunv.handheld.ui.design.Fact
 import dev.sargunv.handheld.ui.design.FactList
 import dev.sargunv.handheld.ui.design.FastForwardMark
@@ -62,6 +62,7 @@ import dev.sargunv.handheld.ui.design.ToastPanel
 import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.design.TouchButton
 import dev.sargunv.handheld.ui.input.Action
+import dev.sargunv.handheld.ui.input.FacePosition
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.input.PadButton
 
@@ -273,7 +274,16 @@ internal fun ComponentSheet() {
             ),
             Modifier.weight(1f),
           )
-          ControllerPicture("Y", "B", "A", "X", marked = "A", markedLabel = "Confirm")
+          FaceButtons(
+            mapOf(
+              FacePosition.North to PadButton.Y,
+              FacePosition.East to PadButton.B,
+              FacePosition.South to PadButton.A,
+              FacePosition.West to PadButton.X,
+            ),
+            confirm = PadButton.A,
+            back = PadButton.B,
+          )
         }
       }
       Section("Tiles and placeholders") {
@@ -284,13 +294,14 @@ internal fun ComponentSheet() {
             PlatformSlug("ps2"),
             Modifier.width(168.dp),
             facts = "51 games · 9 on this device",
+            art = platformArt("ps2"),
           )
           PlatformTile(
-            "sheet:dc",
-            "Dreamcast",
-            PlatformSlug("dc"),
+            "sheet:sfam",
+            "Super Famicom",
+            PlatformSlug("sfam"),
             Modifier.width(168.dp),
-            facts = "25 games · 3 on this device",
+            facts = "20 games · 3 on this device",
           )
           CollectionTile(
             "sheet:collection",
