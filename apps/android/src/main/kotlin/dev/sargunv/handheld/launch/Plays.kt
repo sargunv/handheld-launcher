@@ -96,6 +96,31 @@ internal class Plays(
     }
   }
 
+  /**
+   * Runs [block], which changes [game]'s save outside a play, such as a restore, and returns what
+   * it returns. [game] is in [unfinished] while it runs, before this first suspends, so neither a
+   * play of it nor the adopt step starts meanwhile, but [playing] stays as it is. While a launch or
+   * game is under way, or [game]'s last play isn't over, it doesn't run, and returns null.
+   */
+  suspend fun <T : Any> hold(game: GameKey, title: String, block: suspend () -> T): T? {
+    val free =
+      synchronized(lock) {
+        val list = plays.value
+        list
+          .none { !it.gameOver || it.game == game }
+          .also {
+            // Over already, so it holds the game alone and lets other games play.
+            if (it) publish(list + PendingPlay(game, title, gameOver = true))
+          }
+      }
+    if (!free) return null
+    try {
+      return block()
+    } finally {
+      synchronized(lock) { publish(plays.value.filterNot { it.game == game }) }
+    }
+  }
+
   /** Under [lock]: makes [list] the pending plays. */
   private fun publish(list: List<PendingPlay>) {
     plays.value = list

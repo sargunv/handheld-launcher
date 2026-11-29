@@ -27,6 +27,12 @@ sealed interface Screen {
    */
   data class Details(val key: GameKey, val title: String) : Screen
 
+  /**
+   * The earlier versions of the ROM [romId]'s saves, on RomM and on this device, from its game's
+   * menu, where the player can restore one.
+   */
+  data class SaveHistory(val romId: Long, val title: String) : Screen
+
   /** The manual RomM keeps for the ROM [romId], from its game's menu. */
   data class Manual(val romId: Long, val title: String) : Screen
 

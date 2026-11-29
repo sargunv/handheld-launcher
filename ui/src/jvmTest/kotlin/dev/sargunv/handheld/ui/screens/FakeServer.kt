@@ -7,6 +7,7 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteReadChannel
@@ -67,6 +68,8 @@ internal fun fakeServer(
       }
       segments.size == 3 && segments[0] == "saves" && segments[2] == "content" ->
         return@fakeRomm respond(ByteArray(65536), HttpStatusCode.OK)
+      path == "saves" && request.method == HttpMethod.Post ->
+        return@fakeRomm json(FakeLibrary.UploadedSaveJson)
     }
     syncs.await()
     json(

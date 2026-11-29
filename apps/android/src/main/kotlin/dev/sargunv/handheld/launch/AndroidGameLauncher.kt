@@ -6,18 +6,17 @@ import dev.sargunv.handheld.HandheldApp
 import dev.sargunv.handheld.data.firmware.FirmwareInstall
 import dev.sargunv.handheld.data.firmware.FirmwareInstaller
 import dev.sargunv.handheld.data.romm.RommException
+import dev.sargunv.handheld.data.saves.EarlierSave
+import dev.sargunv.handheld.data.saves.EmulatorState
 import dev.sargunv.handheld.data.saves.GameSave
-import dev.sargunv.handheld.data.saves.KeptSave
 import dev.sargunv.handheld.data.saves.SaveCopy
 import dev.sargunv.handheld.data.saves.SaveLookup
 import dev.sargunv.handheld.data.saves.StandaloneEmulator
 import dev.sargunv.handheld.data.saves.StillRunningChoice
 import dev.sargunv.handheld.data.saves.builtInGameSave
 import dev.sargunv.handheld.data.saves.gameSaveFor
-import dev.sargunv.handheld.data.saves.keptSaves
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LibraryGame
-import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.domain.achievements.retroAchievementsConsole
 import dev.sargunv.handheld.domain.emulator.LibretroCore
 import dev.sargunv.handheld.domain.launch.CollectionId
@@ -32,8 +31,11 @@ import dev.sargunv.handheld.session.romGameId
 import dev.sargunv.handheld.ui.game.GameLauncher
 import dev.sargunv.handheld.ui.game.noEmulator
 import dev.sargunv.handheld.ui.labelled
+import dev.sargunv.handheld.ui.saves.RestoreOutcome
+import dev.sargunv.handheld.ui.saves.STILL_PLAYING
 import dev.sargunv.handheld.ui.saves.SaveConflict
 import dev.sargunv.handheld.ui.saves.StillRunning
+import dev.sargunv.handheld.ui.saves.restoreOutcome
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -64,11 +66,115 @@ internal class AndroidGameLauncher(
   override val playing
     get() = app.plays.playing
 
-  override suspend fun keptSaves(game: LibraryGame): List<KeptSave> {
-    // Save sync keeps copies only of the saves it syncs, in the signed-in account's history.
-    val history = app.data.romm.account?.saveHistory ?: return emptyList()
-    if (game !is Rom) return emptyList()
-    return withContext(Dispatchers.IO) { keptSaves(history, game.id) }
+  override suspend fun restoreSave(
+    game: LibraryGame,
+    path: String,
+    rules: LaunchRules,
+    collections: Set<CollectionId>,
+    version: EarlierSave,
+  ): RestoreOutcome {
+    val sync = app.data.saveSync.value ?: return RestoreOutcome.Failed("Not signed in")
+    val romId = game.romId ?: return RestoreOutcome.Failed("Saves stay on this device")
+    return app.plays.hold(game.key, game.title) {
+      try {
+        val (save, mayRun) =
+          when (val found = saveToRestore(game, romId, path, rules, collections)) {
+            is SaveToRestore.Found -> found
+            is SaveToRestore.Missing -> return@hold RestoreOutcome.Failed(found.reason)
+          }
+        restoreOutcome(sync.restore(save, version, emulatorMayRun = mayRun))
+      } catch (e: RommException) {
+        log.w(e) { "Restoring a save failed" }
+        RestoreOutcome.Failed(e.message)
+      } catch (e: IOException) {
+        log.w(e) { "Restoring a save failed" }
+        RestoreOutcome.Failed(e.message)
+      }
+    } ?: RestoreOutcome.Failed(STILL_PLAYING)
+  }
+
+  /** The save a restore writes to, or why there's none. */
+  private sealed interface SaveToRestore {
+    /**
+     * [save], which a standalone emulator still running in the background may hold, by [mayRun].
+     */
+    data class Found(val save: GameSave, val mayRun: Boolean) : SaveToRestore
+
+    data class Missing(val reason: String) : SaveToRestore
+  }
+
+  /**
+   * The save of [game], the ROM [romId] at [path], in the app [rules] pick for it, as a play would.
+   */
+  private suspend fun saveToRestore(
+    game: LibraryGame,
+    romId: Long,
+    path: String,
+    rules: LaunchRules,
+    collections: Set<CollectionId>,
+  ): SaveToRestore {
+    val volumes = withContext(Dispatchers.IO) { app.storageTargets().map { it.root } }
+    if (!app.allFilesAccess.value && volumes.any { File(path).startsWith(it) }) {
+      return SaveToRestore.Missing("Needs all-files access")
+    }
+    val file =
+      withContext(Dispatchers.IO) { launchFile(path) }
+        ?: return SaveToRestore.Missing("Folder empty")
+    val subject = LaunchSubject(game.key, game.platformSlug, collections)
+    val resolution =
+      withContext(Dispatchers.IO) {
+        RuleChain.explain(subject, rules, app.apps.packageNames()).resolve()
+      }
+    return when (resolution) {
+      null -> SaveToRestore.Missing(noEmulator(game.platformSlug))
+      is LaunchResolution.BuiltIn ->
+        SaveToRestore.Found(builtInSave(game, romId, resolution.core, file), false)
+      is LaunchResolution.Standalone -> {
+        val target = resolution.target
+        when (val lookup = lookUpSave(game, romId, file, volumes, target)) {
+          is SaveLookup.Found -> {
+            val state =
+              emulators.records.state(target.packageName, DeviceProbe(activity, useRoot = false))
+            SaveToRestore.Found(lookup.save, state is EmulatorState.MayBeRunning)
+          }
+          SaveLookup.NotSupported ->
+            SaveToRestore.Missing("${appName(target)}'s saves don't sync yet")
+          SaveLookup.NoGameId -> SaveToRestore.Missing("No game id in the file")
+        }
+      }
+    }
+  }
+
+  /**
+   * The built-in session's save of [game], the ROM [romId] played from [file] in [core], in its
+   * folder, which this makes, since a pull goes only into a folder that exists.
+   */
+  private suspend fun builtInSave(
+    game: LibraryGame,
+    romId: Long,
+    core: LibretroCore,
+    file: String,
+  ): GameSave {
+    val saves = app.data.builtInSaveFolders.saves
+    val folder = saves.folderOf(game.key)
+    withContext(Dispatchers.IO) { File(folder).mkdirs() }
+    return builtInGameSave(romId, core.library, File(saves.saveRamOf(folder, file)))
+  }
+
+  /** [game]'s save, the ROM [romId] played from [file] on [volumes], as [target] keeps it. */
+  private suspend fun lookUpSave(
+    game: LibraryGame,
+    romId: Long,
+    file: String,
+    volumes: List<String>,
+    target: LaunchTarget,
+  ): SaveLookup {
+    val platform = game.platformSlug
+    return withContext(Dispatchers.IO) {
+      gameSaveFor(target, platform, romId, file, volumes) { file, keys ->
+        platform.headerPlatform()?.let { romGameId(it, file, keys) }
+      }
+    }
   }
 
   override suspend fun play(
@@ -228,12 +334,7 @@ internal class AndroidGameLauncher(
     /** The game's save as [target] keeps it, or null when it doesn't sync. */
     private suspend fun lookUpSave(target: LaunchTarget): GameSave? {
       val romId = game.romId ?: return null
-      val lookup =
-        withContext(Dispatchers.IO) {
-          gameSaveFor(target, platform, romId, file, volumes) { file, keys ->
-            platform.headerPlatform()?.let { romGameId(it, file, keys) }
-          }
-        }
+      val lookup = lookUpSave(game, romId, file, volumes, target)
       when (lookup) {
         is SaveLookup.Found -> log.i { "The save syncs as ${lookup.save}" }
         SaveLookup.NotSupported -> log.i { "${target.packageName}'s saves don't sync yet" }

@@ -42,6 +42,7 @@ import dev.sargunv.handheld.ui.manual.ManualScreen
 import dev.sargunv.handheld.ui.manual.ManualSecondary
 import dev.sargunv.handheld.ui.navigation.BackHandler
 import dev.sargunv.handheld.ui.navigation.NavigationHost
+import dev.sargunv.handheld.ui.saves.SaveHistoryScreen
 import dev.sargunv.handheld.ui.search.SearchScreen
 import dev.sargunv.handheld.ui.settings.SettingsPage
 import dev.sargunv.handheld.ui.settings.SettingsSecondary
@@ -86,6 +87,7 @@ fun MainPrimary(state: AppState) {
       is Screen.OpenWith -> NavEntry(screen) { OpenWithScreen(state, screen) }
       is Screen.Details -> NavEntry(screen) { DetailsScreen(state, screen) }
       is Screen.Manual -> NavEntry(screen) { ManualScreen(state, screen) }
+      is Screen.SaveHistory -> NavEntry(screen) { SaveHistoryScreen(state, screen) }
       Screen.About ->
         NavEntry(screen) {
           AboutScreen(state) { state.navigator.push(Screen.Licence(it.uniqueId, it.name)) }
@@ -106,6 +108,8 @@ fun MainSecondary(state: AppState) {
       is Screen.OpenWith -> OpenWithSecondary(state, screen)
       is Screen.Details -> DetailsSecondary(state, screen)
       is Screen.Manual -> ManualSecondary(state, screen)
+      // The game's screenshots, as on its page.
+      is Screen.SaveHistory -> GameSecondary(state, Screen.Game(screen.romId, screen.title))
       Screen.About -> AboutSecondary(state)
       is Screen.Licence -> AboutSecondary(state, screen.componentId)
       Screen.Search -> FocusedDescription(state, state.focused)
