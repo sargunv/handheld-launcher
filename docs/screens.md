@@ -66,7 +66,8 @@ The user enters the server address, then approves a code from another device
 through RomM's device sign-in. The code's page shows the address to open, a QR
 code of it, and the code. A pasted API token is the fallback. The app doesn't
 discover servers on the local network, because RomM doesn't advertise itself
-there. Each field's label shows above it.
+there. Each field's label shows above it. Each page's title and content sit
+together in the middle of the screen.
 
 The code asks RomM for every permission the app uses, uploading games and
 scanning them into the library included. RomM's approval page lets the person

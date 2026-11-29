@@ -2,10 +2,12 @@ package dev.sargunv.handheld.ui.signin
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -47,7 +49,6 @@ import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.LowerPage
-import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.design.QrCode
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
@@ -390,8 +391,8 @@ private fun Labelled(label: String, content: @Composable () -> Unit) {
 }
 
 /**
- * A sign-in step: its [title] in the header, its [content] in a column no wider than a form, or the
- * page's full width when [width] is null, and the button hints.
+ * A sign-in step: its [title] and [content] as one group in the middle of the page, no wider than a
+ * form, or as wide as its content when [width] is null, and the button hints.
  */
 @Composable
 private fun SignInPage(
@@ -401,18 +402,22 @@ private fun SignInPage(
   content: @Composable () -> Unit,
 ) {
   Column(Modifier.fillMaxSize()) {
-    PageHeader(title)
-    Column(
-      Modifier.fillMaxWidth()
-        .weight(1f)
-        .verticalScroll(rememberScrollState())
-        .padding(horizontal = Design.metrics.pageMargin, vertical = Space.l),
-    ) {
-      Column(
-        if (width != null) Modifier.widthIn(max = width) else Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Space.l),
+    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+      // At least the page's height, so a short group sits in the middle and a tall one scrolls.
+      Box(
+        Modifier.fillMaxWidth()
+          .verticalScroll(rememberScrollState())
+          .heightIn(min = maxHeight)
+          .padding(horizontal = Design.metrics.pageMargin, vertical = Space.l),
+        contentAlignment = Alignment.Center,
       ) {
-        content()
+        Column(
+          if (width != null) Modifier.widthIn(max = width) else Modifier,
+          verticalArrangement = Arrangement.spacedBy(Space.l),
+        ) {
+          Text(title, Modifier.semantics { heading() }, role = TextRole.PageTitle, maxLines = 1)
+          content()
+        }
       }
     }
     HintBar(
