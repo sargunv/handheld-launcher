@@ -28,7 +28,6 @@ import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.input.LocalInputSettings
 import dev.sargunv.handheld.ui.input.buttonFor
-import dev.sargunv.handheld.ui.input.label
 
 /**
  * A page's header: its [title], and at its end the [status] of the sync with the server, the one
@@ -77,7 +76,7 @@ fun NeighborHeader(
     ) {
       // The neighbors' names give way first when the row is short of room.
       if (previous != null) {
-        ButtonGlyph(buttonName(Action.PreviousShelf), Modifier.clearAndSetSemantics {})
+        ShelfGlyph(Action.PreviousShelf)
         Text(previous, Modifier.weight(1f, fill = false), role = TextRole.Hint, maxLines = 1)
         Spacer(Modifier.width(Space.s))
       }
@@ -90,7 +89,7 @@ fun NeighborHeader(
       if (next != null) {
         Spacer(Modifier.width(Space.s))
         Text(next, Modifier.weight(1f, fill = false), role = TextRole.Hint, maxLines = 1)
-        ButtonGlyph(buttonName(Action.NextShelf), Modifier.clearAndSetSemantics {})
+        ShelfGlyph(Action.NextShelf)
       }
     }
     if (status != null) Spacer(Modifier.width(Space.xl))
@@ -117,7 +116,7 @@ fun Tabs(
       horizontalArrangement = Arrangement.spacedBy(Space.xl),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      ButtonGlyph(buttonName(Action.PreviousShelf), Modifier.clearAndSetSemantics {})
+      ShelfGlyph(Action.PreviousShelf)
       tabs.forEachIndexed { index, tab ->
         val isSelected = index == selected
         Column(
@@ -142,7 +141,7 @@ fun Tabs(
           )
         }
       }
-      ButtonGlyph(buttonName(Action.NextShelf), Modifier.clearAndSetSemantics {})
+      ShelfGlyph(Action.NextShelf)
     }
   }
 }
@@ -197,7 +196,7 @@ fun HintBar(hints: List<Hint>, modifier: Modifier = Modifier, mainMenu: Boolean 
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        if (button != null) ButtonGlyph(button.label)
+        if (button != null) ButtonGlyph(button)
         Text(hint.label, role = TextRole.Hint, maxLines = 1)
       }
     }
@@ -206,7 +205,9 @@ fun HintBar(hints: List<Hint>, modifier: Modifier = Modifier, mainMenu: Boolean 
 
 private val MainMenuHint = Hint(Action.MainMenu, "Main menu")
 
-/** The name of the button that performs [action] under the player's input settings. */
+/** The button that steps between shelves or tabs, which accessibility services skip. */
 @Composable
-internal fun buttonName(action: Action): String =
-  LocalInputSettings.current.buttonFor(action)?.label.orEmpty()
+private fun ShelfGlyph(action: Action) {
+  val button = LocalInputSettings.current.buttonFor(action) ?: return
+  ButtonGlyph(button, Modifier.clearAndSetSemantics {})
+}

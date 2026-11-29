@@ -1,11 +1,9 @@
 package dev.sargunv.handheld.ui.design
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -116,20 +114,6 @@ fun TouchButton(
       color = if (primary) colors.onInk else colors.ink,
       maxLines = 1,
     )
-  }
-}
-
-/** A controller button's name in its outline, as in a hint: "A", "Select". */
-@Composable
-fun ButtonGlyph(name: String, modifier: Modifier = Modifier) {
-  Box(
-    modifier
-      .border(1.5.dp, Design.colors.quiet, Shapes.pill)
-      .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
-      .padding(horizontal = 5.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    Text(name, role = TextRole.Glyph, maxLines = 1)
   }
 }
 
