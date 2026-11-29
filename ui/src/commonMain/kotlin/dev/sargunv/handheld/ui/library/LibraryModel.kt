@@ -2,6 +2,8 @@ package dev.sargunv.handheld.ui.library
 
 import androidx.compose.runtime.Immutable
 import dev.sargunv.handheld.data.downloads.RomStatus
+import dev.sargunv.handheld.data.settings.LibraryFilter
+import dev.sargunv.handheld.data.settings.LibrarySort
 import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.CollectionKind
 import dev.sargunv.handheld.domain.LibraryGame
@@ -151,17 +153,6 @@ fun collectionPlatforms(
 fun List<Rom>.onDevice(statuses: Map<Long, RomStatus>): List<Rom> = filter {
   val status = statuses[it.id]
   status is RomStatus.OnDevice || status is RomStatus.Downloading || status == RomStatus.Queued
-}
-
-enum class LibrarySort(val title: String) {
-  Name("Name"),
-  RecentlyAdded("Recently added"),
-}
-
-enum class LibraryFilter(val title: String) {
-  All("All"),
-  OnDevice("On device"),
-  NotOnDevice("Not on device"),
 }
 
 /**

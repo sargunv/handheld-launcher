@@ -256,6 +256,17 @@ class DeviceGames(
     scope.async(Dispatchers.IO, block = block).await()
 
   /**
+   * The mounted storage that holds the file or folder at [path], such as a game's, or null when
+   * none does.
+   */
+  fun storageOf(path: String): StorageTarget? {
+    val file = File(path).absoluteFile
+    return storage()
+      .filter { file.startsWith(File(it.root).absoluteFile) }
+      .maxByOrNull { it.root.length }
+  }
+
+  /**
    * Where [rom] is on the device: in its [platformFolder] on a storage target by its server name,
    * else in the file the latest scan matched by content.
    */

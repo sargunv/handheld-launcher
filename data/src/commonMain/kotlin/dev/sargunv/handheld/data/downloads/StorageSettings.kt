@@ -15,8 +15,15 @@ data class StorageTarget(
   val id: String = root,
 )
 
-/** How much room a [StorageTarget] has left. */
-data class StorageSpace(val target: StorageTarget, val freeBytes: Long)
+/** How much room a [StorageTarget] has left, of its [totalBytes]. */
+data class StorageSpace(val target: StorageTarget, val freeBytes: Long, val totalBytes: Long = 0) {
+  /** How full the storage is, from 0 to 1, or null when its size isn't known. */
+  val fill: Float?
+    get() =
+      totalBytes
+        .takeIf { it > 0 }
+        ?.let { ((it - freeBytes).coerceAtLeast(0).toDouble() / it).toFloat().coerceIn(0f, 1f) }
+}
 
 /**
  * Which storage new downloads may go to, and in what order to try them. By default every storage is

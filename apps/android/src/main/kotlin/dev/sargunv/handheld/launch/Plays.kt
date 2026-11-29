@@ -40,6 +40,8 @@ data class PendingPlay(val game: GameKey, val title: String, val gameOver: Boole
  *   companion's Quit, and returns whether it's gone.
  * @param launcherInFront whether the launcher is what the first display shows.
  * @param unfinished the games of [pending], which this keeps up to date.
+ * @param onStarted hears of each game once its emulator has started, so a failed or cancelled
+ *   launch doesn't count as a play.
  */
 internal class Plays(
   private val scope: CoroutineScope,
@@ -47,6 +49,7 @@ internal class Plays(
   private val closeEmulator: suspend (packageName: String) -> Boolean,
   private val launcherInFront: StateFlow<Boolean>,
   private val unfinished: MutableStateFlow<Set<GameKey>>,
+  private val onStarted: (GameKey) -> Unit = {},
 ) {
   private val lock = Any()
 
@@ -194,6 +197,7 @@ internal class Plays(
     ): List<String> {
       if (!start()) return emptyList()
       started = true
+      onStarted(this@Play.game)
       return scope
         .async {
           try {

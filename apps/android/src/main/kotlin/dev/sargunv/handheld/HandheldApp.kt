@@ -134,7 +134,14 @@ class HandheldApp : Application() {
 
   /** The plays, from the start of each launch until its notes are in. */
   internal val plays by lazy {
-    Plays(scope, playSaves, emulators::close, launcherInFront, data.adopter.unfinished)
+    Plays(
+      scope,
+      playSaves,
+      emulators::close,
+      launcherInFront,
+      data.adopter.unfinished,
+      onStarted = data.plays::record,
+    )
   }
 
   private val device by lazy {

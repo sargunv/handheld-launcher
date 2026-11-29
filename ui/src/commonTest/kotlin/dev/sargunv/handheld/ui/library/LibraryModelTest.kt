@@ -1,6 +1,8 @@
 package dev.sargunv.handheld.ui.library
 
 import dev.sargunv.handheld.data.downloads.RomStatus
+import dev.sargunv.handheld.data.settings.LibraryFilter
+import dev.sargunv.handheld.data.settings.LibrarySort
 import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.CollectionKind
 import dev.sargunv.handheld.domain.Platform

@@ -51,6 +51,23 @@ class RetroAchievementsClientTest {
   }
 
   @Test
+  fun readsTheAccountsPointsWithItsToken() = runTest {
+    val points =
+      client(
+          body =
+            """{"Success":true,"User":"Player","Token":"ra_token","Score":1234,
+            "SoftcoreScore":56,"Messages":0,"Permissions":1,"AccountType":"Registered"}""",
+        )
+        .points(RetroAchievementsAccount("Player", "ra_token"))
+    assertEquals(RetroAchievementsPoints(hardcore = 1234, softcore = 56), points)
+    val form = parseQueryString(requests.single().second)
+    assertEquals("login2", form["r"])
+    assertEquals("Player", form["u"])
+    assertEquals("ra_token", form["t"])
+    assertNull(form["p"])
+  }
+
+  @Test
   fun saysWhyASignInFailed() = runTest {
     val error =
       assertFailsWith<RetroAchievementsException> {

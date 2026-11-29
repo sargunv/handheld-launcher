@@ -91,6 +91,23 @@ data class Rom(
   val files: List<RomFile>,
   /** When the ROM was added to the server. */
   override val addedAt: Instant,
+  /** Absolute URLs of the screenshots the server keeps, in its order. */
+  val screenshotUrls: List<String> = emptyList(),
+  /** The absolute URL of the manual the server keeps, a PDF, or null when it has none. */
+  val manualUrl: String? = null,
+  val developers: List<String> = emptyList(),
+  val publishers: List<String> = emptyList(),
+  /**
+   * Every company the metadata names, developers and publishers together. The sources often don't
+   * say which company did what, so [developers] and [publishers] can be empty when this isn't.
+   */
+  val companies: List<String> = emptyList(),
+  /** The series the game belongs to, such as `Castlevania`. */
+  val franchises: List<String> = emptyList(),
+  /** The regions of the ROM's release, such as `USA`, from its file name or its metadata. */
+  val regions: List<String> = emptyList(),
+  /** How many can play, as the metadata says it, such as `1` or `1-4`, or null when unknown. */
+  val playerCount: String? = null,
 ) : LibraryGame {
   override val key: GameKey
     get() = GameKey.Romm(id)

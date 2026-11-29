@@ -35,8 +35,8 @@ internal class LibrarySync(
    * Brings the cache up to date with the server. Platforms and collections are small, so they're
    * fetched whole every time. ROMs are fetched whole the first time, and afterwards only those the
    * server changed since the last sync. The server's list of ROM ids then tells which ROMs are
-   * gone, and which ones the cache lacks, which are fetched one by one. The user's recently played
-   * ROMs are fetched whole too, since playing doesn't change a ROM.
+   * gone, and which ones the cache lacks, which are fetched one by one. When the user last played
+   * each ROM is fetched whole too, since playing doesn't change a ROM.
    *
    * A sync that fails leaves the cache usable: what it wrote stays, and the next sync fetches the
    * same changes again.
@@ -78,10 +78,12 @@ internal class LibrarySync(
         client.smartCollections().map { it.toDomain() to it.romIds }
     cache.replaceCollections(collections)
 
-    val played = client.recentlyPlayed(RECENTLY_PLAYED_LIMIT)
-    cache.replaceRecentlyPlayed(
-      played.mapNotNull { rom -> rom.romUser?.lastPlayed?.let { rom.id to it } }.toMap(),
-    )
+    val played = buildMap {
+      client.playedRoms(pageSize).collect { page ->
+        for (rom in page.items) rom.romUser?.lastPlayed?.let { put(rom.id, it) }
+      }
+    }
+    cache.replaceLastPlayed(played)
 
     newest?.let { cache.setSyncValue(ROM_CURSOR_KEY, it.toString()) }
   }
@@ -96,9 +98,6 @@ internal class LibrarySync(
      * ROM twice is harmless.
      */
     val CURSOR_OVERLAP = 10.minutes
-
-    /** How many of the user's most recently played ROMs a sync keeps. */
-    const val RECENTLY_PLAYED_LIMIT = 20
   }
 }
 
@@ -122,8 +121,22 @@ internal fun RommRom.toDomain(client: RommClient): Rom {
     coverLargeUrl = coverUrl(pathCoverLarge, client),
     files = files.map { it.toDomain() },
     addedAt = createdAt,
+    screenshotUrls = screenshots.filter { it.isNotBlank() }.map(client::resolve),
+    manualUrl =
+      pathManual
+        ?.takeIf { hasManual && it.isNotBlank() }
+        ?.let { client.resolve("$RESOURCES_PATH/${it.trimStart('/')}") },
+    developers = metadatum?.developers.orEmpty().distinct(),
+    publishers = metadatum?.publishers.orEmpty().distinct(),
+    companies = metadatum?.companies.orEmpty().distinct(),
+    franchises = metadatum?.franchises.orEmpty().distinct(),
+    regions = regions.distinct(),
+    playerCount = metadatum?.playerCount?.trim()?.ifEmpty { null },
   )
 }
+
+/** Where RomM serves the files it keeps, such as covers, screenshots and manuals. */
+private const val RESOURCES_PATH = "/assets/romm/resources"
 
 /** The cover RomM keeps, else the metadata source's. RomM sends an empty string for none. */
 private fun RommRom.coverUrl(path: String?, client: RommClient): String? =

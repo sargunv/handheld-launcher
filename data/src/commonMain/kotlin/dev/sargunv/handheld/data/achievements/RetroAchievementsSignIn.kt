@@ -1,12 +1,15 @@
 package dev.sargunv.handheld.data.achievements
 
+import co.touchlab.kermit.Logger
 import dev.sargunv.handheld.data.SecretStore
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -44,6 +47,25 @@ class RetroAchievementsSignIn(
   /** The account the device is signed in to, or null while it isn't or isn't read yet. */
   val account: StateFlow<RetroAchievementsAccount?> =
     store.value.stateIn(scope, SharingStarted.Eagerly, null)
+
+  /**
+   * The points the account has earned, read from RetroAchievements once each time the account
+   * changes, or null while there's no account, or the points couldn't be read, as when offline.
+   */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  val points: StateFlow<RetroAchievementsPoints?> =
+    account
+      .mapLatest { account ->
+        account?.let {
+          try {
+            client.points(it)
+          } catch (e: RetroAchievementsException) {
+            Logger.withTag("RetroAchievementsSignIn").w(e) { "Couldn't read the account's points" }
+            null
+          }
+        }
+      }
+      .stateIn(scope, SharingStarted.Eagerly, null)
 
   private val attempts = MutableStateFlow<Attempt?>(null)
 

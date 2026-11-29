@@ -32,6 +32,25 @@ class RetroAchievementsClient(private val userAgent: String, private val http: H
    * @throws RetroAchievementsException when the server can't be reached or turns the sign-in down.
    */
   suspend fun signIn(username: String, password: String): RetroAchievementsAccount {
+    val login = login(username, "p" to password)
+    val user = login.user
+    val token = login.token
+    if (user == null || token == null) throw RetroAchievementsException(login.error)
+    return RetroAchievementsAccount(username = user, token = token)
+  }
+
+  /**
+   * The points [account] has earned, read by signing in again with its token.
+   *
+   * @throws RetroAchievementsException when the server can't be reached or turns the token down.
+   */
+  suspend fun points(account: RetroAchievementsAccount): RetroAchievementsPoints {
+    val login = login(account.username, "t" to account.token)
+    return RetroAchievementsPoints(hardcore = login.score, softcore = login.softcoreScore)
+  }
+
+  /** Signs in as [username] with [secret], a password (`p`) or a token (`t`). */
+  private suspend fun login(username: String, secret: Pair<String, String>): LoginResponse {
     val response = network {
       http.post(ENDPOINT) {
         header(HttpHeaders.UserAgent, userAgent)
@@ -40,7 +59,7 @@ class RetroAchievementsClient(private val userAgent: String, private val http: H
             parameters {
               append("r", "login2")
               append("u", username)
-              append("p", password)
+              append(secret.first, secret.second)
             },
           ),
         )
@@ -48,11 +67,8 @@ class RetroAchievementsClient(private val userAgent: String, private val http: H
     }
     val login =
       response.decode<LoginResponse> { RetroAchievementsException("Unreadable response", it) }
-    val user = login.user
-    val token = login.token
-    if (!login.success || user == null || token == null)
-      throw RetroAchievementsException(login.error)
-    return RetroAchievementsAccount(username = user, token = token)
+    if (!login.success) throw RetroAchievementsException(login.error)
+    return login
   }
 
   /**
@@ -98,6 +114,8 @@ class RetroAchievementsClient(private val userAgent: String, private val http: H
     @SerialName("User") val user: String? = null,
     @SerialName("Token") val token: String? = null,
     @SerialName("Error") val error: String? = null,
+    @SerialName("Score") val score: Int = 0,
+    @SerialName("SoftcoreScore") val softcoreScore: Int = 0,
   )
 
   companion object {
@@ -114,6 +132,12 @@ class RetroAchievementsClient(private val userAgent: String, private val http: H
       "HandheldLauncher/$appVersion $rcheevosClause"
   }
 }
+
+/**
+ * The points a RetroAchievements account has earned: [hardcore] from achievements unlocked in
+ * hardcore, and [softcore] from the rest.
+ */
+data class RetroAchievementsPoints(val hardcore: Int, val softcore: Int)
 
 /** A request to RetroAchievements that failed, with why as its message when that's known. */
 class RetroAchievementsException(message: String?, cause: Throwable? = null) :
