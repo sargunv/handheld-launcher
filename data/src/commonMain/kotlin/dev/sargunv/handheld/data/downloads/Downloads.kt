@@ -362,7 +362,9 @@ class DownloadManager(
 
   /** The room each storage target has left. */
   suspend fun storageSpace(): List<StorageSpace> =
-    withContext(Dispatchers.IO) { storage().map { StorageSpace(it, freeBytes(it.root)) } }
+    withContext(Dispatchers.IO) {
+      storage().map { StorageSpace(it, freeBytes(it.root), File(it.root).totalSpace) }
+    }
 
   /**
    * Takes the games sent to the device [deviceId] from RomM's web page into the queue. A request

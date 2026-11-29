@@ -7,6 +7,11 @@ import dev.sargunv.handheld.data.downloads.DownloadManager
 import dev.sargunv.handheld.data.downloads.LocalGameState
 import dev.sargunv.handheld.data.downloads.StorageTarget
 import dev.sargunv.handheld.data.downloads.UploadManager
+import dev.sargunv.handheld.data.library.GameRecord
+import dev.sargunv.handheld.data.library.LibrarySearch
+import dev.sargunv.handheld.data.library.LibraryShelves
+import dev.sargunv.handheld.data.library.PlayLog
+import dev.sargunv.handheld.data.library.latest
 import dev.sargunv.handheld.data.romm.RommAccount
 import dev.sargunv.handheld.data.romm.RommSession
 import dev.sargunv.handheld.data.romm.RommState
@@ -20,13 +25,19 @@ import dev.sargunv.handheld.domain.saves.BuiltInSaves
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.File
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -35,8 +46,8 @@ import kotlinx.coroutines.launch
  * sync, for as long as [scope] runs.
  *
  * @param credentials where the RomM sign-in is kept.
- * @param dataDir where the download queue, the content scan's cache, save sync's records and the
- *   built-in session's saves go.
+ * @param dataDir where the download queue, the content scan's cache, the play log, save sync's
+ *   records and the built-in session's saves go.
  * @param cacheDir where save sync stages the saves it downloads.
  * @param settingsFile where the settings are kept.
  * @param storage lists the mounted storage targets, the device's own first.
@@ -77,6 +88,51 @@ class HandheldData(
 
   val uploads = UploadManager(romm, scope)
 
+  /** When each game was last played on this device. */
+  val plays = PlayLog(File(dataDir, "plays.json"), scope)
+
+  /** Finds games by title, offline. */
+  val search = LibrarySearch(library, games.localGames())
+
+  /** The platforms and collections with games, with their counts. */
+  val shelves = LibraryShelves(library, downloads.statuses(), games.localGames())
+
+  /**
+   * The games played most recently, on this device or as the server last said of any device, the
+   * latest first, local games included.
+   */
+  fun recentlyPlayed(limit: Int): Flow<List<LibraryGame>> =
+    combine(
+        library.lastPlayed(),
+        plays.lastPlayed,
+        games.localGames().onStart { emit(emptyList()) },
+      ) { server, device, local ->
+        val times = server.mapKeysTo(mutableMapOf<GameKey, Instant>()) { GameKey.Romm(it.key) }
+        for ((key, at) in device) times[key] = latest(times[key], at)!!
+        val localByKey = local.associateBy { it.key }
+        val ordered = times.entries.sortedByDescending { it.value }.map { it.key }
+        val roms =
+          library.roms(ordered.mapNotNull { (it as? GameKey.Romm)?.romId }).associateBy { it.key }
+        ordered.mapNotNull { roms[it] ?: localByKey[it] }.take(limit)
+      }
+      .distinctUntilChanged()
+
+  /** The player's record with [game]: when it was last played, and its saves' state. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun record(game: GameKey): Flow<GameRecord> =
+    when (game) {
+      is GameKey.Romm ->
+        combine(
+          library.lastPlayed(game.romId),
+          plays.lastPlayed(game),
+          saveSync.flatMapLatest { it?.statuses(game.romId) ?: flowOf(emptyList()) },
+        ) { server, device, saves ->
+          GameRecord(latest(server, device), saves, savesSync = true)
+        }
+      is GameKey.Local ->
+        plays.lastPlayed(game).map { GameRecord(it, emptyList(), savesSync = false) }
+    }.distinctUntilChanged()
+
   /**
    * Signs out of the server, and stops an upload that's sending. Unless [keepQueue], the downloads
    * not yet done leave the queue, and the server hears of each install it asked for that was
@@ -109,7 +165,13 @@ class HandheldData(
     romm.state
       .map { account ->
         (account as? RommAccount)?.let {
-          SaveSync(it.client, it.saveRecords, it.saveHistory, File(cacheDir, "save-staging"))
+          SaveSync(
+            it.client,
+            it.saveRecords,
+            it.saveHistory,
+            File(cacheDir, "save-staging"),
+            deviceId = it.credentials.deviceId,
+          )
         }
       }
       .stateIn(scope, SharingStarted.Eagerly, null)
@@ -130,7 +192,9 @@ class HandheldData(
           emptyList()
         },
         builtInSaveFolders,
+        plays,
       ),
       scope,
+      onPlay = plays::record,
     )
 }

@@ -31,6 +31,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
 class SaveSyncTest {
@@ -56,6 +57,8 @@ class SaveSyncTest {
     val emulator: String?,
     val updatedAt: Instant,
     val hash: String? = contentHash(bytes),
+    /** The id and name of the device the save came from. */
+    val origin: Pair<String, String>? = null,
   )
 
   /**
@@ -116,8 +119,9 @@ class SaveSyncTest {
       at: Instant,
       hash: String? = contentHash(bytes),
       emulator: String = "melonds",
+      origin: Pair<String, String>? = null,
     ): Stored {
-      val save = Stored(nextId++, name, bytes, SAVE_SLOT, emulator, at, hash)
+      val save = Stored(nextId++, name, bytes, SAVE_SLOT, emulator, at, hash, origin)
       stored += save
       return save
     }
@@ -128,6 +132,8 @@ class SaveSyncTest {
     {"id": $id, "rom_id": 7, "user_id": 1, "file_name": "$name", "file_size_bytes": ${bytes.size},
      "emulator": ${emulator?.let { "\"$it\"" }}, "slot": ${slot?.let { "\"$it\"" }},
      "content_hash": ${hash?.let { "\"$it\"" }}, "download_path": "/api/saves/$id/content",
+     "origin_device_id": ${origin?.let { "\"${it.first}\"" }},
+     "device_syncs": [${origin?.let { """{"device_id": "${it.first}", "device_name": "${it.second}"}""" }.orEmpty()}],
      "created_at": "$updatedAt", "updated_at": "$updatedAt"}
     """
 
@@ -138,6 +144,7 @@ class SaveSyncTest {
       File(root, "history"),
       File(root, "staging"),
       clock,
+      deviceId = "this-device",
     )
 
   /** The copies of [game]'s saves the history keeps, as the save history lists them. */
@@ -207,6 +214,38 @@ class SaveSyncTest {
     server.refuseUploads = false
     assertIs<SaveSyncResult.Pushed>(sync.sync(game))
     assertContentEquals(mine, server.uploads.single().bytes)
+  }
+
+  @Test
+  fun notesWhereEachSaveStands() = runTest {
+    val (server, sync) = synced()
+    val syncedAt = now
+    val status = sync.statuses(game.romId).first().single()
+    assertEquals(SaveState.Synced, status.state)
+    assertEquals("melonds", status.emulator)
+    assertEquals(syncedAt, status.syncedAt)
+
+    now = Instant.parse("2025-03-02T00:00:00Z")
+    server.push("Pokemon Black.sav", v2, now, origin = "thor" to "AYN Thor")
+    sync.sync(game)
+    assertEquals(SaveOrigin.OtherDevice("AYN Thor"), sync.statuses(game.romId).first()[0].origin)
+
+    now = Instant.parse("2025-03-03T00:00:00Z")
+    saveFile.writeBytes(mine)
+    server.refuseUploads = true
+    assertFailsWith<RommException> { sync.push(game) }
+    val failed = sync.statuses(game.romId).first().single()
+    assertIs<SaveState.NotSynced>(failed.state)
+    assertEquals(now, failed.checkedAt)
+    assertEquals(Instant.parse("2025-03-02T00:00:00Z"), failed.syncedAt)
+    assertEquals(SaveOrigin.OtherDevice("AYN Thor"), failed.origin)
+
+    server.refuseUploads = false
+    sync.push(game)
+    val pushed = sync.statuses(game.romId).first().single()
+    assertEquals(SaveState.Synced, pushed.state)
+    assertEquals(SaveOrigin.ThisDevice, pushed.origin)
+    assertEquals(emptyList(), sync.statuses(70).first(), "Another game's saves aren't listed")
   }
 
   @Test

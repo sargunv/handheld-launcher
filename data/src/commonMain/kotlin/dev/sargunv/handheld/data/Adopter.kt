@@ -22,11 +22,14 @@ import kotlinx.coroutines.sync.withLock
  * The one adopt step, for as long as [scope] runs: each of [adoptions], a file on the device that's
  * a ROM's, hands what [state] keeps for it as a local game to the ROM. A game whose play isn't
  * over, by [unfinished], waits until it is.
+ *
+ * @param onPlay hears of each game [play] starts, as it starts.
  */
 class Adopter(
   private val adoptions: Flow<List<Adoption>>,
   private val state: PerGameState,
   scope: CoroutineScope,
+  private val onPlay: (GameKey) -> Unit = {},
 ) {
   /**
    * The games whose play isn't over: its launch, its game or what follows it, such as sending its
@@ -64,6 +67,7 @@ class Adopter(
     mutex
       .withLock {
         adopt(adoptions.first().filter { it.rom == game })
+        onPlay(game)
         async(start = CoroutineStart.UNDISPATCHED) { launch() }
       }
       .await()

@@ -1,5 +1,6 @@
 package dev.sargunv.handheld.data.saves
 
+import co.touchlab.kermit.Logger
 import dev.sargunv.handheld.data.JsonFile
 import dev.sargunv.handheld.data.romm.RommClient
 import dev.sargunv.handheld.data.romm.RommException
@@ -12,6 +13,12 @@ import java.nio.file.StandardOpenOption
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -144,9 +151,10 @@ sealed interface PushResult : SaveSyncResult
  * server's when its newest save in [SAVE_SLOT] isn't the one recorded. It never replaces a save on
  * the device without first copying it into [history], and it never deletes one.
  *
- * Calls run one at a time.
+ * Calls run one at a time. Each one notes how it ended for the game's save, which [statuses] reads.
  *
  * @param staging where downloads go before they're checked.
+ * @param deviceId the server's id for this device, which tells this device's saves from others'.
  */
 class SaveSync(
   private val client: RommClient,
@@ -154,8 +162,94 @@ class SaveSync(
   private val history: File,
   private val staging: File,
   private val clock: Clock = Clock.System,
+  private val deviceId: String? = null,
 ) {
   private val mutex = Mutex()
+
+  /** Counts the statuses written, so [statuses] reads them again after each. */
+  private val statusWrites = MutableStateFlow(0)
+
+  /**
+   * Where each of the ROM [romId]'s saves on this device stands with the server, as of its latest
+   * sync, the latest first, and again after each sync. It reads only what's on the device. A save
+   * that has never synced, or that neither side has, isn't listed.
+   */
+  fun statuses(romId: Long): Flow<List<SaveStatus>> =
+    statusWrites
+      .map {
+        File(records, STATUS_FOLDER)
+          .listFiles { file -> file.name.startsWith("$romId-") && file.extension == "json" }
+          .orEmpty()
+          .mapNotNull { JsonFile(it, StoredStatus.serializer()).read()?.toStatus() }
+          .sortedByDescending { it.checkedAt }
+      }
+      .flowOn(Dispatchers.IO)
+      .distinctUntilChanged()
+
+  /** Runs [block], a call for [game], and notes how it ended, or that it failed. */
+  private suspend fun <T : SaveSyncResult> tracked(game: GameSave, block: suspend () -> T): T {
+    val result =
+      try {
+        block()
+      } catch (e: RommException) {
+        noteStatus(game, SaveState.NotSynced(e.message))
+        throw e
+      } catch (e: IOException) {
+        noteStatus(game, SaveState.NotSynced(e.message))
+        throw e
+      }
+    when (result) {
+      SaveSyncResult.NoSave -> {}
+      is SaveSyncResult.UpToDate -> noteStatus(game, SaveState.Synced)
+      is SaveSyncResult.Pulled -> noteStatus(game, SaveState.Synced, originOf(result.save))
+      is SaveSyncResult.Pushed -> noteStatus(game, SaveState.Synced, SaveOrigin.ThisDevice)
+      is SaveSyncResult.Conflict -> noteStatus(game, SaveState.Conflict)
+      is SaveSyncResult.NoFolder -> noteStatus(game, SaveState.NoFolder)
+      is SaveSyncResult.ServerNewer -> noteStatus(game, SaveState.ServerNewer)
+      is SaveSyncResult.Resolved ->
+        noteStatus(
+          game,
+          SaveState.Synced,
+          if (result.kept == SaveCopy.Device) SaveOrigin.ThisDevice else originOf(result.save),
+        )
+    }
+    return result
+  }
+
+  /**
+   * Notes that [game]'s save is in [state] now. A save that's [SaveState.Synced] came from
+   * [origin], or from where it came before when that isn't known; any other state keeps when and
+   * from where it last synced.
+   */
+  private fun noteStatus(game: GameSave, state: SaveState, origin: SaveOrigin? = null) {
+    val file = JsonFile(File(records, "$STATUS_FOLDER/${game.key}.json"), StoredStatus.serializer())
+    val before = file.read()
+    val now = clock.now().toEpochMilliseconds()
+    val synced = state == SaveState.Synced
+    val status =
+      StoredStatus(
+        emulator = game.emulator,
+        state = StoredState.of(state),
+        reason = (state as? SaveState.NotSynced)?.reason,
+        checkedAt = now,
+        syncedAt = if (synced) now else before?.syncedAt,
+        origin = (if (synced) origin?.let(StoredOrigin::of) else null) ?: before?.origin,
+      )
+    try {
+      file.write(status)
+    } catch (e: IOException) {
+      // The save synced or not either way; only the note of it is lost.
+      Logger.withTag("SaveSync").w(e) { "Couldn't note the status of ${game.key}" }
+    }
+    statusWrites.update { it + 1 }
+  }
+
+  /** The device [save] came from, or null when the server doesn't say. */
+  private fun originOf(save: RommSave): SaveOrigin? {
+    val origin = save.originDeviceId ?: return null
+    if (origin == deviceId) return SaveOrigin.ThisDevice
+    return SaveOrigin.OtherDevice(save.deviceSyncs.find { it.deviceId == origin }?.deviceName)
+  }
 
   /**
    * Brings [game]'s save in step with the server: pulls the server's save when only it changed or
@@ -172,10 +266,12 @@ class SaveSync(
   suspend fun sync(game: GameSave, emulatorMayRun: Boolean = false): SaveSyncResult =
     mutex.withLock {
       withContext(Dispatchers.IO) {
-        val local = game.unit.read()
-        when (val found = settle(game, local)) {
-          is SaveSyncResult.ServerNewer -> pull(game, found.server, local, emulatorMayRun)
-          else -> found
+        tracked(game) {
+          val local = game.unit.read()
+          when (val found = settle(game, local)) {
+            is SaveSyncResult.ServerNewer -> pull(game, found.server, local, emulatorMayRun)
+            else -> found
+          }
         }
       }
     }
@@ -189,7 +285,7 @@ class SaveSync(
    * @throws IOException when the save file can't be read.
    */
   suspend fun push(game: GameSave): PushResult = mutex.withLock {
-    withContext(Dispatchers.IO) { settle(game, game.unit.read()) }
+    withContext(Dispatchers.IO) { tracked(game) { settle(game, game.unit.read()) } }
   }
 
   /**
@@ -237,35 +333,44 @@ class SaveSync(
     emulatorMayRun: Boolean = false,
   ): SaveSyncResult.Resolved = mutex.withLock {
     withContext(Dispatchers.IO) {
-      val local = game.unit.read() ?: throw IOException("Save missing")
-      val file = local.file
-      when (keep) {
-        SaveCopy.Device -> {
-          val serverBytes = download(conflict.server)
-          keepInHistory(game, SaveCopy.Server, conflict.server.fileName, serverBytes)
-          val pushed = upload(game, local.name, local.bytes, SAVE_SLOT)
-          record(game, local.hash, pushed)
-          SaveSyncResult.Resolved(keep, file, pushed)
-        }
-        SaveCopy.Server -> {
-          val kept = keepInHistory(game, SaveCopy.Device, local.name, local.bytes)
-          // A name of its own, so the upload doesn't replace an earlier one.
-          val stamp = clock.now().toString().replace(':', '-')
-          val base = local.name.substringBeforeLast('.')
-          val extension = local.name.substringAfterLast('.', "")
-          val name = "$base (conflict $stamp).$extension"
-          val uploadError =
-            try {
-              upload(game, name, local.bytes, slot = null)
-              null
-            } catch (e: RommException) {
-              e.message
-            }
-          val serverBytes = download(conflict.server)
-          val replaced = replace(game, file, serverBytes, keptAs = kept)
-          recordPull(game, conflict.server, serverBytes, replaced, emulatorMayRun)
-          SaveSyncResult.Resolved(keep, file, conflict.server, uploadError)
-        }
+      tracked(game) { resolveLocked(game, conflict, keep, emulatorMayRun) }
+    }
+  }
+
+  private suspend fun resolveLocked(
+    game: GameSave,
+    conflict: SaveSyncResult.Conflict,
+    keep: SaveCopy,
+    emulatorMayRun: Boolean,
+  ): SaveSyncResult.Resolved {
+    val local = game.unit.read() ?: throw IOException("Save missing")
+    val file = local.file
+    return when (keep) {
+      SaveCopy.Device -> {
+        val serverBytes = download(conflict.server)
+        keepInHistory(game, SaveCopy.Server, conflict.server.fileName, serverBytes)
+        val pushed = upload(game, local.name, local.bytes, SAVE_SLOT)
+        record(game, local.hash, pushed)
+        SaveSyncResult.Resolved(keep, file, pushed)
+      }
+      SaveCopy.Server -> {
+        val kept = keepInHistory(game, SaveCopy.Device, local.name, local.bytes)
+        // A name of its own, so the upload doesn't replace an earlier one.
+        val stamp = clock.now().toString().replace(':', '-')
+        val base = local.name.substringBeforeLast('.')
+        val extension = local.name.substringAfterLast('.', "")
+        val name = "$base (conflict $stamp).$extension"
+        val uploadError =
+          try {
+            upload(game, name, local.bytes, slot = null)
+            null
+          } catch (e: RommException) {
+            e.message
+          }
+        val serverBytes = download(conflict.server)
+        val replaced = replace(game, file, serverBytes, keptAs = kept)
+        recordPull(game, conflict.server, serverBytes, replaced, emulatorMayRun)
+        SaveSyncResult.Resolved(keep, file, conflict.server, uploadError)
       }
     }
   }
@@ -480,3 +585,105 @@ private fun SyncRecord?.matches(server: RommSave): Boolean =
   this != null &&
     serverSaveId == server.id &&
     serverUpdatedAt == server.updatedAt.toEpochMilliseconds()
+
+/** Where one of a game's saves on this device stands with the server, as of its latest sync. */
+data class SaveStatus(
+  /** The emulator the server files the save under. */
+  val emulator: String,
+  val state: SaveState,
+  /** When the save last synced, or tried to. */
+  val checkedAt: Instant,
+  /** When the device's save and the server's were last the same, or null when they never were. */
+  val syncedAt: Instant?,
+  /** The device the save on this device came from, as of [syncedAt], or null when unknown. */
+  val origin: SaveOrigin?,
+)
+
+/** How a save's latest sync ended. */
+sealed interface SaveState {
+  /** The device and the server hold the same save. */
+  data object Synced : SaveState
+
+  /** The server has a newer save, which the next launch takes. */
+  data object ServerNewer : SaveState
+
+  /** Both copies changed, and the next launch asks which to keep. */
+  data object Conflict : SaveState
+
+  /** The server has a save the device has no folder for yet. */
+  data object NoFolder : SaveState
+
+  /** The sync failed, for [reason] when known, such as when the server is out of reach. */
+  data class NotSynced(val reason: String?) : SaveState
+}
+
+/** The device a save came from. */
+sealed interface SaveOrigin {
+  data object ThisDevice : SaveOrigin
+
+  /** Another device, by the [name] the server gives it, or null when it gives none. */
+  data class OtherDevice(val name: String?) : SaveOrigin
+}
+
+/** Where [SaveSync] notes each save's status, within its records. */
+private const val STATUS_FOLDER = "status"
+
+/** A [SaveStatus] as a file keeps it, with times in milliseconds since the epoch. */
+@Serializable
+private data class StoredStatus(
+  val emulator: String,
+  val state: StoredState,
+  val reason: String? = null,
+  val checkedAt: Long,
+  val syncedAt: Long? = null,
+  val origin: StoredOrigin? = null,
+) {
+  fun toStatus() =
+    SaveStatus(
+      emulator = emulator,
+      state =
+        when (state) {
+          StoredState.Synced -> SaveState.Synced
+          StoredState.ServerNewer -> SaveState.ServerNewer
+          StoredState.Conflict -> SaveState.Conflict
+          StoredState.NoFolder -> SaveState.NoFolder
+          StoredState.NotSynced -> SaveState.NotSynced(reason)
+        },
+      checkedAt = Instant.fromEpochMilliseconds(checkedAt),
+      syncedAt = syncedAt?.let(Instant::fromEpochMilliseconds),
+      origin =
+        origin?.let {
+          if (it.thisDevice) SaveOrigin.ThisDevice else SaveOrigin.OtherDevice(it.name)
+        },
+    )
+}
+
+private enum class StoredState {
+  Synced,
+  ServerNewer,
+  Conflict,
+  NoFolder,
+  NotSynced;
+
+  companion object {
+    fun of(state: SaveState) =
+      when (state) {
+        SaveState.Synced -> Synced
+        SaveState.ServerNewer -> ServerNewer
+        SaveState.Conflict -> Conflict
+        SaveState.NoFolder -> NoFolder
+        is SaveState.NotSynced -> NotSynced
+      }
+  }
+}
+
+@Serializable
+private data class StoredOrigin(val thisDevice: Boolean, val name: String? = null) {
+  companion object {
+    fun of(origin: SaveOrigin) =
+      when (origin) {
+        SaveOrigin.ThisDevice -> StoredOrigin(thisDevice = true)
+        is SaveOrigin.OtherDevice -> StoredOrigin(thisDevice = false, origin.name)
+      }
+  }
+}

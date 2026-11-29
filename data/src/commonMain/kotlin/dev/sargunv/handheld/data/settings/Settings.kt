@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import dev.sargunv.handheld.data.JsonFile
 import dev.sargunv.handheld.data.downloads.StorageSettings
 import dev.sargunv.handheld.domain.Adoption
+import dev.sargunv.handheld.domain.CollectionKind
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.launch.LaunchRules
 import java.io.File
@@ -17,7 +18,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * The settings the app keeps between launches. Each is changed where it applies: a game's in its
@@ -162,7 +169,85 @@ enum class LibraryTab(val title: String) {
 data class LibrarySettings(
   /** The tab Library shows when it opens: the one it was last left on. */
   val tab: LibraryTab = LibraryTab.Platforms,
+  /** Each grid's sort and filter, for the grids the player changed them in. */
+  val views: Map<LibraryGrid, GridView> = emptyMap(),
+) {
+  /** [grid]'s sort and filter. */
+  fun view(grid: LibraryGrid): GridView = views[grid] ?: GridView()
+
+  /** These settings with [grid]'s sort and filter changed to [view]. */
+  fun withView(grid: LibraryGrid, view: GridView): LibrarySettings =
+    copy(views = if (view == GridView()) views - grid else views + (grid to view))
+}
+
+/**
+ * A grid of games in Library, which keeps its own sort and filter: a tab's, or the grid of a
+ * platform's or a collection's games.
+ */
+@Serializable(with = LibraryGridSerializer::class)
+sealed interface LibraryGrid {
+  /** The grid of one of the tabs of games, On device or All games. */
+  data class OfTab(val tab: LibraryTab) : LibraryGrid
+
+  /** The grid of the games on the platform with RomM's id [platformId]. */
+  data class OfPlatform(val platformId: Long) : LibraryGrid
+
+  /** The grid of the games in the collection of [kind] with RomM's id [id]. */
+  data class OfCollection(val kind: CollectionKind, val id: Long) : LibraryGrid
+}
+
+/** How a grid orders its games. */
+enum class LibrarySort(val title: String) {
+  Name("Name"),
+  RecentlyAdded("Recently added"),
+}
+
+/** Which of its games a grid shows. */
+enum class LibraryFilter(val title: String) {
+  All("All"),
+  OnDevice("On device"),
+  NotOnDevice("Not on device"),
+}
+
+/** A grid's sort and filter. */
+@Serializable
+data class GridView(
+  val sort: LibrarySort = LibrarySort.Name,
+  val filter: LibraryFilter = LibraryFilter.All,
 )
+
+/**
+ * Writes a [LibraryGrid] as a string, such as `platform:12`, so a map keyed by grids is a JSON
+ * object.
+ */
+internal object LibraryGridSerializer : KSerializer<LibraryGrid> {
+  override val descriptor =
+    PrimitiveSerialDescriptor("dev.sargunv.handheld.LibraryGrid", PrimitiveKind.STRING)
+
+  override fun serialize(encoder: Encoder, value: LibraryGrid) =
+    encoder.encodeString(
+      when (value) {
+        is LibraryGrid.OfTab -> "tab:${value.tab.name}"
+        is LibraryGrid.OfPlatform -> "platform:${value.platformId}"
+        is LibraryGrid.OfCollection -> "collection:${value.kind.name}:${value.id}"
+      },
+    )
+
+  override fun deserialize(decoder: Decoder): LibraryGrid {
+    val text = decoder.decodeString()
+    val parts = text.split(':')
+    return when (parts.first()) {
+      "tab" -> LibraryTab.entries.find { it.name == parts.getOrNull(1) }?.let(LibraryGrid::OfTab)
+      "platform" -> parts.getOrNull(1)?.toLongOrNull()?.let(LibraryGrid::OfPlatform)
+      "collection" -> {
+        val kind = CollectionKind.entries.find { it.name == parts.getOrNull(1) }
+        val id = parts.getOrNull(2)?.toLongOrNull()
+        if (kind != null && id != null) LibraryGrid.OfCollection(kind, id) else null
+      }
+      else -> null
+    } ?: throw SerializationException("Not a Library grid: $text")
+  }
+}
 
 /** How games in the built-in session take part in RetroAchievements. */
 @Serializable

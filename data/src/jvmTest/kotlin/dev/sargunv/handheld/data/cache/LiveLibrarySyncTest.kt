@@ -54,7 +54,10 @@ class LiveLibrarySyncTest {
     println(
       "Live sync: ${platforms.size} platforms, $romCount ROMs with " +
         "${roms.sumOf { it.files.size }} files (${roms.count { it.files.size > 1 }} with several), " +
-        "${cache.collections().first().size} collections",
+        "${cache.collections().first().size} collections, " +
+        "${roms.count { it.screenshotUrls.isNotEmpty() }} with screenshots, " +
+        "${roms.count { it.manualUrl != null }} with manuals, " +
+        "${cache.lastPlayed().first().size} played",
     )
   }
 }

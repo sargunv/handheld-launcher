@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.composeunstyled.Text
+import dev.sargunv.handheld.data.settings.LibraryFilter
+import dev.sargunv.handheld.data.settings.LibrarySort
 import dev.sargunv.handheld.ui.Palette
 import dev.sargunv.handheld.ui.focus.touchOnly
 import dev.sargunv.handheld.ui.places.AppState

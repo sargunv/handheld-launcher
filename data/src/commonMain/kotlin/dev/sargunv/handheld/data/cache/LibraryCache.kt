@@ -8,14 +8,17 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.db.AfterVersion
+import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
+import app.cash.sqldelight.db.SqlSchema
 import com.eygraber.sqldelight.androidx.driver.AndroidxSqliteDatabaseType
 import com.eygraber.sqldelight.androidx.driver.AndroidxSqliteDriver
 import dev.sargunv.handheld.data.cache.db.Collection as CollectionRow
 import dev.sargunv.handheld.data.cache.db.Collection_rom as CollectionRomRow
+import dev.sargunv.handheld.data.cache.db.Last_played
 import dev.sargunv.handheld.data.cache.db.LibraryDatabase
 import dev.sargunv.handheld.data.cache.db.Platform as PlatformRow
-import dev.sargunv.handheld.data.cache.db.Recently_played
 import dev.sargunv.handheld.data.cache.db.Rom as RomRow
 import dev.sargunv.handheld.data.cache.db.Rom_file
 import dev.sargunv.handheld.domain.Collection
@@ -56,8 +59,14 @@ private constructor(
           genresAdapter = StringListAdapter,
           release_dateAdapter = InstantAdapter,
           created_atAdapter = InstantAdapter,
+          screenshot_urlsAdapter = StringListAdapter,
+          developersAdapter = StringListAdapter,
+          publishersAdapter = StringListAdapter,
+          companiesAdapter = StringListAdapter,
+          franchisesAdapter = StringListAdapter,
+          regionsAdapter = StringListAdapter,
         ),
-      recently_playedAdapter = Recently_played.Adapter(last_playedAdapter = InstantAdapter),
+      last_playedAdapter = Last_played.Adapter(last_playedAdapter = InstantAdapter),
     )
   private val queries = database.libraryQueries
 
@@ -123,16 +132,62 @@ private constructor(
       }
     }
 
-  /** The ROMs the user played most recently, latest first. */
+  /**
+   * The ROMs the user played most recently on any device, as the server last said, latest first. It
+   * doesn't know of plays on this device the server hasn't heard of; `HandheldData.recentlyPlayed`
+   * adds those.
+   */
   fun recentlyPlayed(limit: Int): Flow<List<Rom>> =
     queries.recentlyPlayed(limit.toLong()).asFlow().map { query ->
       transaction { romsWithFiles(query) }
     }
 
+  /** When the user last played each ROM they've played, as the server last said, by ROM id. */
+  fun lastPlayed(): Flow<Map<Long, Instant>> =
+    queries.lastPlayed().asFlow().map { query ->
+      transaction { query.awaitAsList().associate { it.rom_id to it.last_played } }
+    }
+
+  /** When the user last played the ROM [romId], as the server last said, or null if never. */
+  fun lastPlayed(romId: Long): Flow<Instant?> =
+    queries.lastPlayedOf(romId).asFlow().map { query -> transaction { query.awaitAsOneOrNull() } }
+
   /** The ROMs added to the server most recently, newest first. */
   fun recentlyAdded(limit: Int): Flow<List<Rom>> =
     queries.recentlyAdded(limit.toLong()).asFlow().map { query ->
       transaction { romsWithFiles(query) }
+    }
+
+  /** The ROMs on a platform that were added to the server most recently, newest first. */
+  fun recentlyAddedOnPlatform(platformId: Long, limit: Int): Flow<List<Rom>> =
+    queries.recentlyAddedOnPlatform(platformId, limit.toLong()).asFlow().map { query ->
+      transaction { romsWithFiles(query) }
+    }
+
+  /** The ROMs in a collection that were added to the server most recently, newest first. */
+  fun recentlyAddedInCollection(kind: CollectionKind, id: Long, limit: Int): Flow<List<Rom>> =
+    queries.recentlyAddedInCollection(kind, id, limit.toLong()).asFlow().map { query ->
+      transaction { romsWithFiles(query) }
+    }
+
+  /** The ROMs with [ids] the library has, in the order of [ids]. */
+  suspend fun roms(ids: List<Long>): List<Rom> = transaction {
+    // In chunks, within SQLite's limit on a statement's parameters.
+    val found =
+      ids
+        .distinct()
+        .chunked(500)
+        .flatMap { romsWithFiles(queries.romsWithIds(it)) }
+        .associateBy {
+          it.id
+        }
+    ids.mapNotNull(found::get)
+  }
+
+  /** Each ROM's id, title and sort key, which a search matches against. */
+  internal fun titles(): Flow<List<RomTitle>> =
+    queries.romTitles().asFlow().map { query ->
+      transaction { query.awaitAsList().map { RomTitle(it.id, it.title, it.sort_key) } }
     }
 
   suspend fun rom(id: Long): Rom? = transaction {
@@ -211,10 +266,10 @@ private constructor(
       }
     }
 
-  /** Replaces the recently played ROMs with [lastPlayed], ROM ids to when the user played them. */
-  internal suspend fun replaceRecentlyPlayed(lastPlayed: Map<Long, Instant>) = transaction {
-    queries.deleteRecentlyPlayed()
-    for ((romId, time) in lastPlayed) queries.insertRecentlyPlayed(Recently_played(romId, time))
+  /** Replaces when the user last played each ROM with [lastPlayed], ROM ids to times. */
+  internal suspend fun replaceLastPlayed(lastPlayed: Map<Long, Instant>) = transaction {
+    queries.deleteLastPlayed()
+    for ((romId, time) in lastPlayed) queries.insertLastPlayed(Last_played(romId, time))
   }
 
   internal suspend fun syncValue(key: String): String? = transaction {
@@ -232,7 +287,7 @@ private constructor(
     queries.deleteAllFiles()
     queries.deleteCollections()
     queries.deleteCollectionRoms()
-    queries.deleteRecentlyPlayed()
+    queries.deleteLastPlayed()
     queries.deleteSyncState()
   }
 
@@ -261,7 +316,7 @@ private constructor(
           databaseType =
             if (path == null) AndroidxSqliteDatabaseType.Memory
             else AndroidxSqliteDatabaseType.File(path),
-          schema = LibraryDatabase.Schema,
+          schema = CacheSchema,
         )
       return LibraryCache(driver, queryContext)
     }
@@ -297,6 +352,14 @@ private fun RomRow.toDomain(files: List<RomFile>) =
     coverLargeUrl = cover_large_url,
     files = files,
     addedAt = created_at,
+    screenshotUrls = screenshot_urls,
+    manualUrl = manual_url,
+    developers = developers,
+    publishers = publishers,
+    companies = companies,
+    franchises = franchises,
+    regions = regions,
+    playerCount = player_count,
   )
 
 private fun Rom.toRow() =
@@ -314,6 +377,14 @@ private fun Rom.toRow() =
     cover_small_url = coverSmallUrl,
     cover_large_url = coverLargeUrl,
     created_at = addedAt,
+    screenshot_urls = screenshotUrls,
+    manual_url = manualUrl,
+    developers = developers,
+    publishers = publishers,
+    companies = companies,
+    franchises = franchises,
+    regions = regions,
+    player_count = playerCount,
   )
 
 /**
@@ -339,4 +410,44 @@ private object InstantAdapter : ColumnAdapter<Instant, Long> {
   override fun decode(databaseValue: Long) = Instant.fromEpochMilliseconds(databaseValue)
 
   override fun encode(value: Instant) = value.toEpochMilliseconds()
+}
+
+/** A ROM's id and the titles a search matches against. */
+internal data class RomTitle(val id: Long, val title: String, val sortKey: String)
+
+/**
+ * The cache's schema, at [VERSION]. Since it only holds what the server has, a database of another
+ * version is emptied and made again rather than migrated, and the next sync fills it. Bump
+ * [VERSION] with every change to `Library.sq`.
+ */
+private object CacheSchema : SqlSchema<QueryResult.AsyncValue<Unit>> {
+  private const val VERSION = 2L
+
+  override val version = VERSION
+
+  override fun create(driver: SqlDriver) = LibraryDatabase.Schema.create(driver)
+
+  override fun migrate(
+    driver: SqlDriver,
+    oldVersion: Long,
+    newVersion: Long,
+    vararg callbacks: AfterVersion,
+  ) = QueryResult.AsyncValue {
+    val tables =
+      driver
+        .executeQuery(
+          identifier = null,
+          sql = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+          mapper = { cursor ->
+            QueryResult.AsyncValue {
+              buildList { while (cursor.next().await()) add(cursor.getString(0)!!) }
+            }
+          },
+          parameters = 0,
+        )
+        .await()
+    // Dropping a table drops its indexes.
+    for (table in tables) driver.execute(null, "DROP TABLE \"$table\"", 0).await()
+    LibraryDatabase.Schema.create(driver).await()
+  }
 }

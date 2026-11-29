@@ -1,11 +1,14 @@
 package dev.sargunv.handheld.data.cache
 
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.CollectionKind
 import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.domain.RomFile
 import dev.sargunv.handheld.domain.platform.PlatformSlug
+import java.io.File
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -44,6 +47,15 @@ class LibraryCacheTest {
       coverLargeUrl = null,
       files = files,
       addedAt = addedAt,
+      screenshotUrls =
+        listOf("https://romm.test/shots/$id/0.jpg", "https://romm.test/shots/$id/1.jpg"),
+      manualUrl = "https://romm.test/manual/$id.pdf",
+      developers = listOf("Racjin"),
+      publishers = listOf("Square Enix"),
+      companies = listOf("Racjin", "Square Enix"),
+      franchises = listOf("Series"),
+      regions = listOf("USA", "Europe"),
+      playerCount = "1-4",
     )
 
   @Test
@@ -177,7 +189,7 @@ class LibraryCacheTest {
   @Test
   fun listsTheRecentlyPlayedLatestFirst() = runTest {
     cache.upsertRoms(listOf(rom(1, "One"), rom(2, "Two"), rom(3, "Three")))
-    cache.replaceRecentlyPlayed(
+    cache.replaceLastPlayed(
       mapOf(
         1L to Instant.parse("2025-01-01T00:00:00Z"),
         3L to Instant.parse("2025-03-01T00:00:00Z"),
@@ -187,7 +199,7 @@ class LibraryCacheTest {
     )
     assertEquals(listOf("Three", "One"), cache.recentlyPlayed(10).first().map { it.title })
 
-    cache.replaceRecentlyPlayed(mapOf(2L to Instant.parse("2025-05-01T00:00:00Z")))
+    cache.replaceLastPlayed(mapOf(2L to Instant.parse("2025-05-01T00:00:00Z")))
     assertEquals(listOf("Two"), cache.recentlyPlayed(10).first().map { it.title })
   }
 
@@ -209,7 +221,7 @@ class LibraryCacheTest {
   fun clearsEverything() = runTest {
     cache.replacePlatforms(listOf(Platform(1, PlatformSlug("p1"), "p1", "One", 1)))
     cache.upsertRoms(listOf(rom(1, "Game")))
-    cache.replaceRecentlyPlayed(mapOf(1L to Instant.parse("2025-01-01T00:00:00Z")))
+    cache.replaceLastPlayed(mapOf(1L to Instant.parse("2025-01-01T00:00:00Z")))
     cache.setSyncValue("key", "value")
     cache.clear()
 
@@ -217,5 +229,21 @@ class LibraryCacheTest {
     assertEquals(0, cache.romCount())
     assertEquals(emptyList(), cache.recentlyPlayed(10).first())
     assertNull(cache.syncValue("key"))
+  }
+
+  @Test
+  fun startsOverFromACacheOfAnotherSchema() = runTest {
+    val file = File.createTempFile("library", ".db").apply { deleteOnExit() }
+    BundledSQLiteDriver().open(file.path).use { old ->
+      old.execSQL("CREATE TABLE rom (id INTEGER NOT NULL PRIMARY KEY, title TEXT NOT NULL)")
+      old.execSQL("INSERT INTO rom VALUES (1, 'Old')")
+      old.execSQL("PRAGMA user_version = 1")
+    }
+
+    LibraryCache.open(file.path, EmptyCoroutineContext).use { reopened ->
+      assertEquals(0, reopened.romCount())
+      reopened.upsertRoms(listOf(rom(1, "New")))
+      assertEquals("New", reopened.rom(1)?.title)
+    }
   }
 }

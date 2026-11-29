@@ -48,6 +48,16 @@ internal data class RommRom(
   @SerialName("path_cover_large") val pathCoverLarge: String? = null,
   /** The metadata source's cover URL, which RomM may not have downloaded. */
   @SerialName("url_cover") val urlCover: String? = null,
+  /** Server-relative paths of the screenshots RomM keeps, from every metadata source. */
+  @SerialName("merged_screenshots") val screenshots: List<String> = emptyList(),
+  @SerialName("has_manual") val hasManual: Boolean = false,
+  /**
+   * Where RomM keeps the manual, relative to its resources, such as `roms/1/2/manual/2.pdf`. The
+   * manual's `url_manual` is the metadata source's, which can carry that source's credentials, so
+   * it isn't used.
+   */
+  @SerialName("path_manual") val pathManual: String? = null,
+  val regions: List<String> = emptyList(),
   /** The ROM's files. `GET /api/roms` includes them only when asked to. */
   val files: List<RommRomFile> = emptyList(),
   /** What the signed-in user keeps about the ROM, or null when they've kept nothing. */
@@ -78,6 +88,12 @@ internal data class RommRomUser(
 @Serializable
 internal data class RommRomMetadata(
   val genres: List<String> = emptyList(),
+  val franchises: List<String> = emptyList(),
+  val companies: List<String> = emptyList(),
+  val developers: List<String> = emptyList(),
+  val publishers: List<String> = emptyList(),
+  /** How many can play, such as `1` or `1-4`. RomM sends an empty string when it doesn't know. */
+  @SerialName("player_count") val playerCount: String? = null,
   /** The first release date, in milliseconds since the epoch. */
   @SerialName("first_release_date") val firstReleaseDate: Long? = null,
 )

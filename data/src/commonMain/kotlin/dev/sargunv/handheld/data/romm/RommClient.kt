@@ -104,34 +104,36 @@ internal constructor(baseUrl: String, private val token: String?, private val ht
    * time. Paging by offset can skip or repeat a ROM when the server's ROMs change during the walk.
    */
   internal fun allRoms(updatedAfter: Instant?, pageSize: Int = 200): Flow<RommPage<RommRom>> =
-    flow {
-      var offset = 0
-      var total: Int? = null
-      while (true) {
-        val page =
-          romPage(pageSize, offset, withTotal = total == null) {
-            updatedAfter?.let { append("updated_after", it.toString()) }
-            append("order_by", "id")
-            append("order_dir", "asc")
-            append("with_files", "true")
-          }
-        total = total ?: page.total
-        if (page.items.isEmpty()) break
-        emit(page)
-        offset += page.items.size
-        if (total != null && offset >= total) break
-      }
+    pages(pageSize) {
+      updatedAfter?.let { append("updated_after", it.toString()) }
+      append("with_files", "true")
     }
 
-  /** The [limit] ROMs the user played last, most recent first, without their files. */
-  internal suspend fun recentlyPlayed(limit: Int): List<RommRom> =
-    romPage(limit, offset = 0, withTotal = false) {
-        append("last_played", "true")
-        append("order_by", "last_played")
-        append("order_dir", "desc")
-        append("with_files", "false")
-      }
-      .items
+  /** Every ROM the user has played, without its files, a page at a time. */
+  internal fun playedRoms(pageSize: Int = 200): Flow<RommPage<RommRom>> =
+    pages(pageSize) {
+      append("last_played", "true")
+      append("with_files", "false")
+    }
+
+  /** The ROMs [filters] select, in id order, a page at a time. */
+  private fun pages(pageSize: Int, filters: ParametersBuilder.() -> Unit) = flow {
+    var offset = 0
+    var total: Int? = null
+    while (true) {
+      val page =
+        romPage(pageSize, offset, withTotal = total == null) {
+          filters()
+          append("order_by", "id")
+          append("order_dir", "asc")
+        }
+      total = total ?: page.total
+      if (page.items.isEmpty()) break
+      emit(page)
+      offset += page.items.size
+      if (total != null && offset >= total) break
+    }
+  }
 
   private suspend fun romPage(
     limit: Int,

@@ -22,6 +22,9 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 class LibrarySyncTest {
   private val cache = LibraryCache.open(path = null, queryContext = EmptyCoroutineContext)
@@ -100,7 +103,9 @@ class LibrarySyncTest {
     }
   private val sync = LibrarySync(server.client, cache, userId = 1, pageSize = 2)
 
-  /** The requests that walked the library's ROMs, leaving out the one for recently played ROMs. */
+  /**
+   * The requests that walked the library's ROMs, leaving out those for the ROMs the user played.
+   */
   private fun romRequests() =
     server.requests.filter { it.apiPath == "roms" && it.url.parameters["last_played"] == null }
 
@@ -155,9 +160,8 @@ class LibrarySyncTest {
     library.lastPlayed[1] = "2025-04-01T00:00:00+00:00"
     sync.sync()
     assertEquals(listOf(1L, 2L), cache.recentlyPlayed(10).first().map { it.id })
-    val request = server.requests.last { it.url.parameters["last_played"] == "true" }
-    assertEquals("last_played", request.url.parameters["order_by"])
-    assertEquals("desc", request.url.parameters["order_dir"])
+    assertEquals(Instant.parse("2025-04-01T00:00:00Z"), cache.lastPlayed(1).first())
+    assertNull(cache.lastPlayed(3).first())
   }
 
   @Test
@@ -213,6 +217,54 @@ class LibrarySyncTest {
     val sourceCover = rom(Fixtures.rom(1, hasCover = false))
     assertEquals("https://images.example/cover/1.jpg", sourceCover.coverSmallUrl)
     assertEquals("https://images.example/cover/1.jpg", sourceCover.coverLargeUrl)
+  }
+
+  @Test
+  fun readsTheGamesDetails() {
+    val json = Json { ignoreUnknownKeys = true }
+    val fields =
+      json.parseToJsonElement(
+        """
+        {
+          "merged_screenshots": ["/assets/romm/resources/roms/1/1/screenshots/0.jpg", ""],
+          "has_manual": true,
+          "path_manual": "roms/1/1/manual/1.pdf",
+          "url_manual": "https://source.example/manual?devpassword=secret",
+          "regions": ["USA", "Europe"],
+          "metadatum": {
+            "rom_id": 1, "genres": ["Platform"], "franchises": ["Castlevania"],
+            "collections": [], "companies": ["Konami", "Konami", "Nintendo"],
+            "publishers": [], "developers": [], "game_modes": [], "age_ratings": [],
+            "player_count": "1-2", "first_release_date": null, "average_rating": null
+          }
+        }
+        """,
+      )
+    val base = json.parseToJsonElement(Fixtures.rom(1)).jsonObject
+    val rom =
+      json
+        .decodeFromJsonElement(RommRom.serializer(), JsonObject(base + fields.jsonObject))
+        .toDomain(server.client)
+
+    assertEquals(
+      listOf("https://romm.test/assets/romm/resources/roms/1/1/screenshots/0.jpg"),
+      rom.screenshotUrls,
+    )
+    assertEquals("https://romm.test/assets/romm/resources/roms/1/1/manual/1.pdf", rom.manualUrl)
+    assertEquals(listOf("Konami", "Nintendo"), rom.companies)
+    assertEquals(emptyList(), rom.developers)
+    assertEquals(listOf("Castlevania"), rom.franchises)
+    assertEquals(listOf("USA", "Europe"), rom.regions)
+    assertEquals("1-2", rom.playerCount)
+
+    val noManual =
+      json
+        .decodeFromJsonElement(
+          RommRom.serializer(),
+          JsonObject(base + fields.jsonObject + ("has_manual" to JsonPrimitive(false))),
+        )
+        .toDomain(server.client)
+    assertNull(noManual.manualUrl)
   }
 
   @Test
