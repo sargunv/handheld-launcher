@@ -44,6 +44,15 @@ internal sealed interface HomeItem {
   data class Collection(val kind: CollectionKind, val id: Long) : HomeItem
 }
 
+/** The shelf [this] is on. */
+internal val HomeItem.shelf: HomeShelf
+  get() =
+    when (this) {
+      is HomeItem.Game -> shelf
+      is HomeItem.Platform -> HomeShelf.Platforms
+      is HomeItem.Collection -> HomeShelf.Collections
+    }
+
 /** What Home's shelves hold, as the library cache last had them. */
 @Immutable
 internal class HomeShelves(
@@ -136,9 +145,14 @@ internal class HomeModel(data: HandheldData, scope: CoroutineScope) : ViewModel(
    */
   val focusedKey: StateFlow<HomeItem?> = focusedItem.asStateFlow()
 
-  /** The item that has focus, or null when nothing has, or it's no longer on the shelves. */
+  /**
+   * The item that has focus, or null when nothing has, it's no longer on the shelves, or its shelf
+   * is hidden.
+   */
   val focused: StateFlow<Focused?> =
-    combine(focusedItem, shelves) { item, shelves -> item?.let { shelves?.find(it) } }
+    combine(focusedItem, shelves, data.settings.settings) { item, shelves, settings ->
+        item?.takeIf { it.shelf in settings.home.visible }?.let { shelves?.find(it) }
+      }
       .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
   /** The description of what has [focused], once focus has rested on it for [FocusRest]. */
