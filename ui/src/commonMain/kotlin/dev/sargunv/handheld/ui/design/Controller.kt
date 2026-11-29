@@ -92,9 +92,8 @@ private fun FaceButton(name: String, marked: Boolean, modifier: Modifier) {
       .size(ButtonSize)
       .background(if (marked) colors.ink else colors.ground, Shapes.dot)
       .border(1.dp, if (marked) colors.ink else colors.line, Shapes.dot),
-    contentAlignment = Alignment.Center,
   ) {
-    Text(name, role = TextRole.Glyph, color = if (marked) colors.onInk else colors.ink)
+    CapCentered(name, Modifier.size(ButtonSize), if (marked) colors.onInk else colors.ink)
   }
 }
 

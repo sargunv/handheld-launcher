@@ -86,7 +86,7 @@ class DesignType internal constructor(family: FontFamily) {
       TextRole.ItemTitle to style(15.sp, 500),
       TextRole.Value to style(15.sp),
       TextRole.Detail to style(12.5.sp),
-      TextRole.Glyph to style(11.sp, 600, 1f),
+      TextRole.Glyph to style(12.sp, 600, 1f),
     )
 
   /** The style of [role]. */

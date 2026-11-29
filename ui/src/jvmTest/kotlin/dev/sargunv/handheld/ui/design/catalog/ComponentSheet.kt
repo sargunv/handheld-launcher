@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.sargunv.handheld.domain.platform.PlatformSlug
 import dev.sargunv.handheld.ui.design.Button
+import dev.sargunv.handheld.ui.design.ButtonGlyph
 import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.ChoiceCard
 import dev.sargunv.handheld.ui.design.CollectionTile
@@ -60,6 +61,7 @@ import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.design.TouchButton
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
+import dev.sargunv.handheld.ui.input.PadButton
 
 /** The component sheet's focused item. */
 internal const val ComponentsFocus = "sheet:primary"
@@ -186,6 +188,14 @@ internal fun ComponentSheet() {
             Hint(Action.Back, "Back"),
           ),
         )
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(Space.m),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          for (button in PadButton.entries) ButtonGlyph(button)
+          ButtonGlyph(PadButton.DpadDown, axis = true)
+          ButtonGlyph(PadButton.DpadRight, axis = true)
+        }
       }
       Section("Covers and marks") {
         @OptIn(ExperimentalLayoutApi::class)
