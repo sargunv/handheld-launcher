@@ -256,7 +256,10 @@ private fun Pages(reader: ManualReaderState, view: ManualView.Open, scroll: Manu
       .collectLatest { page ->
         turning.page = page
         try {
-          if (pager.currentPage != page) pager.animateScrollToPage(page)
+          // A slide cut short can leave the pages between two, at the page asked for or not.
+          if (pager.currentPage != page || pager.currentPageOffsetFraction != 0f) {
+            pager.animateScrollToPage(page)
+          }
         } finally {
           // A newer turn keeps its own; otherwise the slide is over, arrived or taken by a swipe.
           if (reader.page == page) turning.page = null
