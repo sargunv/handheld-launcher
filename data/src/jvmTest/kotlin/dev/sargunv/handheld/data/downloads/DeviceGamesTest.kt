@@ -10,6 +10,7 @@ import dev.sargunv.handheld.domain.RomFile
 import dev.sargunv.handheld.domain.platform.PlatformSlug
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.CRC32
 import kotlin.io.path.createTempDirectory
 import kotlin.random.Random
@@ -21,9 +22,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 class DeviceGamesTest {
   private val dir = createTempDirectory("device-games-test").toFile()
@@ -129,6 +134,65 @@ class DeviceGamesTest {
     assertEquals(Removal.Removed, games.remove(rom))
     assertFalse(copied.exists())
     assertEquals(null, games.onDevice.first()[rom.id])
+  }
+
+  @Test
+  fun aScanThatReadTheFolderBeforeANewerListingDoesntReplaceIt() = runTest {
+    fillLibrary()
+    val file = gameRom.files.single()
+    val rom =
+      gameRom.copy(
+        files =
+          listOf(
+            file.copy(crcHash = CRC32().apply { update(game) }.value.toString(16).padStart(8, '0')),
+          ),
+      )
+    library.upsertRoms(listOf(rom))
+    val copied =
+      file("ROMs/gba/my copy.gba").apply {
+        parentFile.mkdirs()
+        writeBytes(game)
+      }
+    // Once holding, each scan that starts finishes reading, then waits to be let through, as a scan
+    // that can't be cancelled any more does.
+    val holding = AtomicBoolean(false)
+    val held = Channel<CompletableDeferred<Unit>>(Channel.UNLIMITED)
+    val scanner = ContentScanner(File(dir, "local-content.json"))
+    val games =
+      DeviceGames(
+        library,
+        { listOf(StorageTarget(storage.path, "Test storage")) },
+        backgroundScope,
+        scanner,
+      ) { targets, platforms, roms ->
+        val hold = holding.get()
+        scanner.scan(targets, platforms, roms).also {
+          if (hold) {
+            val release = CompletableDeferred<Unit>()
+            held.send(release)
+            withContext(NonCancellable) { release.await() }
+          }
+        }
+      }
+    waitFor { games.onDevice.first { it[rom.id] == copied.path } }
+
+    // A scan reads the file while it holds something else...
+    copied.writeBytes(disc1)
+    holding.set(true)
+    games.rescan()
+    val stale = waitFor { held.receive() }
+    // ...and the game is back, and listed again, before that scan's result arrives.
+    copied.writeBytes(game)
+    games.rescan()
+    stale.complete(Unit)
+    // The next scan starts once the stale one has finished.
+    val next = waitFor { held.receive() }
+    holding.set(false)
+
+    assertEquals(copied.path, games.onDevice.first()[rom.id])
+    assertEquals(emptyList(), games.localGames().first())
+    assertEquals(Removal.Removed, games.remove(rom))
+    next.complete(Unit)
   }
 
   @Test
