@@ -182,14 +182,14 @@ fun Cover(
 
 /**
  * A [Cover] in a slot of fixed size: [height] high, and as wide as the widest box of any platform
- * at that height, with the cover centered in it. What's laid out beside it stays put whatever shape
- * the art turns out to be, and whether or not it has loaded.
+ * at that height, with the cover at its start, on the page's margin. What's laid out beside it
+ * stays put whatever shape the art turns out to be, and whether or not it has loaded.
  */
 @Composable
 fun CoverSlot(art: CoverArt, height: Dp, modifier: Modifier = Modifier, mark: CoverMark? = null) {
   Box(
     modifier.size(height * PlatformLook.widestBox, height),
-    contentAlignment = Alignment.Center,
+    contentAlignment = Alignment.CenterStart,
   ) {
     Cover(art, height, mark = mark)
   }
