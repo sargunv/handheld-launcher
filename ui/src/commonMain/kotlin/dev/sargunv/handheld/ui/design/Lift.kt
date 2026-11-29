@@ -39,11 +39,7 @@ enum class Lift {
 @Composable
 fun Modifier.lift(focused: Boolean, lift: Lift, shape: Shape = Shapes.control): Modifier {
   if (lift == Lift.None) return this
-  val progress =
-    animateFloatAsState(
-      if (focused) 1f else 0f,
-      tween(LiftMillis, easing = FastOutSlowInEasing),
-    )
+  val progress = liftProgress(focused)
   val colors = Design.colors
   val surface = if (LocalOnPanel.current) colors.raisedOnPanel else colors.raised
   val (rise, grow) =
@@ -71,6 +67,11 @@ fun Modifier.lift(focused: Boolean, lift: Lift, shape: Shape = Shapes.control): 
       },
     )
 }
+
+/** How far a lift has come: 1 while [focused], easing there and back. */
+@Composable
+internal fun liftProgress(focused: Boolean): State<Float> =
+  animateFloatAsState(if (focused) 1f else 0f, tween(LiftMillis, easing = FastOutSlowInEasing))
 
 /** The lift shadow in [shape], showing as much as [progress]. */
 internal fun Modifier.liftShadow(

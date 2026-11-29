@@ -14,6 +14,8 @@ data class Platform(
   /** The name to show, which honors a custom name set on the server. */
   val name: String,
   val romCount: Int,
+  /** A picture of the platform's hardware that the server keeps, or null for none. */
+  val artUrl: String? = null,
 )
 
 /**

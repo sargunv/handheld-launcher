@@ -90,6 +90,10 @@ class DesignMetrics internal constructor(val width: Dp, val height: Dp) {
 
   val tileHeight: Dp = 92.dp
 
+  /** A platform's tile, which has room for a picture of its hardware over its name. */
+  val platformTileHeight: Dp
+    get() = if (isShort) 132.dp else 152.dp
+
   /** The room under a cover for its label while it's focused. */
   val coverLabelHeight: Dp
     get() = 54.dp

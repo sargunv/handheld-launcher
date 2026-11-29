@@ -111,6 +111,12 @@ internal data class FakeGame(
 private fun resource(name: String): File =
   File(checkNotNull(FakeGame::class.java.classLoader.getResource("catalog/$name.jpg")).toURI())
 
+/** RomM's picture of [slug]'s hardware, if the catalog has it. */
+internal fun platformArt(slug: String): File? =
+  FakeGame::class.java.classLoader.getResource("catalog/platforms/$slug.ico")?.let {
+    File(it.toURI())
+  }
+
 private const val PS2 = "PlayStation 2"
 private const val NGC = "Nintendo GameCube"
 
@@ -191,6 +197,7 @@ private fun HomeSample() {
               platform.name,
               PlatformSlug(platform.slug),
               facts = "${platform.games} games · ${platform.onDevice} on this device",
+              art = platformArt(platform.slug),
             )
           }
         }
