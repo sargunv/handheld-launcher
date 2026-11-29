@@ -1,12 +1,12 @@
 package dev.sargunv.handheld.ui.manual
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,8 +81,6 @@ class ManualReaderState(initialPage: Int = 0) {
   var zoomed by mutableStateOf(false)
     private set
 
-  internal val scrollState = ScrollState(0)
-
   /** Whether the manual is open, so there are pages to turn. */
   val isOpen: Boolean
     get() = pageCount > 0
@@ -99,17 +97,10 @@ class ManualReaderState(initialPage: Int = 0) {
     zoomed = !zoomed
   }
 
-  /** Scrolls a zoomed page by [pixels], down when positive. */
-  suspend fun scroll(pixels: Float) {
-    if (zoomed) scrollState.animateScrollBy(pixels)
-  }
-
   private fun turnTo(target: Int) {
     if (!isOpen || target !in 0 until pageCount || target == page) return
     page = target
   }
-
-  internal suspend fun onPageShown() = scrollState.scrollTo(0)
 }
 
 /**
@@ -153,13 +144,22 @@ private data class PageRequest(val index: Int, val zoomed: Boolean, val width: I
  * manual's [ManualReaderState] from the controller, and a tap on the reader's start or end half
  * turns back or on, and a double tap zooms, so it works on a touch-only screen too, such as the
  * lower screen during play. Every screen that reads the manual can embed it.
+ *
+ * @param scroll where a zoomed page is scrolled to, which is this reader's own: two readers of the
+ *   same manual share its page and zoom, but not their scroll, since their sizes differ. A screen
+ *   that scrolls it from the controller passes its own. A new page starts at its top.
  */
 @Composable
-fun ManualReader(manual: GameManual, modifier: Modifier = Modifier) {
+fun ManualReader(
+  manual: GameManual,
+  modifier: Modifier = Modifier,
+  scroll: ScrollState = rememberScrollState(),
+) {
   val reader by rememberUpdatedState(manual.reader)
   ManualPages(
     manual,
     ahead = 0,
+    scroll,
     modifier.testTag("manual:page").pointerInput(Unit) {
       detectTapGestures(
         onDoubleTap = { reader.toggleZoom() },
@@ -179,6 +179,7 @@ internal fun NextManualPage(manual: GameManual, modifier: Modifier = Modifier) {
   ManualPages(
     manual,
     ahead = 1,
+    scroll = null,
     modifier.testTag("manual:next-page").pointerInput(Unit) {
       detectTapGestures { reader.next() }
     },
@@ -187,10 +188,10 @@ internal fun NextManualPage(manual: GameManual, modifier: Modifier = Modifier) {
 
 /**
  * Draws [manual]'s page [ahead] of the one its reader is at. Only the reader at its page ([ahead]
- * 0) zooms, and tells the reader's state that the manual is open.
+ * 0) zooms, in [scroll], and tells the reader's state that the manual is open.
  */
 @Composable
-private fun ManualPages(manual: GameManual, ahead: Int, modifier: Modifier) {
+private fun ManualPages(manual: GameManual, ahead: Int, scroll: ScrollState?, modifier: Modifier) {
   val rom = manual.rom
   val reader = manual.reader
   BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -234,10 +235,10 @@ private fun ManualPages(manual: GameManual, ahead: Int, modifier: Modifier) {
       ManualView.End -> EmptyState("Last page")
       is ManualView.Page -> {
         // A new page starts at its top.
-        if (ahead == 0) LaunchedEffect(shown.index) { reader.onPageShown() }
+        if (scroll != null) LaunchedEffect(shown.index) { scroll.scrollTo(0) }
         val description = "Page ${shown.index + 1} of ${shown.count}"
-        if (shown.zoomed) {
-          Box(Modifier.fillMaxSize().verticalScroll(reader.scrollState)) {
+        if (shown.zoomed && scroll != null) {
+          Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Picture(shown.bitmap, Modifier.fillMaxWidth(), description = description)
           }
         } else {

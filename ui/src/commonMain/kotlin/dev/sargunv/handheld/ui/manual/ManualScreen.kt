@@ -1,5 +1,6 @@
 package dev.sargunv.handheld.ui.manual
 
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -82,6 +84,11 @@ fun ManualPage(
 ) {
   val scope = rememberCoroutineScope()
   val step = with(LocalDensity.current) { (Space.xxl * 3).toPx() }
+  // This screen's reader's own, which up and down scroll while the page is zoomed.
+  val scroll = rememberScrollState()
+  fun scrollBy(pixels: Float) {
+    if (reader.zoomed) scope.launch { scroll.animateScrollBy(pixels) }
+  }
   FocusScope(
     modifier.fillMaxSize().onAction { action ->
       when (action) {
@@ -90,8 +97,8 @@ fun ManualPage(
         Action.Right,
         Action.NextShelf -> reader.next()
         Action.Confirm -> reader.toggleZoom()
-        Action.Up -> scope.launch { reader.scroll(-step) }
-        Action.Down -> scope.launch { reader.scroll(step) }
+        Action.Up -> scrollBy(-step)
+        Action.Down -> scrollBy(step)
         else -> return@onAction false
       }
       true
@@ -108,6 +115,7 @@ fun ManualPage(
         ManualReader(
           manual,
           Modifier.fillMaxWidth().weight(1f).padding(horizontal = margin, vertical = Space.m),
+          scroll = scroll,
         )
       } else {
         Spacer(Modifier.weight(1f))
