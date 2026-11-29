@@ -31,6 +31,7 @@ import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.saves.ago
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -44,6 +45,9 @@ import kotlinx.coroutines.delay
  * has loaded, or that the game's save doesn't sync when that's null, and with [achievements], which
  * reads them, the game's achievements. It has no actions, and takes no focus, so the controller
  * stays with the game.
+ *
+ * @param labelFor how long the label drifts before the screen is fully black.
+ * @param awakeFor how long it stays awake after the last touch.
  */
 @Composable
 fun PlayLowerScreen(
@@ -52,17 +56,19 @@ fun PlayLowerScreen(
   saveEmulator: String?,
   modifier: Modifier = Modifier,
   achievements: (suspend () -> GameAchievements)? = null,
+  labelFor: Duration = LABEL_FOR,
+  awakeFor: Duration = AWAKE_FOR,
 ) {
   var labelShows by remember { mutableStateOf(true) }
   var awake by remember { mutableStateOf(false) }
   var touches by remember { mutableIntStateOf(0) }
   LaunchedEffect(Unit) {
-    delay(LABEL_FOR)
+    delay(labelFor)
     labelShows = false
   }
   LaunchedEffect(awake, touches) {
     if (!awake) return@LaunchedEffect
-    delay(AWAKE_FOR)
+    delay(awakeFor)
     awake = false
   }
   DesignScreen(modifier, backdrop = awake) {
@@ -78,6 +84,7 @@ fun PlayLowerScreen(
         awake = true
       },
       onTouch = { touches++ },
+      labelFor = labelFor,
     )
   }
 }
@@ -93,6 +100,7 @@ internal fun PlayLowerContent(
   labelShows: Boolean,
   onWake: () -> Unit,
   onTouch: () -> Unit,
+  labelFor: Duration = LABEL_FOR,
 ) {
   if (awake) {
     Awake(
@@ -113,7 +121,7 @@ internal fun PlayLowerContent(
     RestingScreen(
       Modifier.testTag("play:resting"),
       label = LABEL.takeIf { labelShows },
-      drift = LABEL_FOR,
+      drift = labelFor,
       onTap = onWake,
     )
   }

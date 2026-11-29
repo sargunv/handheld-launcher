@@ -14,6 +14,7 @@ import dev.sargunv.handheld.data.saves.SaveStatus
 import kotlin.test.Test
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalTestApi::class)
 class PlayLowerScreenTest {
@@ -42,12 +43,14 @@ class PlayLowerScreenTest {
     )
 
   @Test
-  fun aDriftingLabelShowsForHalfAMinuteThenItsBlack() = runComposeUiTest {
+  fun aDriftingLabelShowsForItsTimeThenItsBlack() = runComposeUiTest {
     mainClock.autoAdvance = false
-    setContent { PlayLowerScreen("Taiko", record, "gambatte") }
+    setContent {
+      PlayLowerScreen("Taiko", record, "gambatte", labelFor = 1.seconds, awakeFor = 2.seconds)
+    }
     mainClock.advanceTimeByFrame()
     onNodeWithText("Tap for manual and saves").assertExists()
-    mainClock.advanceTimeBy(31_000)
+    mainClock.advanceTimeBy(1_100)
     onNodeWithText("Tap for manual and saves").assertDoesNotExist()
     onNodeWithTag("play:resting").assertExists()
     onNodeWithTag("play:awake").assertDoesNotExist()
@@ -56,7 +59,9 @@ class PlayLowerScreenTest {
   @Test
   fun aTapShowsTheSavesUntilItsIdleAgain() = runComposeUiTest {
     mainClock.autoAdvance = false
-    setContent { PlayLowerScreen("Taiko", record, "gambatte") }
+    setContent {
+      PlayLowerScreen("Taiko", record, "gambatte", labelFor = 1.seconds, awakeFor = 2.seconds)
+    }
     mainClock.advanceTimeByFrame()
     onNodeWithTag("play:resting").performSemanticsAction(SemanticsActions.OnClick)
     mainClock.advanceTimeByFrame()
@@ -64,7 +69,7 @@ class PlayLowerScreenTest {
     onNodeWithTag("fact:synced").assertTextEquals("Last sync", "Synced · 2 hours ago")
     onNodeWithTag("fact:next").assertTextEquals("Next sync", "After play")
 
-    mainClock.advanceTimeBy(121_000)
+    mainClock.advanceTimeBy(2_100)
     onNodeWithTag("play:awake").assertDoesNotExist()
     // Back to black, without the label.
     onNodeWithText("Tap for manual and saves").assertDoesNotExist()
