@@ -7,7 +7,8 @@ import java.io.IOException
 /**
  * A manual's PDF, open for reading a page at a time. Each platform draws its pages with what it
  * has: Android's own PDF renderer, and PDFBox on the desktop. Its calls read the file, so they run
- * off the main thread, one at a time.
+ * off the main thread, and only from the one coroutine that opened it and will close it, so one at
+ * a time and never once it's closed.
  */
 internal interface ManualDocument : AutoCloseable {
   val pageCount: Int

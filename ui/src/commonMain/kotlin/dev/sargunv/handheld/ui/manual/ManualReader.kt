@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -18,6 +18,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -33,8 +34,8 @@ import dev.sargunv.handheld.ui.places.AppState
 import java.io.File
 import java.io.IOException
 import kotlin.math.roundToInt
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 
 /**
@@ -97,14 +98,19 @@ class ManualReaderState(initialPage: Int = 0) {
   internal suspend fun onPageShown() = scrollState.scrollTo(0)
 }
 
-/** What the reader has of its manual. */
-private sealed interface ManualState {
-  data object Loading : ManualState
+/** What the reader shows of its manual. */
+private sealed interface ManualView {
+  data object Loading : ManualView
 
-  data class Open(val document: ManualDocument) : ManualState
+  /** Page [index] of [count], drawn as [bitmap]. */
+  data class Page(val bitmap: ImageBitmap, val index: Int, val count: Int, val zoomed: Boolean) :
+    ManualView
 
-  data class Failed(val reason: String) : ManualState
+  data class Failed(val reason: String) : ManualView
 }
+
+/** The page to draw, at the reader's size. */
+private data class PageRequest(val index: Int, val zoomed: Boolean, val width: Int, val height: Int)
 
 /**
  * Reads [rom]'s manual, the PDF RomM keeps, a page at a time: the whole page, or zoomed to the
@@ -123,39 +129,6 @@ fun ManualReader(
   reader: ManualReaderState,
   modifier: Modifier = Modifier,
 ) {
-  val manual by
-    produceState<ManualState>(ManualState.Loading, rom.id, rom.manualUrl) {
-      value =
-        try {
-          val file = state.data.manuals.file(rom)
-          if (file == null) ManualState.Failed("No manual") else ManualState.Open(open(file))
-        } catch (e: RommException) {
-          log.w(e) { "Downloading the manual of ROM ${rom.id} failed" }
-          ManualState.Failed(labelled("Manual unavailable", e.message))
-        } catch (e: IOException) {
-          log.w(e) { "Opening the manual of ROM ${rom.id} failed" }
-          ManualState.Failed("Manual unreadable")
-        }
-    }
-  when (val shown = manual) {
-    ManualState.Loading -> EmptyState("Downloading manual", modifier.testTag("manual:loading"))
-    is ManualState.Failed -> EmptyState(shown.reason, modifier.testTag("manual:failed"))
-    is ManualState.Open -> {
-      DisposableEffect(shown.document) {
-        reader.opened(shown.document.pageCount)
-        onDispose {
-          reader.opened(0)
-          shown.document.close()
-        }
-      }
-      ManualPages(shown.document, reader, modifier)
-    }
-  }
-}
-
-/** The page [reader] is at, fitted or zoomed, which taps turn and zoom. */
-@Composable
-private fun ManualPages(document: ManualDocument, reader: ManualReaderState, modifier: Modifier) {
   val current by rememberUpdatedState(reader)
   BoxWithConstraints(
     modifier.fillMaxSize().testTag("manual:page").pointerInput(Unit) {
@@ -166,34 +139,79 @@ private fun ManualPages(document: ManualDocument, reader: ManualReaderState, mod
     },
     contentAlignment = Alignment.Center,
   ) {
-    val page = reader.page.coerceIn(0, (document.pageCount - 1).coerceAtLeast(0))
-    val zoomed = reader.zoomed
-    val width = constraints.maxWidth
-    val height = constraints.maxHeight
-    // The page draws at the pixels it shows at, so it's sharp at either zoom.
-    val bitmap by
-      produceState<ImageBitmap?>(null, document, page, zoomed, width, height) {
-        val pixels =
-          withContext(Dispatchers.IO) {
-            val aspect = document.aspect(page)
-            val shown = if (zoomed) width.toFloat() else minOf(width.toFloat(), height * aspect)
-            shown.roundToInt().coerceIn(1, MaxPageWidth)
+    val size by rememberUpdatedState(constraints.maxWidth to constraints.maxHeight)
+    val view by
+      produceState<ManualView>(ManualView.Loading, rom.id, rom.manualUrl, reader) {
+        val file =
+          try {
+            state.data.manuals.file(rom)
+          } catch (e: RommException) {
+            log.w(e) { "Downloading the manual of ROM ${rom.id} failed" }
+            value = ManualView.Failed(labelled("Manual unavailable", e.message))
+            return@produceState
           }
-        value = withContext(Dispatchers.IO) { document.render(page, pixels) }
-        reader.onPageShown()
+        if (file == null) {
+          value = ManualView.Failed("No manual")
+          return@produceState
+        }
+        try {
+          read(file, reader, { size }) { value = it }
+        } catch (e: IOException) {
+          log.w(e) { "Opening the manual of ROM ${rom.id} failed" }
+          value = ManualView.Failed("Manual unreadable")
+        } finally {
+          reader.opened(0)
+        }
       }
-    // The last page stays up while the next one draws, so turning doesn't flash.
-    val shown = bitmap ?: return@BoxWithConstraints
-    val description = "Page ${page + 1} of ${document.pageCount}"
-    if (zoomed) {
-      Box(Modifier.fillMaxSize().verticalScroll(reader.scrollState)) {
-        Picture(shown, Modifier.fillMaxWidth(), description = description)
+    when (val shown = view) {
+      ManualView.Loading -> EmptyState("Downloading manual", Modifier.testTag("manual:loading"))
+      is ManualView.Failed -> EmptyState(shown.reason, Modifier.testTag("manual:failed"))
+      is ManualView.Page -> {
+        // A new page starts at its top.
+        LaunchedEffect(shown.index) { reader.onPageShown() }
+        val description = "Page ${shown.index + 1} of ${shown.count}"
+        if (shown.zoomed) {
+          Box(Modifier.fillMaxSize().verticalScroll(reader.scrollState)) {
+            Picture(shown.bitmap, Modifier.fillMaxWidth(), description = description)
+          }
+        } else {
+          Picture(shown.bitmap, description = description)
+        }
       }
-    } else {
-      Picture(shown, description = description)
     }
   }
 }
+
+/**
+ * Opens the PDF [file] and draws the page [reader] is at, at the reader's [size], each time either
+ * changes, until it's cancelled, then closes it. The document never leaves this call: it opens,
+ * draws one page at a time and closes in the one coroutine, so it's never drawn from once closed,
+ * and a reader that leaves while it opens still closes it.
+ */
+private suspend fun read(
+  file: File,
+  reader: ManualReaderState,
+  size: () -> Pair<Int, Int>,
+  show: (ManualView) -> Unit,
+) =
+  withContext(Dispatchers.IO) {
+    openManualDocument(file).use { document ->
+      reader.opened(document.pageCount)
+      snapshotFlow {
+        val (width, height) = size()
+        PageRequest(reader.page, reader.zoomed, width, height)
+      }
+        .distinctUntilChanged()
+        .collect { (index, zoomed, width, height) ->
+          // The page draws at the pixels it shows at, so it's sharp at either zoom.
+          val aspect = document.aspect(index)
+          val shown = if (zoomed) width.toFloat() else minOf(width.toFloat(), height * aspect)
+          val pixels = shown.roundToInt().coerceIn(1, MaxPageWidth)
+          // The last page stays up while the next one draws, so turning doesn't flash.
+          show(ManualView.Page(document.render(index, pixels), index, document.pageCount, zoomed))
+        }
+    }
+  }
 
 /** The widest a page draws, so a zoomed page on a large screen stays a reasonable bitmap. */
 private const val MaxPageWidth = 3000
@@ -202,18 +220,3 @@ private const val MaxPageWidth = 3000
 @Composable fun rememberManualReaderState(): ManualReaderState = remember { ManualReaderState() }
 
 private val log = Logger.withTag("ManualReader")
-
-/**
- * Opens the manual at [file], off the main thread. Opening can't be interrupted, so when the reader
- * leaves while it runs, the document it opened is closed rather than left open.
- */
-private suspend fun open(file: File): ManualDocument {
-  var opened: ManualDocument? = null
-  try {
-    withContext(Dispatchers.IO) { opened = openManualDocument(file) }
-  } catch (e: CancellationException) {
-    opened?.close()
-    throw e
-  }
-  return checkNotNull(opened)
-}
