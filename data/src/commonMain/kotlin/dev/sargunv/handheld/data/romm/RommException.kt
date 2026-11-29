@@ -9,9 +9,14 @@ sealed class RommException(override val message: String, cause: Throwable? = nul
   /** The server sent something this client can't read. */
   class InvalidResponse(message: String, cause: Throwable? = null) : RommException(message, cause)
 
-  /** The server answered with an error status. Its message is the server's detail, if any. */
+  /**
+   * The server answered with an error status. Its message is the server's [detail], in its own
+   * words, if it gave one.
+   */
   sealed class Status(val status: Int, detail: String?, fallback: String) :
-    RommException(detail?.takeUnless { it.isBlank() } ?: fallback)
+    RommException(detail?.takeUnless { it.isBlank() } ?: fallback) {
+    val detail: String? = detail?.takeUnless { it.isBlank() }
+  }
 
   /** The token is missing, wrong, expired or revoked (401). Signing in again fixes it. */
   class Unauthorized(detail: String?) : Status(401, detail, "Sign-in refused")

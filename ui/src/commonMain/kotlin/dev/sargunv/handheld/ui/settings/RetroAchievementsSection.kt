@@ -3,6 +3,7 @@ package dev.sargunv.handheld.ui.settings
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -16,8 +17,10 @@ import dev.sargunv.handheld.data.achievements.RetroAchievementsSignIn.Attempt
 import dev.sargunv.handheld.data.settings.AchievementSettings
 import dev.sargunv.handheld.ui.Palette
 import dev.sargunv.handheld.ui.design.TextField
+import dev.sargunv.handheld.ui.focus.LocalFocusScope
 import dev.sargunv.handheld.ui.focus.help
 import dev.sargunv.handheld.ui.places.AppState
+import kotlinx.coroutines.launch
 
 internal fun LazyListScope.retroAchievements(
   state: AppState,
@@ -65,6 +68,8 @@ internal fun LazyListScope.retroAchievements(
     return
   }
   item(key = "username") {
+    val focus = LocalFocusScope.current
+    val scope = rememberCoroutineScope()
     TextField(
       key = "settings:ra:username",
       field = account.usernameField,
@@ -76,7 +81,8 @@ internal fun LazyListScope.retroAchievements(
           keyboardType = KeyboardType.Ascii,
           imeAction = ImeAction.Next,
         ),
-      onSubmit = {},
+      // Next goes on to the password.
+      onSubmit = { scope.launch { focus?.focus("settings:ra:password") } },
       modifier = Modifier.fillMaxWidth().help(view.help, "settings:ra:username", "Username", null),
     )
   }

@@ -1,15 +1,11 @@
 package dev.sargunv.handheld.ui.downloads
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,49 +16,64 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.composeunstyled.Text
+import dev.sargunv.handheld.data.downloads.ActiveDownload
 import dev.sargunv.handheld.data.downloads.Download
 import dev.sargunv.handheld.data.downloads.DownloadManager
 import dev.sargunv.handheld.data.downloads.RomStatus
+import dev.sargunv.handheld.data.downloads.StorageSettings
 import dev.sargunv.handheld.data.downloads.StorageSpace
 import dev.sargunv.handheld.data.downloads.formatSize
-import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.domain.Platform
+import dev.sargunv.handheld.domain.Rom
+import dev.sargunv.handheld.domain.platform.PlatformSlug
+import dev.sargunv.handheld.ui.design.CoverArt
+import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.Dialog
+import dev.sargunv.handheld.ui.design.EmptyState
+import dev.sargunv.handheld.ui.design.GameRow
 import dev.sargunv.handheld.ui.design.HintBar
+import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.Text
+import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.focus.FocusLazyColumn
 import dev.sargunv.handheld.ui.focus.FocusScope
-import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.labelled
 import dev.sargunv.handheld.ui.library.progress
-import dev.sargunv.handheld.ui.places.MenuButton
+import dev.sargunv.handheld.ui.places.AppState
+import dev.sargunv.handheld.ui.places.Focused
+import dev.sargunv.handheld.ui.places.GameDescription
+import dev.sargunv.handheld.ui.places.describes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
 /**
- * Downloads: the queue, in the order it downloads. Confirm opens a game with [onOpen], and the menu
- * cancels or retries its download.
+ * Downloads: the queue, in the order it downloads, each game with its cover, platform and progress.
+ * Confirm opens a game with [onOpen], and its menu retries a failed download, or cancels one that
+ * can still stop.
  */
 @Composable
-internal fun DownloadsPlace(downloads: DownloadManager, onOpen: (Download) -> Unit) {
+internal fun DownloadsPlace(state: AppState, onOpen: (Download) -> Unit) {
+  val downloads = state.data.downloads
   val queue by downloads.queue.collectAsState()
   val active by downloads.active.collectAsState()
+  val platforms by
+    remember(state.data.library) { state.data.library.platforms() }.collectAsState(emptyList())
   var focusedId by remember { mutableStateOf<Long?>(null) }
   var menuFor by remember { mutableStateOf<Long?>(null) }
   val focused = queue.find { it.romId == focusedId }
+  val focusedHasMenu = focused != null && focused.menu(active).isNotEmpty()
 
   FocusScope(
     Modifier.fillMaxSize().onAction { action ->
-      if (action == Action.Menu && focused != null) {
+      if (action == Action.Menu && focused != null && focusedHasMenu) {
         menuFor = focused.romId
         true
       } else {
@@ -73,21 +84,26 @@ internal fun DownloadsPlace(downloads: DownloadManager, onOpen: (Download) -> Un
     Column(Modifier.fillMaxSize()) {
       Box(Modifier.fillMaxWidth().weight(1f)) {
         if (queue.isEmpty()) {
-          Text(
-            "Queue empty",
-            color = Palette.mutedText,
-            modifier = Modifier.align(Alignment.Center),
-          )
+          EmptyState("Queue empty", detail = "Games download from their page")
         } else {
+          val metrics = Design.metrics
           FocusLazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding =
+              PaddingValues(
+                start = metrics.listMargin,
+                end = metrics.listMargin,
+                top = Space.s,
+                bottom = Space.xl,
+              ),
+            verticalArrangement = Arrangement.spacedBy(Space.xs),
           ) {
             items(queue, key = { it.romId }) { download ->
               DownloadRow(
+                state,
                 download,
-                download.status(active),
+                active,
+                platforms,
                 Modifier.onFocusChanged { if (it.isFocused) focusedId = download.romId },
                 onOpen = { onOpen(download) },
               )
@@ -98,31 +114,30 @@ internal fun DownloadsPlace(downloads: DownloadManager, onOpen: (Download) -> Un
       HintBar(
         buildList {
           if (focused != null) add(Hint(Action.Confirm, "Open"))
+          if (focusedHasMenu) add(Hint(Action.Menu, "Menu"))
           add(Hint(Action.Back, "Home"))
-          if (focused != null) add(Hint(Action.Menu, "Menu"))
         },
       )
     }
     val menuDownload = queue.find { it.romId == menuFor }
-    LaunchedEffect(menuDownload == null) { if (menuDownload == null) menuFor = null }
-    if (menuDownload != null) {
+    val choices = menuDownload?.menu(active).orEmpty()
+    LaunchedEffect(choices.isEmpty()) { if (choices.isEmpty()) menuFor = null }
+    if (menuDownload != null && choices.isNotEmpty()) {
       val close = { menuFor = null }
-      Dialog(close) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-          Text(
-            menuDownload.title,
-            color = Palette.text,
-            modifier = Modifier.semantics { heading() },
-          )
-          if (menuDownload.failed) {
-            MenuButton("menu:retry", "Retry") {
-              downloads.retry(menuDownload.romId)
-              close()
-            }
-          }
-          MenuButton("menu:cancel", "Cancel download") {
-            downloads.cancel(menuDownload.romId)
-            close()
+      Dialog(close, title = menuDownload.title) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+          for (choice in choices) {
+            ListRow(
+              "menu:${choice.key}",
+              choice.label,
+              onConfirm = {
+                when (choice) {
+                  DownloadChoice.Retry -> downloads.retry(menuDownload.romId)
+                  DownloadChoice.Cancel -> downloads.cancel(menuDownload.romId)
+                }
+                close()
+              },
+            )
           }
         }
       }
@@ -130,44 +145,75 @@ internal fun DownloadsPlace(downloads: DownloadManager, onOpen: (Download) -> Un
   }
 }
 
+/** What a download's menu offers. */
+private enum class DownloadChoice(val key: String, val label: String) {
+  Retry("retry", "Retry"),
+  Cancel("cancel", "Cancel download"),
+}
+
+/**
+ * The choices of this download's menu, with [active] the running download: retry once it's failed,
+ * and cancel until its game is moving into place, when it can no longer stop.
+ */
+private fun Download.menu(active: ActiveDownload?): List<DownloadChoice> = buildList {
+  if (failed) add(DownloadChoice.Retry)
+  if (!(active?.romId == romId && active.installing)) add(DownloadChoice.Cancel)
+}
+
 @Composable
 private fun DownloadRow(
+  state: AppState,
   download: Download,
-  status: RomStatus,
+  active: ActiveDownload?,
+  platforms: List<Platform>,
   modifier: Modifier,
   onOpen: () -> Unit,
 ) {
-  val key = "download:${download.romId}"
-  Column(
-    modifier
-      .focusItem(key, onConfirm = onOpen)
-      .fillMaxWidth()
-      .background(Palette.tile)
-      .padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-  ) {
-    Text(download.title, color = Palette.text)
-    Text(statusText(download, status), color = Palette.mutedText, fontSize = 14.sp)
-    val fraction = (status as? RomStatus.Downloading)?.progress
-    if (fraction != null) {
-      Box(Modifier.fillMaxWidth().height(4.dp).background(Palette.dialog)) {
-        Box(
-          Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(Palette.text),
-        )
-      }
-    }
-  }
+  val rom by rememberRom(state, download.romId)
+  val platform = platforms.find { it.id == rom?.platformId }
+  val platformName = platform?.name ?: download.platformFolder
+  val status = download.status(active)
+  val installing = active?.romId == download.romId && active.installing
+  val shown = rom
+  GameRow(
+    "download:${download.romId}",
+    CoverArt(
+      download.title,
+      platform?.slug ?: PlatformSlug(download.platformFolder),
+      platformName,
+      shown?.coverSmallUrl,
+    ),
+    facts = labelled(platformName, sizeText(download, status)),
+    modifier = if (shown != null) modifier.describes(state, Focused.OnGame(shown)) else modifier,
+    status = if (installing) "Installing" else statusText(status),
+    failed = status is RomStatus.Failed,
+    showsProgress = status is RomStatus.Downloading,
+    progress = if (installing) 1f else (status as? RomStatus.Downloading)?.progress,
+    onConfirm = onOpen,
+  )
 }
 
-private fun statusText(download: Download, status: RomStatus): String =
+/** The game of the library with RomM id [romId], once it's read from the cache. */
+@Composable
+private fun rememberRom(state: AppState, romId: Long): State<Rom?> =
+  produceState<Rom?>(null, state.data.library, romId) { value = state.data.library.rom(romId) }
+
+/** How much of the game there is to download, and how much has come when it's under way. */
+private fun sizeText(download: Download, status: RomStatus): String =
   when (status) {
     is RomStatus.Downloading -> {
       val (bytes, total) = status
-      val percent = if (total > 0) bytes * 100 / total else 0
-      "${formatSize(bytes)} of ${formatSize(total)} · $percent%"
+      "${formatSize(bytes)} of ${formatSize(total)}"
     }
+    else -> formatSize(download.sizeBytes)
+  }
+
+/** Where the download stands, at the end of its row. */
+private fun statusText(status: RomStatus): String =
+  when (status) {
+    is RomStatus.Downloading -> status.progress?.let { "${(it * 100).toInt()}%" } ?: "Starting"
     is RomStatus.Failed -> downloadFailedLabel(status.error)
-    else -> "Queued · ${formatSize(download.sizeBytes)}"
+    else -> "Queued"
   }
 
 internal fun downloadFailedLabel(error: String?): String = labelled("Download failed", error)
@@ -188,28 +234,59 @@ internal fun rememberStorageSpaces(
     }
   }
 
-/** The lower screen on Downloads: the room each storage target has left. */
+/**
+ * The lower screen on Downloads: the focused download's game, and the storage it's going to with
+ * that storage's free space. With nothing focused, each storage's free space.
+ */
 @Composable
-internal fun StorageSummary(downloads: DownloadManager) {
+internal fun DownloadsSecondary(state: AppState) {
+  val downloads = state.data.downloads
+  val queue by downloads.queue.collectAsState()
+  val settings by state.data.settings.settings.collectAsState()
   val spaces by rememberStorageSpaces(downloads, active = true)
-  Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-    Text(
-      "Storage",
-      color = Palette.text,
-      fontSize = 24.sp,
-      modifier = Modifier.semantics { heading() },
-    )
-    for (space in spaces) {
-      Column(
-        Modifier.semantics(mergeDescendants = true) {},
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        Text(space.target.label, color = Palette.text)
-        Text(
-          "${formatSize(space.freeBytes)} free · ${space.target.root}",
-          color = Palette.mutedText,
-        )
+  val game = (state.focused as? Focused.OnGame)?.game as? Rom
+  val download = game?.let { queue.find { download -> download.romId == it.id } }
+  if (game != null && download != null) {
+    GameDescription(state, game)
+    destination(download, spaces, settings.storage)?.let { space ->
+      Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+        Text("Going to", role = TextRole.ShelfTitle)
+        StorageLine(space)
       }
     }
+  } else {
+    Text("Storage", Modifier.semantics { heading() }, role = TextRole.LowerTitle)
+    for (space in spaces) StorageLine(space)
   }
+}
+
+/** A storage target's name and its free space. */
+@Composable
+private fun StorageLine(space: StorageSpace) {
+  Column(
+    Modifier.semantics(mergeDescendants = true) {},
+    verticalArrangement = Arrangement.spacedBy(Space.xxs),
+  ) {
+    Text(space.target.label, role = TextRole.ItemTitle)
+    Text("${formatSize(space.freeBytes)} free", role = TextRole.Facts)
+  }
+}
+
+/**
+ * The storage [download] goes to: the one it picked when it started, or else the first of [spaces]
+ * that [storage] lets downloads go to and that has room for it, as the queue will pick.
+ */
+private fun destination(
+  download: Download,
+  spaces: List<StorageSpace>,
+  storage: StorageSettings,
+): StorageSpace? {
+  download.storageRoot?.let { root ->
+    return spaces.find { it.target.root == root }
+  }
+  val on =
+    storage.enabled(spaces.map { it.target }).mapNotNull { target ->
+      spaces.find { it.target.id == target.id }
+    }
+  return on.firstOrNull { it.freeBytes >= download.sizeBytes } ?: on.firstOrNull()
 }

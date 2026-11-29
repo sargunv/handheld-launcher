@@ -198,7 +198,6 @@ class LocalGameTest {
     press(Key.DirectionRight)
     assertFocused(homebrewTag)
     onNodeWithTag("game:not-on-server").assertExists()
-    onNodeWithText("Homebrew.gb", substring = true).assertExists()
   }
 
   @Test

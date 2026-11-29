@@ -2,6 +2,7 @@ package dev.sargunv.handheld.ui.signin
 
 import androidx.compose.ui.platform.Clipboard
 import dev.sargunv.handheld.data.romm.RommException
+import dev.sargunv.handheld.ui.labelled
 import io.ktor.http.URLProtocol
 import io.ktor.http.parseUrl
 
@@ -24,7 +25,10 @@ internal enum class SignInMethod {
   Token,
 }
 
-/** What went wrong signing in to [baseUrl]. */
+/**
+ * What went wrong signing in to [baseUrl] by [method]: what failed, then the reason, in RomM's own
+ * words when it gave some.
+ */
 internal fun signInErrorMessage(
   error: RommException,
   baseUrl: String,
@@ -33,7 +37,14 @@ internal fun signInErrorMessage(
   when (error) {
     is RommException.Unreachable -> "Unreachable · $baseUrl"
     is RommException.Unauthorized,
-    is RommException.Forbidden -> "Token refused"
+    is RommException.Forbidden ->
+      labelled(
+        when (method) {
+          SignInMethod.Code -> "Sign-in refused"
+          SignInMethod.Token -> "Token refused"
+        },
+        error.detail,
+      )
     is RommException.DeviceAuthExpired -> "Code expired"
     is RommException.DeviceAuthDenied -> "Sign-in denied"
     is RommException.NotFound,
@@ -42,9 +53,9 @@ internal fun signInErrorMessage(
         SignInMethod.Code -> "No code sign-in · $baseUrl"
         SignInMethod.Token -> "Not a RomM server · $baseUrl"
       }
-    is RommException.RateLimited -> "Server busy · Try again in a minute"
-    is RommException.ServerError -> "Server error ${error.status}"
-    is RommException.ClientError -> "Sign-in failed · ${error.message}"
+    is RommException.RateLimited -> labelled("Server busy", error.detail)
+    is RommException.ServerError -> labelled("Server error ${error.status}", error.detail)
+    is RommException.ClientError -> labelled("Sign-in failed", error.message)
   }
 
 /** The clipboard's text, or null when it holds none. */

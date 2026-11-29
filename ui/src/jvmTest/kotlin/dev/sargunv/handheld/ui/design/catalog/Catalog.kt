@@ -53,7 +53,7 @@ fun main(args: Array<String>) {
 private val Sizes = listOf(960 to 540, 1280 to 800, 800 to 360, 620 to 540)
 
 private const val SheetWidth = 1280
-private const val SheetHeight = 1640
+private const val SheetHeight = 1760
 
 /** Pixels per dp in the PNGs. */
 private const val PixelDensity = 2f

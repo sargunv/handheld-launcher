@@ -23,6 +23,8 @@ class KeyMappingTest {
   fun confirmSettingLeavesTheOtherButtonsAlone() {
     for (settings in listOf(confirmA, confirmB)) {
       assertEquals(Action.Menu, settings.actionFor(Key.ButtonX))
+      assertEquals(Action.Search, settings.actionFor(Key.ButtonY))
+      assertEquals(Action.Options, settings.actionFor(Key.ButtonSelect))
       assertEquals(Action.PreviousShelf, settings.actionFor(Key.ButtonL1))
       assertEquals(Action.NextShelf, settings.actionFor(Key.ButtonR1))
       assertEquals(Action.MainMenu, settings.actionFor(Key.ButtonStart))
@@ -38,6 +40,9 @@ class KeyMappingTest {
       assertEquals(Action.Back, settings.actionFor(Key.Escape))
       assertEquals(Action.Back, settings.actionFor(Key.Back))
       assertEquals(Action.Menu, settings.actionFor(Key.Tab))
+      assertEquals(Action.MainMenu, settings.actionFor(Key.F1))
+      assertEquals(Action.Options, settings.actionFor(Key.F2))
+      assertEquals(Action.Search, settings.actionFor(Key.F3))
       assertNull(settings.actionFor(Key.A))
     }
   }

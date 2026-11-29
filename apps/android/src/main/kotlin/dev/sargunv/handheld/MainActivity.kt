@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
         layout =
           forcedLayout
             ?: if (secondary.display != null) DualScreenLayout.Separate
-            else DualScreenLayout.Folded,
+            else DualScreenLayout.Single,
         heldKeys = heldKeys,
         data = app.data,
         platform = platform,
@@ -177,12 +177,12 @@ class MainActivity : ComponentActivity() {
 
   /**
    * Reads the `layout` extra (`frame` or `folded`), so a device with one display can show the
-   * dual-screen frame: `am start -n ... --es layout frame`.
+   * dual-screen frame, `am start -n ... --es layout frame`, and one with two can show one screen.
    */
   private fun forcedLayout(intent: Intent): DualScreenLayout? =
     when (intent.getStringExtra("layout")) {
       "frame" -> DualScreenLayout.Frame
-      "folded" -> DualScreenLayout.Folded
+      "folded" -> DualScreenLayout.Single
       else -> null
     }
 

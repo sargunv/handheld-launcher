@@ -1,6 +1,5 @@
 package dev.sargunv.handheld.ui.signin
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,9 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -24,32 +26,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
 import androidx.navigation3.runtime.NavEntry
 import co.touchlab.kermit.Logger
-import com.composeunstyled.Text
 import dev.sargunv.handheld.data.auth.DeviceDescription
 import dev.sargunv.handheld.data.auth.RommSignIn
 import dev.sargunv.handheld.data.romm.DeviceCode
 import dev.sargunv.handheld.data.romm.RommException
-import dev.sargunv.handheld.ui.Palette
 import dev.sargunv.handheld.ui.about.AboutScreen
 import dev.sargunv.handheld.ui.about.AboutSecondary
 import dev.sargunv.handheld.ui.about.LicenceScreen
+import dev.sargunv.handheld.ui.design.Button
+import dev.sargunv.handheld.ui.design.ButtonKind
+import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.HintBar
+import dev.sargunv.handheld.ui.design.LowerPage
+import dev.sargunv.handheld.ui.design.PageHeader
+import dev.sargunv.handheld.ui.design.QrCode
+import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextField
+import dev.sargunv.handheld.ui.design.TextRole
+import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.focus.HelpHolder
-import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.focus.help
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
@@ -142,21 +147,18 @@ fun SignInPrimary(state: AppState) {
   }
 }
 
-/** The sign-in's bottom screen: what the focused item does, or what Settings or About shows. */
+/** The sign-in's bottom screen: what the focused item is for, or what Settings or About shows. */
 @Composable
 fun SignInSecondary(state: AppState) {
-  Column(
-    Modifier.fillMaxSize().padding(24.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
-  ) {
+  LowerPage {
     when (val screen = state.signIn.navigator.current) {
       SignInScreen.Settings -> SettingsSecondary(state)
       SignInScreen.About -> AboutSecondary(state)
       is SignInScreen.Licence -> AboutSecondary(state, screen.componentId)
       else ->
         state.signIn.help.shown?.let { help ->
-          Text(help.label, color = Palette.text)
-          Text(help.text, color = Palette.mutedText)
+          Text(help.label, Modifier.semantics { heading() }, role = TextRole.LowerTitle)
+          Text(help.text, role = TextRole.Body)
         }
     }
   }
@@ -166,7 +168,7 @@ fun SignInSecondary(state: AppState) {
 @Composable
 private fun SettingsScreen(state: AppState, onAbout: () -> Unit) {
   Column(Modifier.fillMaxSize()) {
-    PlaceHeader(Place.Settings)
+    PlaceHeader(Place.Settings, state)
     Box(Modifier.fillMaxWidth().weight(1f)) { SettingsPage(state, onAbout) }
   }
 }
@@ -174,18 +176,12 @@ private fun SettingsScreen(state: AppState, onAbout: () -> Unit) {
 @Composable
 private fun AddressScreen(state: SignInState) {
   var error by remember { mutableStateOf<String?>(null) }
-  fun next(screen: (String) -> SignInScreen) {
+  fun next() {
     val url = serverUrl(state.address.text.toString())
     error = if (url == null) "Valid server address required" else null
-    if (url != null) state.navigator.push(screen(url))
+    if (url != null) state.navigator.push(SignInScreen.Code(url))
   }
-  ScreenColumn(canGoBack = false) {
-    Text(
-      "Sign in to RomM",
-      color = Palette.text,
-      fontSize = 28.sp,
-      modifier = Modifier.semantics { heading() },
-    )
+  SignInPage("Sign in to RomM", canGoBack = false) {
     TextField(
       key = "address",
       field = state.address,
@@ -200,28 +196,37 @@ private fun AddressScreen(state: SignInState) {
           keyboardType = KeyboardType.Uri,
           imeAction = ImeAction.Go,
         ),
-      onSubmit = { next(SignInScreen::Code) },
+      onSubmit = ::next,
     )
     UnencryptedNote(serverUrl(state.address.text.toString()))
-    error?.let { Text(it, color = Palette.text, modifier = Modifier.announced()) }
-    SignInToggle(
-      state,
+    error?.let { Failure(it) }
+    // The token's permissions are set where it was made, so only the code asks for uploads.
+    ToggleRow(
       "allowUploads",
       "Allow uploading games to your server",
       checked = state.allowUploads,
-      "Lets this device upload games that aren't on your server",
-    ) {
-      state.allowUploads = !state.allowUploads
-    }
-    SignInButton(
-      state,
+      onToggle = { state.allowUploads = it },
+      modifier =
+        Modifier.help(
+          state.help,
+          "allowUploads",
+          "Allow uploading games to your server",
+          "Lets this device upload games that aren't on your server",
+        ),
+    )
+    Button(
       "continue",
       "Continue",
-      "Approve a code in RomM on another device",
-    ) {
-      next(SignInScreen::Code)
-    }
-    SignInButton(state, "token", "Use an API token", TOKEN_HELP) { next(SignInScreen::Token) }
+      onConfirm = ::next,
+      modifier =
+        Modifier.help(
+          state.help,
+          "continue",
+          "Continue",
+          "Approve a code in RomM on another device",
+        ),
+      kind = ButtonKind.Primary,
+    )
   }
 }
 
@@ -242,39 +247,51 @@ private fun CodeScreen(state: SignInState, baseUrl: String) {
       error = SIGN_IN_NOT_SAVED
     }
   }
-  ScreenColumn(canGoBack = true) {
-    Text(
-      "Approve this device",
-      color = Palette.text,
-      fontSize = 28.sp,
-      modifier = Modifier.semantics { heading() },
-    )
+  SignInPage("Approve this device", canGoBack = true, width = null) {
     val shown = code
-    when {
-      error != null -> Text(error.orEmpty(), color = Palette.text, modifier = Modifier.announced())
-      shown == null -> Text("Getting a code", color = Palette.mutedText)
-      else -> {
-        Text("Open", color = Palette.mutedText)
-        Text(shown.verificationUrl, color = Palette.text)
-        Text("Code", color = Palette.mutedText)
-        Text(
-          shown.userCode,
-          color = Palette.text,
-          fontSize = 48.sp,
-          letterSpacing = 6.sp,
-          // Spelled out, a character at a time, the way it's typed.
-          modifier =
-            Modifier.semantics { contentDescription = shown.userCode.toList().joinToString(" ") },
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.xxl)) {
+      Column(
+        Modifier.weight(1f, fill = false),
+        verticalArrangement = Arrangement.spacedBy(Space.l),
+      ) {
+        if (shown != null) {
+          Labelled("Open") {
+            // The address to type; the QR code's has the code filled in.
+            Text(shown.verificationUrl.substringBefore('?'), role = TextRole.SectionTitle)
+          }
+          Labelled("Code") {
+            Text(
+              shown.userCode,
+              // Spelled out, a character at a time, the way it's typed.
+              Modifier.semantics { contentDescription = shown.userCode.toList().joinToString(" ") },
+              role = TextRole.GameTitle,
+              maxLines = 1,
+            )
+          }
+        }
+        when {
+          error != null -> Failure(error.orEmpty())
+          shown == null -> Text("Getting a code", role = TextRole.Facts)
+          else -> Text("Waiting for approval", role = TextRole.Facts)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+          if (error != null) {
+            Button("retry", "Get a new code", onConfirm = { attempt++ }, kind = ButtonKind.Primary)
+          }
+          Button(
+            "token",
+            "Use an API token",
+            onConfirm = { state.navigator.push(SignInScreen.Token(baseUrl)) },
+            modifier = Modifier.help(state.help, "token", "Use an API token", TOKEN_HELP),
+          )
+        }
+      }
+      if (shown != null) {
+        QrCode(
+          shown.verificationUrl,
+          Design.metrics.qrCodeSize,
+          description = "QR code of the address to open",
         )
-        Text("Waiting for approval", color = Palette.mutedText)
-      }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-      if (error != null) {
-        SignInButton(state, "retry", "Get a new code") { attempt++ }
-      }
-      SignInButton(state, "token", "Use an API token instead", TOKEN_HELP) {
-        state.navigator.push(SignInScreen.Token(baseUrl))
       }
     }
   }
@@ -310,24 +327,19 @@ private fun TokenScreen(state: SignInState, baseUrl: String) {
       }
     }
   }
-  ScreenColumn(canGoBack = true) {
-    Text(
-      "Sign in with an API token",
-      color = Palette.text,
-      fontSize = 28.sp,
-      modifier = Modifier.semantics { heading() },
-    )
-    Text("Client API token from RomM", color = Palette.mutedText)
-    UnencryptedNote(baseUrl)
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+  SignInPage("Sign in with an API token", canGoBack = true) {
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(Space.m),
+      verticalAlignment = Alignment.Bottom,
+    ) {
       TextField(
         key = "token",
         field = field,
         modifier =
           Modifier.weight(1f)
             .help(state.help, "token", "API token", "A client API token from RomM, for $baseUrl"),
-        placeholder = "API token",
-        label = "API token",
+        placeholder = "rmm_…",
+        label = "Client API token",
         secure = true,
         keyboardOptions =
           KeyboardOptions(
@@ -337,23 +349,28 @@ private fun TokenScreen(state: SignInState, baseUrl: String) {
           ),
         onSubmit = ::submit,
       )
-      SignInButton(state, "paste", "Paste") {
-        scope.launch {
-          val text = clipboard.readText()?.trim()
-          if (text.isNullOrEmpty()) {
-            error = "Clipboard empty"
-          } else {
-            field.setTextAndPlaceCursorAtEnd(text)
-            error = null
+      Button(
+        "paste",
+        "Paste",
+        onConfirm = {
+          scope.launch {
+            val text = clipboard.readText()?.trim()
+            if (text.isNullOrEmpty()) {
+              error = "Clipboard empty"
+            } else {
+              field.setTextAndPlaceCursorAtEnd(text)
+              error = null
+            }
           }
-        }
-      }
+        },
+      )
     }
+    UnencryptedNote(baseUrl)
     when {
-      checking -> Text("Checking token", color = Palette.mutedText)
-      error != null -> Text(error.orEmpty(), color = Palette.text, modifier = Modifier.announced())
+      checking -> Text("Checking token", role = TextRole.Facts)
+      error != null -> Failure(error.orEmpty())
     }
-    SignInButton(state, "sign-in", "Sign in", onConfirm = ::submit)
+    Button("sign-in", "Sign in", onConfirm = ::submit, kind = ButtonKind.Primary)
   }
 }
 
@@ -368,18 +385,55 @@ internal const val SIGN_IN_NOT_SAVED = "Sign-in not saved"
 @Composable
 private fun UnencryptedNote(url: String?) {
   if (url != null && parseUrl(url)?.protocol == URLProtocol.HTTP) {
-    Text("Unencrypted connection", color = Palette.mutedText)
+    Text("Unencrypted connection", role = TextRole.Detail)
   }
 }
 
+/** What failed, which a screen reader says as soon as it shows. */
 @Composable
-private fun ScreenColumn(canGoBack: Boolean, content: @Composable () -> Unit) {
+private fun Failure(text: String) {
+  Text(
+    text,
+    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    role = TextRole.Body,
+    color = Design.colors.fail,
+  )
+}
+
+/** A fact with its [label] above it, as a field's is. */
+@Composable
+private fun Labelled(label: String, content: @Composable () -> Unit) {
+  Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+    Text(label, role = TextRole.ShelfTitle)
+    content()
+  }
+}
+
+/**
+ * A sign-in step: its [title] in the header, its [content] in a column no wider than a form, or the
+ * page's full width when [width] is null, and the button hints.
+ */
+@Composable
+private fun SignInPage(
+  title: String,
+  canGoBack: Boolean,
+  width: Dp? = Design.metrics.formWidth,
+  content: @Composable () -> Unit,
+) {
   Column(Modifier.fillMaxSize()) {
+    PageHeader(title)
     Column(
-      Modifier.fillMaxWidth().weight(1f).padding(48.dp),
-      verticalArrangement = Arrangement.spacedBy(24.dp),
+      Modifier.fillMaxWidth()
+        .weight(1f)
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = Design.metrics.pageMargin, vertical = Space.l),
     ) {
-      content()
+      Column(
+        if (width != null) Modifier.widthIn(max = width) else Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Space.l),
+      ) {
+        content()
+      }
     }
     HintBar(
       buildList {
@@ -389,49 +443,5 @@ private fun ScreenColumn(canGoBack: Boolean, content: @Composable () -> Unit) {
     )
   }
 }
-
-@Composable
-private fun SignInButton(
-  state: SignInState,
-  key: String,
-  label: String,
-  help: String? = null,
-  onConfirm: () -> Unit,
-) {
-  Box(
-    Modifier.help(state.help, key, label, help)
-      .focusItem(key, onConfirm = onConfirm)
-      .background(Palette.tile)
-      .padding(horizontal = 24.dp, vertical = 12.dp),
-  ) {
-    Text(label, color = Palette.text)
-  }
-}
-
-/** A choice on a sign-in screen, which [onToggle] turns on or off. */
-@Composable
-private fun SignInToggle(
-  state: SignInState,
-  key: String,
-  label: String,
-  checked: Boolean,
-  help: String,
-  onToggle: () -> Unit,
-) {
-  Row(
-    Modifier.help(state.help, key, label, help)
-      .semantics { toggleableState = ToggleableState(checked) }
-      .focusItem(key, onConfirm = onToggle, role = Role.Switch)
-      .background(Palette.tile)
-      .padding(horizontal = 24.dp, vertical = 12.dp),
-    horizontalArrangement = Arrangement.spacedBy(24.dp),
-  ) {
-    Text(label, color = Palette.text)
-    Text(if (checked) "On" else "Off", color = Palette.mutedText)
-  }
-}
-
-/** Makes text that a screen reader says as soon as it appears, such as an error. */
-private fun Modifier.announced() = semantics { liveRegion = LiveRegionMode.Polite }
 
 private val log = Logger.withTag("SignInScreens")

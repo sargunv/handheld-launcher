@@ -31,6 +31,7 @@ import dev.sargunv.handheld.ui.design.CoverTile
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.design.PlatformTile
@@ -322,10 +323,7 @@ private fun SettingsSample() {
 private fun LowerSample() {
   val game = FinalFantasyX
   Box(Modifier.fillMaxSize()) {
-    Column(
-      Modifier.fillMaxSize().padding(horizontal = Space.xxl, vertical = Space.xl),
-      verticalArrangement = Arrangement.spacedBy(Space.m),
-    ) {
+    LowerPage {
       Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
         Cover(game.art, 160.dp, mark = CoverMark.OnDevice)
         Column(

@@ -199,9 +199,9 @@ class SessionActivity : ComponentActivity() {
   }
 
   /**
-   * The quick menu while it's open: over the game on this display, with the save-state slots on the
-   * second display, or beside the menu when there's only one. With [twoScreens], the second display
-   * shows the game's lower screen, which the slots cover while the menu is open.
+   * The quick menu while it's open: over the game on this display, with the save-state slots for
+   * touch on the second display when there is one. With [twoScreens], the second display shows the
+   * game's lower screen, which the slots cover while the menu is open.
    */
   @Composable
   private fun SessionContent() {
@@ -212,7 +212,7 @@ class SessionActivity : ComponentActivity() {
     // Toasts, such as unlocked achievements, show over the game while it runs.
     if (!menuOpen) ToastHost(toasts, Modifier.exposeTestTags())
     if (menuOpen) {
-      val layout = if (separate) DualScreenLayout.Separate else DualScreenLayout.Folded
+      val layout = if (separate) DualScreenLayout.Separate else DualScreenLayout.Single
       ActionInputRoot(launch.input, heldKeys, Modifier.exposeTestTags()) {
         FocusRoot {
           Box(Modifier.fillMaxSize()) {

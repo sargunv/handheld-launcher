@@ -46,6 +46,13 @@ class DesignMetrics internal constructor(val width: Dp, val height: Dp) {
   val pageMargin: Dp
     get() = if (isNarrow) 28.dp else 40.dp
 
+  /**
+   * The space between a list's rows and the screen's sides, so the text in the rows lines up with
+   * the [pageMargin].
+   */
+  val listMargin: Dp
+    get() = pageMargin - RowInset
+
   /** The space above a page's header. */
   val pageTop: Dp
     get() = if (isShort) 14.dp else 26.dp
@@ -61,6 +68,16 @@ class DesignMetrics internal constructor(val width: Dp, val height: Dp) {
 
   /** The cover on a game's page. */
   val pageCoverHeight: Dp = 300.dp * coverScale
+
+  /** A cover on the lower screen, which describes the focused game. */
+  val lowerCoverHeight: Dp = 220.dp
+
+  /** A QR code to open on a phone, such as the sign-in's. */
+  val qrCodeSize: Dp = 184.dp * coverScale
+
+  /** The widest a form's fields and rows get, such as the sign-in's. */
+  val formWidth: Dp
+    get() = 560.dp
 
   /** The narrowest a grid's cell gets before the grid drops a column. */
   val gridCellWidth: Dp = 104.dp * coverScale

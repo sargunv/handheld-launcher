@@ -15,7 +15,13 @@ enum class Action {
   Back,
   /** Opens the context menu for the focused item. */
   Menu,
+  /** Opens search (the Y button), from any launcher screen. */
+  Search,
+  /** Opens the current page's options (the Select button), such as a grid's sort and filter. */
+  Options,
+  /** Switches to the page's previous tab, or steps to the previous platform or collection. */
   PreviousShelf,
+  /** Switches to the page's next tab, or steps to the next platform or collection. */
   NextShelf,
   /** Opens the main menu (the Start button), which goes to the top-level pages. */
   MainMenu;
@@ -51,6 +57,7 @@ enum class PadButton {
   Y,
   L1,
   R1,
+  Select,
   Start,
   DpadUp,
   DpadDown,
@@ -64,6 +71,8 @@ fun InputSettings.actionFor(button: PadButton): Action? =
     PadButton.A -> if (confirmButton == ConfirmButton.A) Action.Confirm else Action.Back
     PadButton.B -> if (confirmButton == ConfirmButton.B) Action.Confirm else Action.Back
     PadButton.X -> Action.Menu
+    PadButton.Y -> Action.Search
+    PadButton.Select -> Action.Options
     PadButton.L1 -> Action.PreviousShelf
     PadButton.R1 -> Action.NextShelf
     PadButton.Start -> Action.MainMenu
@@ -71,7 +80,6 @@ fun InputSettings.actionFor(button: PadButton): Action? =
     PadButton.DpadDown -> Action.Down
     PadButton.DpadLeft -> Action.Left
     PadButton.DpadRight -> Action.Right
-    PadButton.Y -> null
   }
 
 /** The button that performs [action], or null when none does. */
