@@ -25,7 +25,8 @@ internal constructor(
   /**
    * The games whose titles match each [query] in turn, best match first, and again whenever the
    * library changes. A blank query matches nothing. A new query drops the search for the one
-   * before, so it can follow the player's typing.
+   * before, so it can follow the player's typing. The server's games show at once; local games join
+   * once the device's scan knows them, which takes a scan by content.
    */
   @OptIn(ExperimentalCoroutinesApi::class)
   fun results(query: Flow<String>): Flow<List<LibraryGame>> =
