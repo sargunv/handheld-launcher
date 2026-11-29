@@ -199,7 +199,7 @@ class SaveSync(
         throw e
       }
     when (result) {
-      SaveSyncResult.NoSave -> {}
+      SaveSyncResult.NoSave -> forgetStatus(game)
       is SaveSyncResult.UpToDate -> noteStatus(game, SaveState.Synced)
       is SaveSyncResult.Pulled -> noteStatus(game, SaveState.Synced, originOf(result.save))
       is SaveSyncResult.Pushed -> noteStatus(game, SaveState.Synced, SaveOrigin.ThisDevice)
@@ -216,13 +216,20 @@ class SaveSync(
     return result
   }
 
+  /** Forgets [game]'s status, once neither side has its save. */
+  private fun forgetStatus(game: GameSave) {
+    if (statusFile(game).delete()) statusWrites.update { it + 1 }
+  }
+
+  private fun statusFile(game: GameSave) = File(records, "$STATUS_FOLDER/${game.key}.json")
+
   /**
    * Notes that [game]'s save is in [state] now. A save that's [SaveState.Synced] came from
    * [origin], or from where it came before when that isn't known; any other state keeps when and
    * from where it last synced.
    */
   private fun noteStatus(game: GameSave, state: SaveState, origin: SaveOrigin? = null) {
-    val file = JsonFile(File(records, "$STATUS_FOLDER/${game.key}.json"), StoredStatus.serializer())
+    val file = JsonFile(statusFile(game), StoredStatus.serializer())
     val before = file.read()
     val now = clock.now().toEpochMilliseconds()
     val synced = state == SaveState.Synced

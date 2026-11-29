@@ -195,6 +195,5 @@ class HandheldData(
         plays,
       ),
       scope,
-      onPlay = plays::record,
     )
 }
