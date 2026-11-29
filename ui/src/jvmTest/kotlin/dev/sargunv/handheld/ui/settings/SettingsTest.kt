@@ -17,7 +17,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.sargunv.handheld.data.HandheldData
@@ -314,10 +313,9 @@ class SettingsTest {
 
     press(listOf(Key.DirectionRight, Key.ButtonA))
     awaitText("Open Game Boy games with")
-    awaitText("Why Game Boy games open in Built-in · Gambatte")
-    // A game's own choice doesn't apply to the platform, so the chain starts at the platform.
-    onNodeWithText("Platform Game Boy: Built-in · Gambatte (default) · opens here").assertExists()
-    onNodeWithTag("openWith:current").assertTextEquals("Nothing chosen")
+    awaitText("Opens in Built-in · Gambatte")
+    onNodeWithTag("openWith:rule").assertTextEquals("Game Boy default")
+    onNodeWithTag("openWith:current").assert(hasText("Nothing chosen"))
     awaitFocusedApp()
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
 
@@ -331,7 +329,8 @@ class SettingsTest {
 
     // Clearing the choice goes back to the default.
     press(Key.ButtonA)
-    awaitText("If cleared: Built-in · Gambatte")
+    awaitTag("openWith:cleared")
+    onNodeWithTag("openWith:cleared").assert(hasText("Built-in · Gambatte"))
     awaitFocusedApp()
     press(listOf(Key.DirectionRight, Key.ButtonA))
     awaitFocused("settings:emulators:gb")

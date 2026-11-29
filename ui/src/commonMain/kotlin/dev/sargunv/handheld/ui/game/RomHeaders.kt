@@ -70,27 +70,26 @@ data class RomHeaderField(val key: Key, val value: Value) {
   }
 }
 
-/** The field in words, as the Game screen shows it. */
-internal fun RomHeaderField.text(): String {
-  val value =
-    when (value) {
-      is RomHeaderField.Value.Text -> value.text
-      is RomHeaderField.Value.Names -> value.names.joinToString(", ")
-      is RomHeaderField.Value.Number -> value.number.toString()
-      is RomHeaderField.Value.Size -> formatSize(value.bytes)
-      is RomHeaderField.Value.Flag ->
-        when {
-          key == RomHeaderField.Key.HEADER_CHECKSUM -> if (value.set) "Valid" else "Doesn't match"
-          value.set -> "Yes"
-          else -> "No"
-        }
-      is RomHeaderField.Value.Hex ->
-        value.number.toString(16).uppercase().padStart(value.digits, '0')
-      is RomHeaderField.Value.Date ->
-        "${value.year}-${value.month.toString().padStart(2, '0')}-${value.day.toString().padStart(2, '0')}"
-    }
-  return "${key.label} $value"
-}
+/** The field in words, its name then its value, such as "Region USA". */
+internal fun RomHeaderField.text(): String = "${key.label} ${valueText()}"
+
+/** The field's value in words, as a game's Details shows it beside its name. */
+internal fun RomHeaderField.valueText(): String =
+  when (value) {
+    is RomHeaderField.Value.Text -> value.text
+    is RomHeaderField.Value.Names -> value.names.joinToString(", ")
+    is RomHeaderField.Value.Number -> value.number.toString()
+    is RomHeaderField.Value.Size -> formatSize(value.bytes)
+    is RomHeaderField.Value.Flag ->
+      when {
+        key == RomHeaderField.Key.HEADER_CHECKSUM -> if (value.set) "Valid" else "Doesn't match"
+        value.set -> "Yes"
+        else -> "No"
+      }
+    is RomHeaderField.Value.Hex -> value.number.toString(16).uppercase().padStart(value.digits, '0')
+    is RomHeaderField.Value.Date ->
+      "${value.year}-${value.month.toString().padStart(2, '0')}-${value.day.toString().padStart(2, '0')}"
+  }
 
 /**
  * Reads what a game's file says about itself in its own header, such as a disc's serial or a

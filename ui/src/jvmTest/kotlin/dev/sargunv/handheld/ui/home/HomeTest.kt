@@ -261,7 +261,7 @@ class HomeTest {
     // The primary action has focus first.
     awaitTag("primary")
     assertFocused("primary")
-    onNode(hasTestTag("primary") and hasText("Download (1 KiB)")).assertExists()
+    onNode(hasTestTag("primary") and hasText("Download") and hasText("1 KiB")).assertExists()
     press(Key.ButtonB)
     assertFocused("RecentlyPlayed:2")
   }

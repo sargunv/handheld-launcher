@@ -39,6 +39,8 @@ import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.downloads.DownloadsPlace
 import dev.sargunv.handheld.ui.downloads.DownloadsSecondary
+import dev.sargunv.handheld.ui.game.DetailsScreen
+import dev.sargunv.handheld.ui.game.DetailsSecondary
 import dev.sargunv.handheld.ui.game.GameScreen
 import dev.sargunv.handheld.ui.game.GameSecondary
 import dev.sargunv.handheld.ui.game.OpenWithScope
@@ -51,6 +53,8 @@ import dev.sargunv.handheld.ui.library.LibraryPlace
 import dev.sargunv.handheld.ui.library.LibrarySecondary
 import dev.sargunv.handheld.ui.library.progress
 import dev.sargunv.handheld.ui.library.statusOf
+import dev.sargunv.handheld.ui.manual.ManualScreen
+import dev.sargunv.handheld.ui.manual.ManualSecondary
 import dev.sargunv.handheld.ui.navigation.BackHandler
 import dev.sargunv.handheld.ui.navigation.NavigationHost
 import dev.sargunv.handheld.ui.search.SearchScreen
@@ -95,6 +99,8 @@ fun MainPrimary(state: AppState) {
       Screen.Places -> NavEntry(screen) { PlacesScreen(state, places, homeKey(homeStart)) }
       is Screen.Game -> NavEntry(screen) { GameScreen(state, screen) }
       is Screen.OpenWith -> NavEntry(screen) { OpenWithScreen(state, screen) }
+      is Screen.Details -> NavEntry(screen) { DetailsScreen(state, screen) }
+      is Screen.Manual -> NavEntry(screen) { ManualScreen(state, screen) }
       Screen.About ->
         NavEntry(screen) {
           AboutScreen(state) { state.navigator.push(Screen.Licence(it.uniqueId, it.name)) }
@@ -113,6 +119,8 @@ fun MainSecondary(state: AppState) {
     when (val screen = state.navigator.current) {
       is Screen.Game -> GameSecondary(state, screen)
       is Screen.OpenWith -> OpenWithSecondary(state, screen)
+      is Screen.Details -> DetailsSecondary(state, screen)
+      is Screen.Manual -> ManualSecondary(state, screen)
       Screen.About -> AboutSecondary(state)
       is Screen.Licence -> AboutSecondary(state, screen.componentId)
       Screen.Search -> FocusedDescription(state, state.focused)
@@ -142,6 +150,10 @@ private suspend fun AppState.followAdoptions() {
               roms[screen.key]
                 ?.let { data.library.rom(it.romId) }
                 ?.let { Screen.Game(it.id, it.title) }
+            is Screen.Details ->
+              roms[screen.key]
+                ?.let { data.library.rom(it.romId) }
+                ?.let { Screen.Details(it.key, it.title) }
             is Screen.OpenWith ->
               (screen.scope as? OpenWithScope.Game)
                 ?.let { roms[it.game] }

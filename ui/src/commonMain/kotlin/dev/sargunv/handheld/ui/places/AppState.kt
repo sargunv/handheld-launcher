@@ -12,6 +12,7 @@ import dev.sargunv.handheld.ui.AppPlatform
 import dev.sargunv.handheld.ui.achievements.RetroAchievementsState
 import dev.sargunv.handheld.ui.library.LibraryState
 import dev.sargunv.handheld.ui.library.OpenedFrom
+import dev.sargunv.handheld.ui.manual.ManualReaderState
 import dev.sargunv.handheld.ui.navigation.Navigator
 import dev.sargunv.handheld.ui.settings.SettingsView
 import dev.sargunv.handheld.ui.signin.SignInState
@@ -32,6 +33,9 @@ class AppState(val data: HandheldData, val platform: AppPlatform) {
 
   val libraryView = LibraryState(data)
   val settingsView = SettingsView()
+
+  /** Where each manual read is at, by its ROM's id, so both screens and a return share it. */
+  internal val manualReaders = mutableMapOf<Long, ManualReaderState>()
 
   /** The sign-in that shows while the device isn't signed in. */
   var signIn: SignInState by mutableStateOf(SignInState(data.romm.signIn, platform.device))

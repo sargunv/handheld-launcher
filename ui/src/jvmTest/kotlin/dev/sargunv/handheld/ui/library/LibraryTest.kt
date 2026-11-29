@@ -326,7 +326,7 @@ class LibraryTest {
     press(listOf(Key.DirectionDown, Key.ButtonA))
     awaitText("Open NES games in Couch with")
     onNodeWithText("Chosen for NES games in Couch").assertExists()
-    awaitText("Collection 'Couch': none")
+    awaitTag("openWith:opensIn")
     press(Key.ButtonB)
     assertFocused("library:collection:Regular:1")
     // Solo's games are all on one platform.
