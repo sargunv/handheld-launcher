@@ -2,6 +2,7 @@ package dev.sargunv.handheld.ui.places
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -65,11 +66,15 @@ fun FocusedDescription(state: AppState, focused: Focused?) {
 
 /**
  * A game on the lower screen: its cover, title and facts, where it is, the player's record with it,
- * its full summary, which touch scrolls, and touch shortcuts to Play or Download it and to its Game
- * page.
+ * its full summary, which touch scrolls, then what the screen [adds], and touch shortcuts to Play
+ * or Download it and to its Game page.
  */
 @Composable
-fun FocusedGame(state: AppState, game: LibraryGame) {
+fun FocusedGame(
+  state: AppState,
+  game: LibraryGame,
+  adds: @Composable ColumnScope.() -> Unit = {},
+) {
   val names = rememberPlatformNames(state)
   val platform = platformName(game, names)
   val status by
@@ -105,6 +110,7 @@ fun FocusedGame(state: AppState, game: LibraryGame) {
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
       (game as? Rom)?.summary?.takeIf { it.isNotBlank() }?.let { Text(it, role = TextRole.Body) }
     }
+    adds()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
       val primary = touchPrimary(game, status)
       if (primary != null) {

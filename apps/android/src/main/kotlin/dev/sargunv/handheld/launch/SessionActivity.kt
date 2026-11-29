@@ -56,6 +56,8 @@ import dev.sargunv.handheld.ui.dualscreen.DualScreenLayout
 import dev.sargunv.handheld.ui.focus.FocusRoot
 import dev.sargunv.handheld.ui.input.ActionInputRoot
 import dev.sargunv.handheld.ui.input.HeldKeys
+import dev.sargunv.handheld.ui.manual.GameManual
+import dev.sargunv.handheld.ui.manual.manualOf
 import dev.sargunv.handheld.ui.play.GameOverlay
 import dev.sargunv.handheld.ui.play.PlayLowerScreen
 import dev.sargunv.handheld.ui.play.QuickMenu
@@ -138,6 +140,12 @@ class SessionActivity : ComponentActivity() {
   /** The quick menu's hold on the session, once it has started. */
   private var sessionMenu by mutableStateOf<SessionQuickMenu?>(null)
 
+  /**
+   * The game's manual, once it's read from the library, when RomM has one. The quick menu and the
+   * lower screen share it, so they show the same page.
+   */
+  private var manual by mutableStateOf<GameManual?>(null)
+
   /** Whether the quick menu is open, and the game paused under it. */
   private var menuOpen by mutableStateOf(false)
 
@@ -207,15 +215,16 @@ class SessionActivity : ComponentActivity() {
         else -> stopAndFinish()
       }
     }
+    lifecycleScope.launch { manual = handheldApp.data.manualOf(launch.game) }
     lifecycleScope.launch { start() }
   }
 
   /**
    * What shows over the game on this display, and on the second display when there is one. While
    * the game runs, its toasts and fast forward's mark show over it, and the second display shows
-   * the game's lower screen with [twoScreens], or else the black [PlayLowerScreen]. While the quick
-   * menu is open, it shows over the game, with the save-state slots for touch on the second
-   * display.
+   * the game's lower screen with [twoScreens], or else the black [PlayLowerScreen], which a tap
+   * wakes to show the manual and the saves. While the quick menu is open, it shows over the game,
+   * with the save-state slots for touch on the second display.
    */
   @Composable
   private fun SessionContent() {
@@ -233,7 +242,7 @@ class SessionActivity : ComponentActivity() {
           Box(Modifier.fillMaxSize()) {
             DualScreen(
               layout,
-              primary = { QuickMenu(state) },
+              primary = { QuickMenu(state, manual = manual) },
               secondary = { StateSlotsPanel(state) },
             )
           }
@@ -251,6 +260,7 @@ class SessionActivity : ComponentActivity() {
             launch.title,
             record,
             launch.saveEmulator,
+            manual = manual,
             achievements = sessionMenu?.let { it::achievements },
           )
         }

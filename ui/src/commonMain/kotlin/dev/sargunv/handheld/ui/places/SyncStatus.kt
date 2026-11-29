@@ -18,15 +18,6 @@ internal val SyncStatus.label: String
       SyncStatus.Unauthorized -> "Sign-in refused"
     }
 
-/** What a list with nothing in it says: [synced] once synced, otherwise [label]. */
-internal fun SyncStatus.emptyLabel(synced: String): String =
-  when (this) {
-    // The first sync starts as soon as the app opens.
-    SyncStatus.NotStarted -> SyncStatus.Syncing.label
-    SyncStatus.Synced -> synced
-    else -> label
-  }
-
 /**
  * The sync's state as a page header's status, or null when there's nothing to say: before the first
  * sync starts, and once synced.

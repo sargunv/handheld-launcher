@@ -49,7 +49,7 @@ import dev.sargunv.handheld.ui.labelled
 import dev.sargunv.handheld.ui.library.progress
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.Focused
-import dev.sargunv.handheld.ui.places.GameDescription
+import dev.sargunv.handheld.ui.places.FocusedGame
 import dev.sargunv.handheld.ui.places.describes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -247,11 +247,12 @@ internal fun DownloadsSecondary(state: AppState) {
   val game = (state.focused as? Focused.OnGame)?.game as? Rom
   val download = game?.let { queue.find { download -> download.romId == it.id } }
   if (game != null && download != null) {
-    GameDescription(state, game)
-    destination(download, spaces, settings.storage)?.let { space ->
-      Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-        Text("Going to", role = TextRole.ShelfTitle)
-        StorageLine(space)
+    FocusedGame(state, game) {
+      destination(download, spaces, settings.storage)?.let { space ->
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+          Text("Going to", role = TextRole.ShelfTitle)
+          StorageLine(space)
+        }
       }
     }
   } else {

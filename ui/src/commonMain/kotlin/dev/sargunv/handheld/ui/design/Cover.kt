@@ -130,7 +130,8 @@ fun Cover(
     val local = mark == CoverMark.NotOnServer
     when {
       // A made cover says it in its band; art needs a strip over it.
-      generated -> GeneratedCover(art, band = NotOnServer.takeIf { local })
+      generated ->
+        GeneratedCover(art, band = NotOnServer.takeIf { local }, cornerMark = mark?.cornerSize)
       loaded == null -> Box(Modifier.matchParentSize().background(Design.colors.line))
     }
     if (painter != null) {
@@ -163,15 +164,24 @@ private fun Modifier.coverSize(aspect: Float, height: Dp) = layout { measurable,
  * the title at the bottom. The same title always makes the same cover.
  *
  * @param band says this in the band in place of the platform's name.
+ * @param cornerMark the size of a mark in the cover's bottom end corner, which the title keeps
+ *   clear of.
  */
 @Composable
-fun GeneratedCover(art: CoverArt, modifier: Modifier = Modifier, band: String? = null) {
+fun GeneratedCover(
+  art: CoverArt,
+  modifier: Modifier = Modifier,
+  band: String? = null,
+  cornerMark: Dp? = null,
+) {
   val look = PlatformLook.of(art.platform)
   val seed = remember(art.title) { titleHash(art.title) }
   val palette = remember(seed, look) { GeneratedPalette(seed, look.tone) }
   BoxWithConstraints(modifier.drawWithCache { onDrawBehind { drawGenerated(palette) } }) {
     // Text sizes are shares of the cover's height, so a cover looks the same at every size.
     val height = maxHeight
+    // A cover given no room has nothing to draw its text at.
+    if (height <= 0.dp || maxWidth <= 0.dp) return@BoxWithConstraints
     val density = LocalDensity.current
     fun share(fraction: Float) = with(density) { (height * fraction).toSp() }
     Layout(
@@ -194,10 +204,14 @@ fun GeneratedCover(art: CoverArt, modifier: Modifier = Modifier, band: String? =
       val field = h - band
       val loose = Constraints(maxWidth = (w - inset * 2).coerceAtLeast(0))
       val (platform, region, title) = measurables.map { it.measure(loose) }
+      // The title sits above a corner mark that its lines would run into.
+      val mark = cornerMark?.roundToPx() ?: 0
+      val bottom = (field * 0.08f).roundToInt()
+      val clear = if (inset + title.width > w - mark) maxOf(bottom, mark) else bottom
       layout(w, h) {
         platform.place(inset, (band - platform.height) / 2)
         region.place(inset, band + (field * 0.07f).roundToInt())
-        title.place(inset, h - (field * 0.08f).roundToInt() - title.height)
+        title.place(inset, h - clear - title.height)
       }
     }
   }
@@ -303,6 +317,31 @@ internal fun titleHash(title: String): UInt {
   return hash
 }
 
+/**
+ * How far a mark in a cover's bottom end corner reaches in from both edges, with a gap, or null for
+ * a mark that isn't in the corner.
+ */
+private val CoverMark.cornerSize: Dp?
+  get() =
+    when (this) {
+      CoverMark.OnDevice,
+      CoverMark.Queued -> DotInset + DotSize + MarkEdge + MarkGap
+      CoverMark.Failed -> FailedInset + FailedSize + MarkEdge + MarkGap
+      is CoverMark.Downloading,
+      CoverMark.NotOnServer -> null
+    }
+
+private val DotInset = 6.dp
+private val DotSize = 10.dp
+private val FailedInset = 4.dp
+private val FailedSize = 18.dp
+
+/** How far a mark's dark edge reaches past it. */
+private val MarkEdge = 2.dp
+
+/** The room between a corner mark and a made cover's title. */
+private val MarkGap = 4.dp
+
 /** The mark of a game's state, over its cover. */
 @Composable
 private fun BoxScope.CoverMarkView(mark: CoverMark) {
@@ -311,23 +350,23 @@ private fun BoxScope.CoverMarkView(mark: CoverMark) {
   when (mark) {
     CoverMark.OnDevice ->
       Box(
-        Modifier.align(Alignment.BottomEnd).padding(6.dp).size(10.dp).drawBehind {
-          drawCircle(edge, radius = size.minDimension / 2 + 2.dp.toPx())
+        Modifier.align(Alignment.BottomEnd).padding(DotInset).size(DotSize).drawBehind {
+          drawCircle(edge, radius = size.minDimension / 2 + MarkEdge.toPx())
           drawCircle(colors.onArt)
         },
       )
     CoverMark.Queued ->
       Box(
-        Modifier.align(Alignment.BottomEnd).padding(6.dp).size(10.dp).drawBehind {
+        Modifier.align(Alignment.BottomEnd).padding(DotInset).size(DotSize).drawBehind {
           val r = size.minDimension / 2
-          drawCircle(edge, radius = r + 2.dp.toPx(), style = Stroke(2.dp.toPx()))
+          drawCircle(edge, radius = r + MarkEdge.toPx(), style = Stroke(2.dp.toPx()))
           drawCircle(colors.onArt, radius = r - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
         },
       )
     CoverMark.Failed ->
       Box(
-        Modifier.align(Alignment.BottomEnd).padding(4.dp).size(18.dp).drawBehind {
-          drawCircle(edge, radius = size.minDimension / 2 + 2.dp.toPx())
+        Modifier.align(Alignment.BottomEnd).padding(FailedInset).size(FailedSize).drawBehind {
+          drawCircle(edge, radius = size.minDimension / 2 + MarkEdge.toPx())
           drawCircle(colors.fail)
         },
         contentAlignment = Alignment.Center,
