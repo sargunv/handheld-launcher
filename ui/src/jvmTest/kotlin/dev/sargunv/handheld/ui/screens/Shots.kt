@@ -20,10 +20,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTextInput
@@ -266,6 +267,15 @@ internal val Shots: List<Shot> =
       quickMenu {}
       awaitFocused("quick:resume")
       awaitText("Manual")
+    },
+    Shot("quick-menu", "quit") {
+      quickMenu {}
+      awaitFocused("quick:resume")
+      awaitText("Manual")
+      // Down to the last entry, however many there are.
+      while (onAllNodes(hasTestTag("quick:quit") and isFocused()).fetchSemanticsNodes().isEmpty()) {
+        press(Key.DirectionDown)
+      }
     },
     Shot("quick-menu", "slots") {
       quickMenu { it.pick(SlotAction.Save) }

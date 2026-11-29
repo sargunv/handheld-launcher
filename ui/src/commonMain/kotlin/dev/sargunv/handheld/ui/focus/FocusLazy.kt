@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,7 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.sargunv.handheld.ui.design.Design
+import dev.sargunv.handheld.ui.design.LiftRoom
+import dev.sargunv.handheld.ui.design.liftRoom
 
 /**
  * A lazy row of [focusItem]s. Focus stays in view with room to spare, comes back to the item that
@@ -41,7 +47,8 @@ fun FocusLazyRow(
   verticalAlignment: Alignment.Vertical = Alignment.Top,
   content: LazyListScope.() -> Unit,
 ) {
-  FocusList(SideWalls) { listModifier ->
+  // A row's padding at its sides, the page's margin, leaves its covers room to lift.
+  FocusList(SideWalls, state) { listModifier ->
     LazyRow(
       modifier = modifier.then(listModifier),
       state = state,
@@ -67,11 +74,12 @@ fun FocusLazyColumn(
   walls: Set<FocusDirection> = emptySet(),
   content: LazyListScope.() -> Unit,
 ) {
-  FocusList(walls) { listModifier ->
+  val reach = Design.colors.lift.reach
+  FocusList(walls, state, top = reach, bottom = reach) { listModifier ->
     LazyColumn(
       modifier = modifier.then(listModifier),
       state = state,
-      contentPadding = contentPadding,
+      contentPadding = contentPadding.plusVertical(reach, reach),
       verticalArrangement = verticalArrangement,
       content = content,
     )
@@ -93,12 +101,15 @@ fun FocusLazyVerticalGrid(
   horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
   content: LazyGridScope.() -> Unit,
 ) {
-  FocusList(SideWalls) { listModifier ->
+  // Room below only: a grid's top padding leaves its covers room to rise, and above it may be
+  // something to tap, such as tabs.
+  val reach = Design.colors.lift.reach
+  FocusList(SideWalls, state, bottom = reach) { listModifier ->
     LazyVerticalGrid(
       columns = columns,
       modifier = modifier.then(listModifier),
       state = state,
-      contentPadding = contentPadding,
+      contentPadding = contentPadding.plusVertical(0.dp, reach),
       verticalArrangement = verticalArrangement,
       horizontalArrangement = horizontalArrangement,
       content = content,
@@ -108,9 +119,19 @@ fun FocusLazyVerticalGrid(
 
 private val SideWalls = setOf(FocusDirection.Left, FocusDirection.Right)
 
+/**
+ * Focus memory and comfortable scrolling for a lazy [list] with [state], whose ends have [top] and
+ * [bottom] room for a lift: see [liftRoom]. The list pads its content by as much.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FocusList(walls: Set<FocusDirection>, list: @Composable (Modifier) -> Unit) {
+private fun FocusList(
+  walls: Set<FocusDirection>,
+  state: ScrollableState,
+  top: Dp = 0.dp,
+  bottom: Dp = 0.dp,
+  list: @Composable (Modifier) -> Unit,
+) {
   val saved = rememberSaveable { mutableStateOf<String?>(null) }
   val scope = LocalFocusScope.current
   val memory = remember(saved, scope) { FocusMemory(saved) { scope?.isRecording ?: true } }
@@ -125,11 +146,28 @@ private fun FocusList(walls: Set<FocusDirection>, list: @Composable (Modifier) -
         onExit = { if (requestedFocusDirection in walls) cancelFocusChange() }
       }
       .focusGroup()
+      .let { if (top > 0.dp || bottom > 0.dp) it.liftRoom(state, top, bottom) else it }
   CompositionLocalProvider(
     LocalFocusMemory provides memory,
     LocalBringIntoViewSpec provides ComfortableBringIntoViewSpec,
   ) {
-    list(listModifier)
+    LiftRoom(top, bottom) { list(listModifier) }
+  }
+}
+
+/** This padding, with [top] and [bottom] added. */
+private fun PaddingValues.plusVertical(top: Dp, bottom: Dp): PaddingValues {
+  val base = this
+  return object : PaddingValues {
+    override fun calculateTopPadding() = base.calculateTopPadding() + top
+
+    override fun calculateBottomPadding() = base.calculateBottomPadding() + bottom
+
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection) =
+      base.calculateLeftPadding(layoutDirection)
+
+    override fun calculateRightPadding(layoutDirection: LayoutDirection) =
+      base.calculateRightPadding(layoutDirection)
   }
 }
 

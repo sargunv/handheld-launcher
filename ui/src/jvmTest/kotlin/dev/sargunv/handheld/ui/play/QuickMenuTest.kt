@@ -101,6 +101,16 @@ class QuickMenuTest {
   }
 
   @Test
+  fun upAndDownWrapAroundTheMenu() = runComposeUiTest {
+    showMenu(FakeSession())
+    onNodeWithTag("quick:resume").assertIsFocused()
+    press(Key.DirectionUp)
+    onNodeWithTag("quick:quit").assertIsFocused()
+    press(Key.DirectionDown)
+    onNodeWithTag("quick:resume").assertIsFocused()
+  }
+
+  @Test
   fun savesToASlotAndComesBackToTheMenu() = runComposeUiTest {
     val session = FakeSession()
     showMenu(session)

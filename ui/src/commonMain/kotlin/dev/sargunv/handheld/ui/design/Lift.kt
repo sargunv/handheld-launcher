@@ -3,18 +3,34 @@ package dev.sargunv.handheld.ui.design
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** How a focused item shows its focus: it rises toward the viewer. */
@@ -96,6 +112,85 @@ fun Modifier.markFocused(focused: Boolean): Modifier {
   val owner = remember { Any() }
   DisposableEffect(stage, owner, focused) { onDispose { stage.unfocused(owner) } }
   return if (focused) onGloballyPositioned { stage.focused(owner, it) } else this
+}
+
+/**
+ * A column that scrolls, whose first and last items lift without its edges cutting them off. A
+ * scroll clips its content at its edges, which would cut off a lifted end item's rise and shadow.
+ * Here the scrolling area reaches as far as the lift's shadow past this element's bounds, into the
+ * space around it, with the content padded by as much, so the layout is the same as a plain
+ * scroll's. Use it where that space holds nothing to tap, such as a panel's padding.
+ */
+@Composable
+internal fun LiftingScroll(
+  modifier: Modifier = Modifier,
+  content: @Composable BoxScope.() -> Unit,
+) {
+  val state = rememberScrollState()
+  val reach = Design.colors.lift.reach
+  LiftRoom(reach, reach) {
+    Box(
+      modifier.liftRoom(state, reach, reach).verticalScroll(state).padding(vertical = reach),
+      content = content,
+    )
+  }
+}
+
+/**
+ * Brings focused items into view within a scrolling container's own bounds, though its scrolling
+ * area reaches [start] and [end] past them for [liftRoom], for the scrolling containers in
+ * [content]. Anything inside them gets the [BringIntoViewSpec] there was.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun LiftRoom(start: Dp, end: Dp, content: @Composable () -> Unit) {
+  val outer = LocalBringIntoViewSpec.current
+  val density = LocalDensity.current
+  val spec =
+    remember(outer, density, start, end) {
+      with(density) { InsetBringIntoViewSpec(outer, start.toPx(), end.toPx()) }
+    }
+  CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
+}
+
+/**
+ * Makes room for a lift at the ends of the scrolling container this comes before: the container
+ * reaches [top] and [bottom] past this element's bounds, over what's around it, without changing
+ * the layout. The container pads its content by as much, so its items sit where they would, and
+ * [LiftRoom] keeps focus scrolling within the bounds. While an end is scrolled away, the content is
+ * clipped at the bounds as usual; at an end, that end's room shows, and only a lift draws in it.
+ */
+internal fun Modifier.liftRoom(state: ScrollableState, top: Dp, bottom: Dp): Modifier =
+  drawWithContent {
+    val sides = maxOf(top, bottom).toPx()
+    val clipTop = if (state.canScrollBackward) 0f else -top.toPx()
+    val clipBottom = size.height + if (state.canScrollForward) 0f else bottom.toPx()
+    // Wide enough for the shadow at the sides, which the scroll doesn't clip.
+    clipRect(-sides, clipTop, size.width + sides, clipBottom) {
+      this@drawWithContent.drawContent()
+    }
+  }
+  .layout { measurable, constraints ->
+    val topPx = top.roundToPx()
+    val extra = topPx + bottom.roundToPx()
+    val maxHeight =
+      if (constraints.hasBoundedHeight) constraints.maxHeight + extra else Constraints.Infinity
+    val placeable =
+      measurable.measure(
+        constraints.copy(minHeight = constraints.minHeight + extra, maxHeight = maxHeight),
+      )
+    layout(placeable.width, placeable.height - extra) { placeable.place(0, -topPx) }
+  }
+
+/** [inner], for a container whose own bounds are [start] and [end] in from its scrolling area. */
+@OptIn(ExperimentalFoundationApi::class)
+private class InsetBringIntoViewSpec(
+  private val inner: BringIntoViewSpec,
+  private val start: Float,
+  private val end: Float,
+) : BringIntoViewSpec {
+  override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+    inner.calculateScrollDistance(offset - start, size, containerSize - start - end)
 }
 
 private const val LiftMillis = 160
