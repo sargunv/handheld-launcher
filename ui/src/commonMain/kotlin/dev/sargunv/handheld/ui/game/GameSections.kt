@@ -125,7 +125,7 @@ private fun SavesSection(state: AppState, rom: Rom) {
       value = state.platform.launcher.keptSaves(rom)
     }
   val now = remember(history) { Clock.System.now() }
-  Section("Saves") {
+  Section("Saves", Modifier.testTag("game:saves")) {
     when (val shown = history) {
       SaveHistoryState.Loading -> Text("Loading", role = TextRole.Facts)
       is SaveHistoryState.Failed -> Text(shown.reason, role = TextRole.Facts)

@@ -175,6 +175,10 @@ internal val Shots: List<Shot> =
       awaitNode("Play", hasTestTag("primary") and hasText("Play"))
     },
     Shot("game", "no-art") { game(FakeLibrary.Ico, "Play") },
+    Shot("game", "saves") {
+      advanceWars()
+      scrollTo("game:saves")
+    },
     Shot("game", "achievements") {
       advanceWars()
       scrollTo("game:achievements")
