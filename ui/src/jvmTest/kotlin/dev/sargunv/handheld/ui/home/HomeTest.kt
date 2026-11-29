@@ -181,14 +181,8 @@ class HomeTest {
   @Test
   fun focusesTheLastPlayedGameFirst() = runComposeUiTest {
     launch()
-    awaitTag("RecentlyPlayed:2")
-    Thread.sleep(500)
-    waitForIdle()
-    println(
-      "DEBUGFOCUS " +
-        onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().map { it.config },
-    )
-    assertFocused("RecentlyPlayed:2")
+    // Focus lands once the shelf has laid out its covers.
+    awaitFocused("RecentlyPlayed:2")
     press(Key.DirectionRight)
     assertFocused("RecentlyPlayed:1")
     press(Key.DirectionDown)
