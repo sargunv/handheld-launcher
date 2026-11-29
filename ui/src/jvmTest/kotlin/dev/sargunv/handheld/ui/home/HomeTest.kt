@@ -322,8 +322,12 @@ class HomeTest {
     launch(storage = listOf(StorageTarget(storage.path, "Test storage")), launcher = launcher)
     awaitTag("RecentlyPlayed:2")
     waitUntil(timeoutMillis = 5_000) {
-      onAllNodes(hasTestTag("hint:Confirm") and hasText("Play")).fetchSemanticsNodes().isNotEmpty()
+      onAllNodes(hasTestTag("RecentlyPlayed:2") and hasContentDescription("on this device", true))
+        .fetchSemanticsNodes()
+        .isNotEmpty()
     }
+    press(Key.ButtonA)
+    awaitTag("primary")
     press(Key.ButtonA)
     runBlocking { launcher.started.await() }
     pressHome()
@@ -436,9 +440,9 @@ class HomeTest {
     launch()
     assertFocused("RecentlyPlayed:2")
     onNodeWithTag("hint:Menu").assertTextEquals("X", "Menu")
-    // A game's is the one on its page, which it leads with, since A here plays the game.
+    // A game's is its page's menu.
     press(Key.ButtonX)
-    assertFocused("menu:game-page")
+    assertFocused("menu:open-with")
     press(Key.ButtonB)
     assertFocused("RecentlyPlayed:2")
     // A platform's chooses the app its games open in.

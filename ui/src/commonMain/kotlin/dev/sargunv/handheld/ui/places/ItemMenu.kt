@@ -34,7 +34,7 @@ internal fun ItemMenu(
   onDismissRequest: () -> Unit,
 ) {
   when (item) {
-    is Focused.OnGame -> GameItemMenu(state, item.game, onDismissRequest, gamePage = true)
+    is Focused.OnGame -> GameItemMenu(state, item.game, onDismissRequest)
     is Focused.OnPlatform ->
       OpenWithMenu(state, item.platform.name, onDismissRequest) {
         openWithChoices(item.platform)

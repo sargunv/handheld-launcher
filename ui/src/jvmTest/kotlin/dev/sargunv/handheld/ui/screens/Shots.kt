@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -301,9 +302,10 @@ internal val Shots: List<Shot> =
 /** Home, synced, with the last game played focused and every shelf there. */
 private fun Stage.home() {
   app()
-  awaitFocused("RecentlyPlayed:${FakeLibrary.AdvanceWars.id}")
+  val cover = "RecentlyPlayed:${FakeLibrary.AdvanceWars.id}"
+  awaitFocused(cover)
   // Home knows the game is on the device once its folder has been read.
-  awaitNode("Play", hasTestTag("hint:Confirm") and hasText("Play"))
+  awaitNode("on this device", hasTestTag(cover) and hasContentDescription("on this device", true))
 }
 
 /** Search over Home, with [query] typed when there's one. */

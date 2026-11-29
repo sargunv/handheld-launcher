@@ -9,8 +9,9 @@ sealed interface Screen {
   data object Places : Screen
 
   /**
-   * A game, a ROM or a local game, which plays as it opens when [play] asks and the game is on the
-   * device.
+   * A game, a ROM or a local game. Confirming on a game anywhere opens its page without [play]; the
+   * page's primary action plays it. Only an explicit Play, such as the lower screen's touch
+   * shortcut, asks the page to play the game as it opens, if it's on the device.
    */
   data class Game(val key: GameKey, val title: String, val play: Boolean = false) : Screen {
     constructor(

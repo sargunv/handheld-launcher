@@ -97,9 +97,9 @@ private class HomeShelves(
 
 /**
  * Home: the shelves in the order the player set, Recently played first by default, its first game
- * larger and focused as Home opens. A plays a game on the device, and opens the page of one that
- * isn't; on a platform or a collection it opens its games as the Library does. X opens the focused
- * item's menu, and Select Home's options, which turn each shelf on or off and reorder them.
+ * focused as Home opens. A opens a game's page, where its primary action plays or downloads it; on
+ * a platform or a collection it opens its games as the Library does. X opens the focused item's
+ * menu, and Select Home's options, which turn each shelf on or off and reorder them.
  *
  * Before the first sync, the shelves show placeholders. A sync that lands later leaves focus on the
  * item that has it; when that item goes, focus goes to its shelf's first.
@@ -142,14 +142,10 @@ internal fun HomePlace(state: AppState) {
   val shown = settings.visible.filterNot(shelves::isEmpty)
   val heroKey = shelves.played.firstOrNull()?.let { gameKey(HomeShelf.RecentlyPlayed, it) }
   val focused = state.focused
-  val focusedGame = (focused as? Focused.OnGame)?.game
-  val plays = focusedGame != null && statusOf(focusedGame, statuses) is RomStatus.OnDevice
   val hasItem = !waiting && focused != null && shown.isNotEmpty()
 
-  fun openGame(game: LibraryGame, status: RomStatus) {
-    // A game that isn't on the device opens its page, where Download has focus.
-    val play = status is RomStatus.OnDevice
-    state.navigator.push(Screen.Game(game.key, game.title, play = play))
+  fun openGame(game: LibraryGame) {
+    state.navigator.push(Screen.Game(game.key, game.title))
   }
 
   Box(
@@ -198,7 +194,7 @@ internal fun HomePlace(state: AppState) {
         }
         HintBar(
           buildList {
-            if (hasItem) add(Hint(Action.Confirm, if (plays) "Play" else "Open"))
+            if (hasItem) add(Hint(Action.Confirm, "Open"))
             if (hasItem) add(Hint(Action.Menu, "Menu"))
             add(Hint(Action.Search, "Search"))
             if (!waiting) add(Hint(Action.Options, "Options"))
@@ -232,7 +228,7 @@ private fun Shelves(
   shelves: HomeShelves,
   statuses: Map<Long, RomStatus>,
   names: Map<Long, String>,
-  onOpenGame: (LibraryGame, RomStatus) -> Unit,
+  onOpenGame: (LibraryGame) -> Unit,
   onOpenShelf: (LibraryTab, String) -> Unit,
 ) {
   val metrics = Design.metrics
@@ -261,7 +257,7 @@ private fun Shelves(
                     facts = gameFacts(game, platform),
                     mark = coverMark(game, status),
                     description = coverDescription(game, status),
-                    onConfirm = { onOpenGame(game, status) },
+                    onConfirm = { onOpenGame(game) },
                   )
                 }
               }

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -107,7 +108,9 @@ class GameTest {
     awaitTag("RecentlyPlayed:1")
     // Home knows the game is on the device once its folder has been read.
     waitUntil(timeoutMillis = 5_000) {
-      onAllNodes(hasTestTag("hint:Confirm") and hasText("Play")).fetchSemanticsNodes().isNotEmpty()
+      onAllNodes(hasTestTag("RecentlyPlayed:1") and hasContentDescription("on this device", true))
+        .fetchSemanticsNodes()
+        .isNotEmpty()
     }
   }
 
@@ -136,16 +139,19 @@ class GameTest {
   }
 
   @Test
-  fun confirmOnTheGameBeingPlayedPlaysIt() = runComposeUiTest {
+  fun confirmOnAGameOnTheDeviceOpensItsPageWithoutPlaying() = runComposeUiTest {
     val launcher = FakeLauncher()
     launchHome(launcher)
+    onNodeWithTag("hint:Confirm").assertTextEquals("A", "Open")
     press(Key.ButtonA)
-    // It plays on the game's page, which says how it went.
+    awaitTag("primary")
+    awaitText("Play")
+    onNodeWithTag("primary").assertIsFocused()
+    assertTrue(launcher.played.isEmpty())
+    // The page's primary action plays it.
+    press(Key.ButtonA)
     awaitText("Played")
     assertEquals(listOf(gameFile.path), launcher.played)
-    onNodeWithTag("primary").assertIsFocused()
-    press(Key.ButtonB)
-    awaitTag("RecentlyPlayed:1")
   }
 
   @Test
@@ -271,8 +277,10 @@ class GameTest {
     onNodeWithTag("settings:closeEmulators").assertIsOn()
     press(Key.ButtonB)
 
-    // Confirm on the game being played plays it.
+    // The game's page plays it.
     awaitTag("RecentlyPlayed:1")
+    press(Key.ButtonA)
+    awaitTag("primary")
     press(Key.ButtonA)
     awaitText("ARMSX2 may still be running")
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
