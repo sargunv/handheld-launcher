@@ -44,8 +44,15 @@ class GameSessionView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
       update()
     }
 
-  /** Whether the gamepad's A button is on the east of its face buttons, for the next [session]. */
+  /**
+   * Whether the gamepad's A button is on the east of its face buttons. A change applies to the next
+   * press, so make it while nothing is held, as while the game is paused.
+   */
   var aIsEast = false
+    set(value) {
+      field = value
+      input?.aIsEast = value
+    }
 
   /** Whether the session should run while it's visible. */
   var running: Boolean = true

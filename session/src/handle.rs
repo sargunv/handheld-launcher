@@ -172,6 +172,7 @@ enum Command {
     Pause(Reply<()>),
     Resume,
     FastForward(u32),
+    LeaveHardcore,
     SaveState(PathBuf, Reply<()>),
     LoadState(PathBuf, Reply<()>),
     CaptureFrame(Reply<Option<CapturedFrame>>),
@@ -326,6 +327,14 @@ impl GameSession {
     /// is due and shows each of them.
     pub fn set_fast_forward(&self, speed: u32) {
         let _ = self.commands.send(Command::FastForward(speed));
+    }
+
+    /// Leaves RetroAchievements' hardcore mode for the rest of the session:
+    /// unlocks count as softcore, and loading states and fast forward are
+    /// allowed again. Hardcore can't be entered mid-game, so only a new
+    /// session plays in it again.
+    pub fn leave_hardcore(&self) {
+        let _ = self.commands.send(Command::LeaveHardcore);
     }
 
     /// Presses or releases `button` on controller `port`. Ports past the last
@@ -653,6 +662,7 @@ impl Runner {
                 // Audio at the core's rate can't keep up with more frames.
                 self.session.set_audio_muted(self.speed > 1);
             }
+            Command::LeaveHardcore => self.session.leave_hardcore(),
             Command::SaveState(path, reply) => {
                 let _ = reply.send(self.session.save_state(&path));
             }

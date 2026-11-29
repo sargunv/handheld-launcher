@@ -2,10 +2,15 @@ package dev.sargunv.handheld.launch
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import co.touchlab.kermit.Logger
 import dev.sargunv.handheld.achievements.toGameAchievements
 import dev.sargunv.handheld.achievements.unavailable
+import dev.sargunv.handheld.data.settings.Settings
+import dev.sargunv.handheld.data.settings.SettingsStore
 import dev.sargunv.handheld.data.writeAtomically
 import dev.sargunv.handheld.domain.saves.BuiltInSaves
 import dev.sargunv.handheld.session.CapturedFrame
@@ -20,23 +25,45 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
 /**
  * The quick menu's hold on a game in the built-in session, named [title]: its save states, one file
- * per slot in [statePaths], each with a picture of the game beside it, the session's speed, and its
- * achievements, which the lower screen reads too.
+ * per slot in [statePaths], each with a picture of the game beside it, the session's speed, its
+ * achievements, which the lower screen reads too, and the app's settings, in [store].
  *
  * @param session the running session, or null once it has stopped.
+ * @param hardcore whether the session started in hardcore.
  */
 internal class SessionQuickMenu(
   private val session: () -> GameSession?,
   override val title: String,
   private val statePaths: List<String>,
-  override val hardcore: Boolean,
+  hardcore: Boolean,
+  override val achievementsOn: Boolean,
+  private val store: SettingsStore,
   private val onResume: () -> Unit,
   private val onQuit: () -> Unit,
 ) : QuickMenuSession {
+  override var hardcore by mutableStateOf(hardcore)
+    private set
+
+  override val settings: StateFlow<Settings>
+    get() = store.settings
+
+  override fun updateSettings(change: (Settings) -> Settings) = store.update(change)
+
+  /**
+   * Ends hardcore for the rest of the session, which RetroAchievements allows mid-game. Only the
+   * next start plays in hardcore again.
+   */
+  fun leaveHardcore() {
+    if (!hardcore) return
+    hardcore = false
+    session()?.leaveHardcore()
+  }
+
   override suspend fun achievements(): GameAchievements =
     withContext(Dispatchers.IO) {
       try {

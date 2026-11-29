@@ -19,7 +19,8 @@ import kotlin.math.roundToInt
 class GamepadInput(
   private val session: GameSession,
   private val inputManager: InputManager,
-  private val aIsEast: Boolean,
+  /** Whether `BUTTON_A` is the east face button. It may change while nothing is held. */
+  var aIsEast: Boolean,
 ) : AutoCloseable {
   /** The port of each gamepad, by device ID. */
   private val ports = HashMap<Int, UInt>()
