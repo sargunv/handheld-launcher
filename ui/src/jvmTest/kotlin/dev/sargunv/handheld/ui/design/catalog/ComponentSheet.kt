@@ -27,6 +27,8 @@ import dev.sargunv.handheld.ui.design.ControllerPicture
 import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverArt
 import dev.sargunv.handheld.ui.design.CoverMark
+import dev.sargunv.handheld.ui.design.CoverMosaic
+import dev.sargunv.handheld.ui.design.CoverStrip
 import dev.sargunv.handheld.ui.design.EmptyState
 import dev.sargunv.handheld.ui.design.Fact
 import dev.sargunv.handheld.ui.design.FactList
@@ -270,6 +272,11 @@ internal fun ComponentSheet() {
             PlaceholderLine(90.dp)
           }
         }
+      }
+      Section("Cover strips and mosaics") {
+        val arts = (listOf(FinalFantasyX) + RecentlyPlayed).map { it.art }
+        CoverStrip(arts, 92.dp, Modifier.width(520.dp))
+        CoverMosaic(arts + arts, 64.dp, Modifier.width(420.dp), rows = 2)
       }
     }
   }
