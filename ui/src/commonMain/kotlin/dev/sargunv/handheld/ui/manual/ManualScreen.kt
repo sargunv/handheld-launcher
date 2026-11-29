@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.HintBar
@@ -35,7 +36,7 @@ import kotlinx.coroutines.launch
 
 /** The [ManualReaderState] of ROM [romId]'s manual, which both screens share. */
 internal fun AppState.manualReader(romId: Long): ManualReaderState =
-  manualReaders.getOrPut(romId) { ManualReaderState() }
+  manualReaders.getOrPut(GameKey.Romm(romId)) { ManualReaderState() }
 
 /** The ROM [romId], once it's read from the library. */
 @Composable

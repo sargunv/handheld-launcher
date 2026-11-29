@@ -49,7 +49,16 @@ class ManualReaderState(initialPage: Int = 0) {
 
   /** How many pages the manual has, or 0 until it's open. */
   var pageCount by mutableIntStateOf(0)
-    internal set
+    private set
+
+  /**
+   * Notes that the manual is open with [count] pages, or closed for 0. A page past the end, kept
+   * from a longer copy of the manual, becomes its last.
+   */
+  internal fun opened(count: Int) {
+    pageCount = count
+    if (count > 0) page = page.coerceIn(0, count - 1)
+  }
 
   /** Whether the page fills the reader's width, and scrolls, rather than fitting whole. */
   var zoomed by mutableStateOf(false)
@@ -132,9 +141,9 @@ fun ManualReader(
     is ManualState.Failed -> EmptyState(shown.reason, modifier.testTag("manual:failed"))
     is ManualState.Open -> {
       DisposableEffect(shown.document) {
-        reader.pageCount = shown.document.pageCount
+        reader.opened(shown.document.pageCount)
         onDispose {
-          reader.pageCount = 0
+          reader.opened(0)
           shown.document.close()
         }
       }

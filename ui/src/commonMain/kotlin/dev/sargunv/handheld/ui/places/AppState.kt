@@ -8,6 +8,7 @@ import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.romm.RommAccount
 import dev.sargunv.handheld.data.romm.RommState
 import dev.sargunv.handheld.data.settings.LibraryTab
+import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.ui.AppPlatform
 import dev.sargunv.handheld.ui.achievements.RetroAchievementsState
 import dev.sargunv.handheld.ui.library.LibraryState
@@ -34,8 +35,12 @@ class AppState(val data: HandheldData, val platform: AppPlatform) {
   val libraryView = LibraryState(data)
   val settingsView = SettingsView()
 
-  /** Where each manual read is at, by its ROM's id, so both screens and a return share it. */
-  internal val manualReaders = mutableMapOf<Long, ManualReaderState>()
+  /**
+   * Where each manual read is at, by its game, so both screens and a return share it. It lasts as
+   * long as the app runs, and only a ROM has a manual, so nothing of it goes through the adopt
+   * step.
+   */
+  internal val manualReaders = mutableMapOf<GameKey, ManualReaderState>()
 
   /** The sign-in that shows while the device isn't signed in. */
   var signIn: SignInState by mutableStateOf(SignInState(data.romm.signIn, platform.device))
