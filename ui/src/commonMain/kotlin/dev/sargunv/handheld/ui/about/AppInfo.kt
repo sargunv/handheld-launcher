@@ -9,6 +9,9 @@ import kotlinx.coroutines.withContext
 /** The app's name, as About shows it. */
 internal const val AppName = "Handheld"
 
+/** The app's licence, by its SPDX identifier. */
+internal const val APP_LICENCE = "GPL-3.0-or-later"
+
 /** Where the app's source code is, which its licence offers to everyone it reaches. */
 internal const val SourceUrl = "https://github.com/sargunv/handheld-launcher"
 

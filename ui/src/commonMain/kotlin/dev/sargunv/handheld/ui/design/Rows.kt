@@ -134,6 +134,10 @@ fun SettingRow(
 /**
  * An on or off setting: its [name], with a [Toggle] at its end. Confirming flips it. Every on/off
  * setting is this row.
+ *
+ * @param value a fact about the thing turned on or off, before the toggle, such as a storage
+ *   volume's free space.
+ * @param onAction the row's other actions, such as its menu.
  */
 @Composable
 fun ToggleRow(
@@ -144,6 +148,8 @@ fun ToggleRow(
   modifier: Modifier = Modifier,
   consequence: String? = null,
   enabled: Boolean = true,
+  value: String? = null,
+  onAction: (Action) -> Boolean = { false },
 ) {
   ListRow(
     key,
@@ -151,10 +157,12 @@ fun ToggleRow(
     modifier.semantics {
       toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
     },
+    value = value,
     detail = consequence,
     enabled = enabled,
     role = Role.Switch,
     onConfirm = { onToggle(!checked) },
+    onAction = onAction,
     trailing = { Toggle(checked) },
   )
 }

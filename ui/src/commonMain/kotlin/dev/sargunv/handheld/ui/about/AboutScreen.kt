@@ -1,15 +1,12 @@
 package dev.sargunv.handheld.ui.about
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -22,17 +19,21 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.composeunstyled.Text
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.entity.License
-import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.Design
+import dev.sargunv.handheld.ui.design.Fact
+import dev.sargunv.handheld.ui.design.FactList
 import dev.sargunv.handheld.ui.design.HintBar
+import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.PageHeader
+import dev.sargunv.handheld.ui.design.RowTextInset
+import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.Text
+import dev.sargunv.handheld.ui.design.TextRole
+import dev.sargunv.handheld.ui.design.TwoPanes
 import dev.sargunv.handheld.ui.focus.FocusLazyColumn
 import dev.sargunv.handheld.ui.focus.FocusScope
-import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.input.onAction
@@ -56,91 +57,69 @@ private fun rememberLibraries(info: AppInfo): List<Library>? {
 internal fun AboutScreen(state: AppState, onLicence: (Library) -> Unit) {
   val libraries = rememberLibraries(state.platform.appInfo)
   Column(Modifier.fillMaxSize()) {
-    Text(
-      "About",
-      color = Palette.text,
-      fontSize = 28.sp,
-      modifier =
-        Modifier.padding(start = 48.dp, end = 48.dp, top = 32.dp, bottom = 16.dp).semantics {
-          heading()
-        },
-    )
-    Row(
-      Modifier.fillMaxWidth().weight(1f).padding(horizontal = 48.dp),
-      horizontalArrangement = Arrangement.spacedBy(48.dp),
-    ) {
-      Column(
-        Modifier.weight(2f).padding(top = 8.dp).testTag("about:app"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        Text(
-          AppName,
-          color = Palette.text,
-          fontSize = 24.sp,
-          modifier = Modifier.semantics { heading() },
-        )
-        Text("Version ${state.platform.appInfo.version}", color = Palette.mutedText)
-        Text("Licence · GPL-3.0-or-later", color = Palette.mutedText)
-        Text("No warranty", color = Palette.mutedText)
-        Text(
-          "Source · $SourceUrl",
-          color = Palette.text,
-          modifier = Modifier.testTag("about:source"),
-        )
-      }
-      Column(Modifier.weight(3f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-          "Third-party components",
-          color = Palette.mutedText,
-          modifier = Modifier.padding(top = 8.dp).semantics { heading() },
-        )
-        when {
-          libraries == null -> Unit
-          libraries.isEmpty() -> Text("No components listed", color = Palette.mutedText)
-          else ->
-            FocusLazyColumn(
-              Modifier.weight(1f),
-              contentPadding = PaddingValues(vertical = 8.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              items(libraries, key = { it.uniqueId }) { library ->
-                ComponentRow(
-                  library,
-                  Modifier.describes(state, Focused.OnComponent(library)),
-                  onConfirm = { onLicence(library) },
-                )
-              }
-            }
+    PageHeader("About")
+    TwoPanes(
+      Modifier.fillMaxWidth().weight(1f).padding(top = Space.m),
+      startFraction = 0.4f,
+      start = { modifier ->
+        Column(
+          modifier.padding(horizontal = RowTextInset, vertical = Space.s).testTag("about:app"),
+          verticalArrangement = Arrangement.spacedBy(Space.s),
+        ) {
+          Text(AppName, Modifier.semantics { heading() }, role = TextRole.SectionTitle)
+          FactList(
+            listOf(
+              Fact("Version", state.platform.appInfo.version, tag = "about:version"),
+              Fact("Licence", APP_LICENCE),
+              Fact("Warranty", "None"),
+              Fact("Source", SourceUrl.removePrefix("https://"), tag = "about:source"),
+            ),
+          )
         }
-      }
-    }
+      },
+      end = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+          Text(
+            "Third-party components",
+            Modifier.padding(horizontal = RowTextInset, vertical = Space.s).semantics { heading() },
+            role = TextRole.ShelfTitle,
+          )
+          when {
+            libraries == null -> Unit
+            libraries.isEmpty() ->
+              Text(
+                "No components listed",
+                Modifier.padding(horizontal = RowTextInset),
+                role = TextRole.Facts,
+              )
+            else ->
+              FocusLazyColumn(
+                Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = Space.s),
+                verticalArrangement = Arrangement.spacedBy(Space.xxs),
+              ) {
+                items(libraries, key = { it.uniqueId }) { library ->
+                  ListRow(
+                    "component:${library.uniqueId}",
+                    library.name,
+                    Modifier.describes(state, Focused.OnComponent(library)),
+                    value = library.version,
+                    detail = library.licenses.joinToString(" · ") { it.id }.ifEmpty { null },
+                    onConfirm = { onLicence(library) },
+                  )
+                }
+              }
+          }
+        }
+      },
+    )
     HintBar(listOf(Hint(Action.Confirm, "Licence"), Hint(Action.Back, "Back")))
   }
 }
 
-/** A component in About's list: its name, version and licences. */
-@Composable
-private fun ComponentRow(library: Library, modifier: Modifier, onConfirm: () -> Unit) {
-  Column(
-    modifier
-      .fillMaxWidth()
-      .focusItem("component:${library.uniqueId}", onConfirm = onConfirm)
-      .background(Palette.tile)
-      .padding(horizontal = 20.dp, vertical = 10.dp),
-  ) {
-    Text(library.name, color = Palette.text)
-    Text(library.summary, color = Palette.mutedText, fontSize = 14.sp)
-  }
-}
-
-/** A component's version and licences, in a line. */
-private val Library.summary: String
-  get() =
-    listOfNotNull(
-        artifactVersion?.ifBlank { null },
-        licenses.joinToString(", ") { it.id }.ifEmpty { null },
-      )
-      .joinToString(" · ")
+/** A component's version, when it has one. */
+private val Library.version: String?
+  get() = artifactVersion?.ifBlank { null }
 
 /** A licence's SPDX identifier, or its name when it has none. */
 private val License.id: String
@@ -155,7 +134,8 @@ internal fun LicenceScreen(state: AppState, componentId: String, name: String) {
   val library = rememberLibraries(state.platform.appInfo)?.find { it.uniqueId == componentId }
   val list = rememberLazyListState()
   val scope = rememberCoroutineScope()
-  val step = with(LocalDensity.current) { 120.dp.toPx() }
+  val step = with(LocalDensity.current) { (Space.xxl * 3).toPx() }
+  val margin = Design.metrics.pageMargin
   // Nothing here takes focus, so the scope holds it and hears the scrolling actions.
   FocusScope(
     Modifier.fillMaxSize().testTag("licence").onAction { action ->
@@ -173,42 +153,26 @@ internal fun LicenceScreen(state: AppState, componentId: String, name: String) {
     },
   ) {
     Column(Modifier.fillMaxSize()) {
-      Text(
-        name,
-        color = Palette.text,
-        fontSize = 28.sp,
-        modifier =
-          Modifier.padding(start = 48.dp, end = 48.dp, top = 32.dp, bottom = 16.dp).semantics {
-            heading()
-          },
-      )
+      PageHeader(name)
       LazyColumn(
         Modifier.fillMaxWidth().weight(1f),
         state = list,
-        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = margin, vertical = Space.l),
+        verticalArrangement = Arrangement.spacedBy(Space.m),
       ) {
         for ((index, licence) in library?.licenses.orEmpty().withIndex()) {
           item(key = "licence:$index") {
             Text(
               licence.name,
-              color = Palette.text,
-              fontSize = 20.sp,
-              fontWeight = FontWeight.SemiBold,
-              modifier =
-                Modifier.padding(top = if (index > 0) 24.dp else 0.dp)
-                  .testTag("licence:${licence.id}")
-                  .semantics { heading() },
+              Modifier.padding(top = if (index > 0) Space.xl else Space.xxs)
+                .testTag("licence:${licence.id}")
+                .semantics { heading() },
+              role = TextRole.SectionTitle,
             )
           }
           // A paragraph at a time, so a long licence composes only what shows.
           items(licence.licenseContent.orEmpty().trim().split(ParagraphBreak)) { paragraph ->
-            Text(
-              paragraph,
-              color = Palette.text,
-              fontSize = 16.sp,
-              modifier = Modifier.widthIn(max = 1200.dp),
-            )
+            Text(paragraph, role = TextRole.Body)
           }
         }
       }
@@ -238,22 +202,18 @@ internal fun AboutSecondary(state: AppState, licenceOf: String? = null) {
       null -> (state.focused as? Focused.OnComponent)?.library
       else -> libraries?.find { it.uniqueId == licenceOf }
     } ?: return
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(
-      library.name,
-      color = Palette.text,
-      fontSize = 24.sp,
-      modifier = Modifier.semantics { heading() },
+  Column(verticalArrangement = Arrangement.spacedBy(Space.l)) {
+    Text(library.name, Modifier.semantics { heading() }, role = TextRole.LowerTitle)
+    library.description?.ifBlank { null }?.let { Text(it, role = TextRole.Body, maxLines = 6) }
+    FactList(
+      listOfNotNull(
+        library.version?.let { Fact("Version", it) },
+        library.licenses
+          .joinToString(" · ") { it.name }
+          .ifEmpty { null }
+          ?.let { Fact("Licence", it, tag = "about:licence") },
+        library.website?.ifBlank { null }?.let { Fact("Website", it.substringAfter("://")) },
+      ),
     )
-    library.artifactVersion
-      ?.ifBlank { null }
-      ?.let {
-        Text("Version $it", color = Palette.mutedText)
-      }
-    library.description?.ifBlank { null }?.let { Text(it, color = Palette.mutedText) }
-    for (licence in library.licenses) {
-      Text(licence.name, color = Palette.text, modifier = Modifier.testTag("about:licence"))
-    }
-    library.website?.ifBlank { null }?.let { Text(it, color = Palette.mutedText) }
   }
 }

@@ -1,17 +1,10 @@
 package dev.sargunv.handheld.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,7 +13,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -28,28 +20,18 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.composeunstyled.Text
+import dev.sargunv.handheld.data.downloads.StorageSpace
 import dev.sargunv.handheld.data.downloads.StorageTarget
 import dev.sargunv.handheld.data.romm.RommAccount
 import dev.sargunv.handheld.domain.Platform
-import dev.sargunv.handheld.ui.Palette
 import dev.sargunv.handheld.ui.design.HintBar
+import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.TwoPanes
 import dev.sargunv.handheld.ui.downloads.rememberStorageSpaces
 import dev.sargunv.handheld.ui.focus.FocusLazyColumn
 import dev.sargunv.handheld.ui.focus.FocusScope
-import dev.sargunv.handheld.ui.focus.HelpHolder
 import dev.sargunv.handheld.ui.focus.LocalFocusScope
-import dev.sargunv.handheld.ui.focus.focusItem
-import dev.sargunv.handheld.ui.focus.help
 import dev.sargunv.handheld.ui.game.InstalledApp
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
@@ -60,22 +42,13 @@ import dev.sargunv.handheld.ui.signin.UPLOADS_NOT_REQUESTED
 import kotlinx.coroutines.channels.Channel
 
 /** The sections of Settings, in the order the page lists them. */
-enum class SettingsSection(val title: String, internal val description: String) {
-  Controls("Controls", "Which button confirms, and where the A button sits for games in Built-in."),
-  RomM("RomM", "The server your library comes from, and this device's sign-in to it."),
-  RetroAchievements(
-    "RetroAchievements",
-    "Your RetroAchievements account, and hardcore mode, for games in Built-in.",
-  ),
-  Emulators(
-    "Emulators",
-    "The app each platform's games open in, unless a game or a collection chooses another.",
-  ),
-  Storage(
-    "Storage",
-    "Where new games download to, in what order, and the room each place has left.",
-  ),
-  About("About", "The version, the licence and source, and the third-party components' licences.");
+enum class SettingsSection(val title: String) {
+  Controls("Controls"),
+  RomM("RomM"),
+  RetroAchievements("RetroAchievements"),
+  Emulators("Emulators"),
+  Storage("Storage"),
+  About("About");
 
   /** The section's item in the list, and its test tag. */
   internal val key: String
@@ -111,8 +84,14 @@ class SettingsView {
   internal fun shown(offered: List<SettingsSection>): SettingsSection =
     section.takeIf { it in offered } ?: offered.first()
 
-  /** What the lower screen says about the focused setting, in place of the section's. */
-  internal val help = HelpHolder()
+  /** The library's platforms, once read, which Emulators lists and RomM counts. */
+  internal var platforms: List<Platform>? by mutableStateOf(null)
+
+  /** The installed apps, read while Emulators shows. */
+  internal var apps: List<InstalledApp>? by mutableStateOf(null)
+
+  /** The mounted storage and the room each has, read while Storage shows. */
+  internal var spaces: List<StorageSpace> by mutableStateOf(emptyList())
 
   /** Sections to move focus to once the page shows, for development tools. */
   internal val jumps = Channel<SettingsSection>(Channel.CONFLATED)
@@ -143,24 +122,15 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
   var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
   val open = { it: SettingsDialog -> dialog = it }
   val close = { dialog = null }
-  val storageSpaces by
-    rememberStorageSpaces(state.data.downloads, active = section == SettingsSection.Storage)
-  val mounted = storageSpaces.map { it.target }
-  val platforms by
-    produceState<List<Platform>?>(null, state.data.library, section) {
-      if (section == SettingsSection.Emulators)
-        state.data.library.platforms().collect { value = it }
-    }
-  val apps by
-    produceState<List<InstalledApp>?>(null, state.platform.apps, section) {
-      if (section == SettingsSection.Emulators) value = state.platform.apps.apps()
-    }
+  SectionData(state, section, signedIn)
+  val mounted = view.spaces.map { it.target }
   var storageRefused by remember(section) { mutableStateOf(false) }
   val toggleStorage = { target: StorageTarget ->
     storageRefused = !state.toggleStorage(target, mounted)
   }
   // The section's settings, which Right from the list enters at the top.
   val pane = remember { FocusRequester() }
+  var inPane by remember { mutableStateOf(false) }
 
   FocusScope(Modifier.fillMaxSize(), initialFocus = section.key) {
     val focusScope = LocalFocusScope.current
@@ -168,58 +138,63 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
       for (jump in view.jumps) focusScope?.focus(jump.key)
     }
     Column(Modifier.fillMaxSize()) {
-      Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 48.dp)) {
-        // Up and Down stay within each column, so the section on the right doesn't change while
-        // moving through its settings.
-        FocusLazyColumn(
-          Modifier.width(280.dp).fillMaxHeight(),
-          contentPadding = PaddingValues(vertical = 8.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-          walls = VerticalWalls,
-        ) {
-          items(sections, key = { it.key }) {
-            SectionRow(
-              view,
-              it,
-              selected = it == section,
-              onFocus = { view.section = it },
-              // A section whose settings are still loading keeps focus in the list.
-              onRight = { pane.requestFocus(FocusDirection.Enter) || true },
-            )
-          }
-        }
-        Spacer(Modifier.width(32.dp))
-        key(section) {
+      TwoPanes(
+        Modifier.fillMaxWidth().weight(1f),
+        start = { modifier ->
+          // Up and Down stay within each column, so the section on the right doesn't change while
+          // moving through its settings.
           FocusLazyColumn(
-            Modifier.weight(1f).fillMaxHeight().focusRequester(pane),
-            contentPadding = PaddingValues(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier,
+            contentPadding = PaddingValues(vertical = Space.s),
+            verticalArrangement = Arrangement.spacedBy(Space.xxs),
             walls = VerticalWalls,
           ) {
-            when (section) {
-              SettingsSection.Controls -> controls(state, settings.input)
-              SettingsSection.RomM ->
-                (romm as? RommAccount)?.let { account ->
-                  romm(state, account, sync, uploadAccess, open) {
-                    state.signOut(keepQueue = true)
-                  }
-                }
-              SettingsSection.RetroAchievements ->
-                retroAchievements(state, settings.achievements, raAccount, raAttempt)
-              SettingsSection.Emulators -> emulators(state, settings, platforms, apps, open)
-              SettingsSection.Storage ->
-                storage(state, settings.storage, storageSpaces, storageRefused, toggleStorage, open)
-              SettingsSection.About -> about(state, onAbout)
+            items(sections, key = { it.key }) {
+              SectionRow(
+                it,
+                selected = it == section,
+                onFocus = { view.section = it },
+                // A section whose settings are still loading keeps focus in the list.
+                onRight = { pane.requestFocus(FocusDirection.Enter) || true },
+              )
             }
           }
-        }
-      }
+        },
+        end = { modifier ->
+          key(section) {
+            FocusLazyColumn(
+              modifier.focusRequester(pane).onFocusChanged { inPane = it.hasFocus },
+              contentPadding = PaddingValues(vertical = Space.s),
+              verticalArrangement = Arrangement.spacedBy(Space.xxs),
+              walls = VerticalWalls,
+            ) {
+              when (section) {
+                SettingsSection.Controls -> controls(state, settings.input)
+                SettingsSection.RomM ->
+                  (romm as? RommAccount)?.let { account ->
+                    romm(state, account, sync, uploadAccess, open) {
+                      state.signOut(keepQueue = true)
+                    }
+                  }
+                SettingsSection.RetroAchievements ->
+                  retroAchievements(state, settings.achievements, raAccount, raAttempt, open)
+                SettingsSection.Emulators ->
+                  emulators(state, settings, view.platforms, view.apps, open)
+                SettingsSection.Storage ->
+                  storage(settings.storage, view.spaces, storageRefused, toggleStorage, open)
+                SettingsSection.About -> about(state, onAbout)
+              }
+            }
+          }
+        },
+      )
       HintBar(
         listOfNotNull(
           Hint(Action.Confirm, "Choose"),
           // Signed in, Settings is a place, which Back leaves for Home.
           Hint(Action.Back, if (signedIn) "Home" else "Back"),
-          Hint(Action.Menu, "Menu").takeIf { view.help.shown?.hasMenu == true },
+          // Each storage volume has a menu, which moves it.
+          Hint(Action.Menu, "Menu").takeIf { inPane && section == SettingsSection.Storage },
         ),
       )
     }
@@ -239,6 +214,14 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
           onSignInAgain = {
             close()
             state.signOut(allowUploads = true, keepQueue = true)
+          },
+          onDismissRequest = close,
+        )
+      SettingsDialog.SignOutOfRetroAchievements ->
+        RetroAchievementsSignOutDialog(
+          onSignOut = {
+            close()
+            state.platform.retroAchievements?.signOut()
           },
           onDismissRequest = close,
         )
@@ -267,11 +250,32 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
   }
 }
 
+/**
+ * Reads what the [section] shows into the [AppState.settingsView], for both screens: the library's
+ * platforms once [signedIn], the installed apps while Emulators shows, and the storage while
+ * Storage does.
+ */
+@Composable
+private fun SectionData(state: AppState, section: SettingsSection, signedIn: Boolean) {
+  val view = state.settingsView
+  val spaces by
+    rememberStorageSpaces(state.data.downloads, active = section == SettingsSection.Storage)
+  LaunchedEffect(spaces) { view.spaces = spaces }
+  LaunchedEffect(state.data.library, signedIn) {
+    if (signedIn) state.data.library.platforms().collect { view.platforms = it }
+  }
+  LaunchedEffect(state.platform.apps, section) {
+    if (section == SettingsSection.Emulators) view.apps = state.platform.apps.apps()
+  }
+}
+
 /** The dialog open over Settings. */
 internal sealed interface SettingsDialog {
   data object SignOut : SettingsDialog
 
   data object AllowUploads : SettingsDialog
+
+  data object SignOutOfRetroAchievements : SettingsDialog
 
   data object CloseEmulators : SettingsDialog
 
@@ -284,94 +288,18 @@ private val VerticalWalls = setOf(FocusDirection.Up, FocusDirection.Down)
 
 @Composable
 private fun SectionRow(
-  view: SettingsView,
   section: SettingsSection,
   selected: Boolean,
   onFocus: () -> Unit,
   onRight: () -> Boolean,
 ) {
-  Text(
+  ListRow(
+    section.key,
     section.title,
-    color = Palette.text,
-    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-    modifier =
-      Modifier.fillMaxWidth()
-        .semantics { this.selected = selected }
-        .help(view.help, section.key, section.title, help = null)
-        .onFocusChanged { if (it.isFocused) onFocus() }
-        // Confirming selects it too, for accessibility services, which move their own focus.
-        .focusItem(section.key, onConfirm = onFocus) { action ->
-          action == Action.Right && onRight()
-        }
-        .then(if (selected) Modifier.background(Palette.tile) else Modifier)
-        .padding(horizontal = 20.dp, vertical = 12.dp),
+    Modifier.onFocusChanged { if (it.isFocused) onFocus() },
+    selected = selected,
+    // Confirming selects it too, for accessibility services, which move their own focus.
+    onConfirm = onFocus,
+    onAction = { action -> action == Action.Right && onRight() },
   )
-}
-
-/**
- * One setting: its [label], and its [value] on the right when it has one. Focusing it puts [help]
- * on the lower screen. Without [onConfirm], it only shows something.
- *
- * @param enabled whether pressing it does something now. Accessibility services say when it
- *   doesn't; it still takes focus.
- * @param onMenu opens its menu, when it has one.
- */
-@Composable
-internal fun SettingRow(
-  view: SettingsView,
-  key: String,
-  label: String,
-  value: String?,
-  help: String,
-  enabled: Boolean = true,
-  onMenu: (() -> Unit)? = null,
-  onConfirm: (() -> Unit)? = null,
-) {
-  Row(
-    Modifier.fillMaxWidth()
-      .help(view.help, key, label, help, hasMenu = onMenu != null)
-      .then(if (enabled) Modifier else Modifier.semantics { disabled() })
-      .focusItem(
-        key,
-        onConfirm = onConfirm?.takeIf { enabled },
-        role = Role.Button.takeIf { onConfirm != null },
-      ) { action ->
-        action == Action.Menu && onMenu?.invoke() != null
-      }
-      .background(Palette.tile)
-      .padding(horizontal = 24.dp, vertical = 12.dp),
-    horizontalArrangement = Arrangement.spacedBy(24.dp),
-  ) {
-    Text(label, color = Palette.text, modifier = Modifier.weight(1f))
-    value?.let { Text(it, color = Palette.mutedText) }
-  }
-}
-
-internal fun LazyListScope.sectionHeading(title: String) {
-  item(key = "heading") {
-    Text(
-      title,
-      color = Palette.text,
-      fontSize = 22.sp,
-      modifier = Modifier.semantics { heading() },
-    )
-  }
-}
-
-/** The lower screen on Settings: the focused setting, or the focused section. */
-@Composable
-internal fun SettingsSecondary(state: AppState) {
-  val view = state.settingsView
-  val help = view.help.shown
-  val signedIn = state.data.romm.state.collectAsState().value.signedIn == true
-  val section = view.shown(settingsSections(signedIn, state.retroAchievements != null))
-  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text(
-      help?.label ?: section.title,
-      color = Palette.text,
-      fontSize = 24.sp,
-      modifier = Modifier.testTag("settings:help:title").semantics { heading() },
-    )
-    Text(help?.text ?: section.description, color = Palette.mutedText)
-  }
 }

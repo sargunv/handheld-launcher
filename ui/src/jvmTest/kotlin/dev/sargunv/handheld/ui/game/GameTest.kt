@@ -4,6 +4,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -255,13 +257,13 @@ class GameTest {
     press(Key.ButtonB)
     awaitTag("continue:1")
     openEmulatorsSettings()
-    onNodeWithTag("settings:closeEmulators").assertTextEquals("Close emulators", "Off")
+    onNodeWithTag("settings:closeEmulators").assertIsOff()
     press(Key.ButtonA)
     awaitTag("closeEmulators:cancel")
     // Cancel has focus first, so one press too many leaves it off.
     onNodeWithTag("closeEmulators:cancel").assertIsFocused()
     press(listOf(Key.DirectionRight, Key.ButtonA))
-    onNodeWithTag("settings:closeEmulators").assertTextEquals("Close emulators", "On")
+    onNodeWithTag("settings:closeEmulators").assertIsOn()
     press(Key.ButtonB)
 
     // Confirm on the game being played plays it.

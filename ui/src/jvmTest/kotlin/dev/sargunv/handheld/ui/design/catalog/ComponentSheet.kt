@@ -23,10 +23,13 @@ import dev.sargunv.handheld.ui.design.Button
 import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.ChoiceCard
 import dev.sargunv.handheld.ui.design.CollectionTile
+import dev.sargunv.handheld.ui.design.ControllerPicture
 import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverArt
 import dev.sargunv.handheld.ui.design.CoverMark
 import dev.sargunv.handheld.ui.design.EmptyState
+import dev.sargunv.handheld.ui.design.Fact
+import dev.sargunv.handheld.ui.design.FactList
 import dev.sargunv.handheld.ui.design.GameRow
 import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.ListRow
@@ -93,6 +96,7 @@ internal fun ComponentSheet() {
           consequence = "No save states or fast forward",
         )
         ToggleRow("sheet:toggle-off", "Allow uploads", false, {})
+        ToggleRow("sheet:toggle-value", "SD card", true, {}, value = "212 GiB free")
         ListRow("sheet:component", "kotlinx-coroutines", detail = "Apache-2.0", value = "1.11.0")
       }
       Section("Text fields") {
@@ -211,6 +215,22 @@ internal fun ComponentSheet() {
           Box(Modifier.width(320.dp).height(150.dp)) {
             EmptyState("Queue empty", detail = "Games download from their page")
           }
+        }
+      }
+      Section("Facts and pictures") {
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(Space.xl),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          FactList(
+            listOf(
+              Fact("Server", "romm.example.com"),
+              Fact("Last sync", "Synced"),
+              Fact("Library", "1,204 games · 31 platforms"),
+            ),
+            Modifier.weight(1f),
+          )
+          ControllerPicture("Y", "B", "A", "X", marked = "A", markedLabel = "Confirm")
         }
       }
       Section("Tiles and placeholders") {
