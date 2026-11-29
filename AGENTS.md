@@ -53,8 +53,9 @@ It sets the scope and the priorities. Before you build a screen, read
 A PR that changes how anything looks shows it: put before and after screenshots
 in its description, in light and dark, at a small and a large screen size, from
 `mise run catalog` or a render of the screen. `gh pr edit <n> --attach <file>`
-uploads one; write its reference in the body with the same path given to
-`--attach`, or the image is appended after the description instead of inline.
+(gh 2.102 or later) uploads one; write its reference in the body with the same
+path given to `--attach`, or the image is appended after the description instead
+of inline.
 
 ## Android dev device
 
