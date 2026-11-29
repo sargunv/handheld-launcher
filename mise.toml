@@ -62,6 +62,22 @@ mkdir -p "$dir"
 ./gradlew -q :ui:catalog -PcatalogDir="$(cd "$dir" && pwd)"
 '''
 
+[tasks.screens]
+description = "Render every screen of the app, in its main states, to PNGs with a manifest, and print where"
+usage = """
+arg "[dir]" help="The directory to write them to, a new temporary one by default"
+flag "--frame" help="Also render each state's whole frame: the upper and lower screens together"
+flag "--only <names>" help="Render only the states whose names start with one of these, comma-separated, such as home,game-menu"
+"""
+run = '''
+dir="${usage_dir:-$(mktemp -d)}"
+mkdir -p "$dir"
+args=""
+[ "${usage_frame:-false}" = true ] && args="--frame"
+[ -n "${usage_only:-}" ] && args="$args --only=$usage_only"
+./gradlew -q :ui:screens -PscreensDir="$(cd "$dir" && pwd)" -PscreensArgs="$args"
+'''
+
 [tasks."run:desktop"]
 description = "Run the desktop app"
 run = "./gradlew :apps:desktop:run"
