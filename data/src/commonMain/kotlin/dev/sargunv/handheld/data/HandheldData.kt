@@ -12,6 +12,7 @@ import dev.sargunv.handheld.data.library.LibrarySearch
 import dev.sargunv.handheld.data.library.LibraryShelves
 import dev.sargunv.handheld.data.library.PlayLog
 import dev.sargunv.handheld.data.library.latest
+import dev.sargunv.handheld.data.manuals.Manuals
 import dev.sargunv.handheld.data.romm.RommAccount
 import dev.sargunv.handheld.data.romm.RommSession
 import dev.sargunv.handheld.data.romm.RommState
@@ -48,7 +49,7 @@ import kotlinx.coroutines.launch
  * @param credentials where the RomM sign-in is kept.
  * @param dataDir where the download queue, the content scan's cache, the play log, save sync's
  *   records and the built-in session's saves go.
- * @param cacheDir where save sync stages the saves it downloads.
+ * @param cacheDir where save sync stages the saves it downloads, and the manuals read are kept.
  * @param settingsFile where the settings are kept.
  * @param storage lists the mounted storage targets, the device's own first.
  * @param canWrite whether the app may write to the storage targets now.
@@ -87,6 +88,9 @@ class HandheldData(
     )
 
   val uploads = UploadManager(romm, scope)
+
+  /** The games' manuals, kept once read. */
+  val manuals = Manuals(File(cacheDir, "manuals"), romm)
 
   /** When each game was last played on this device. */
   val plays = PlayLog(File(dataDir, "plays.json"), scope)
