@@ -54,14 +54,28 @@ class ManualReaderState(initialPage: Int = 0) {
   var pageCount by mutableIntStateOf(0)
     private set
 
+  // The reader that has the manual open now. A reader leaving after another opened the manual,
+  // such as one still drawing a page as the player came back, leaves it open for the newer one.
+  private var holder: Any? = null
+
   /**
-   * Notes that the manual is open with [count] pages, or closed for 0. A page past the end, kept
-   * from a longer copy of the manual, becomes its last.
+   * Notes that [reader] has the manual open, with [count] pages. A page past the end, kept from a
+   * longer copy of the manual, becomes its last.
    */
-  internal fun opened(count: Int) {
-    pageCount = count
-    if (count > 0) page = page.coerceIn(0, count - 1)
-  }
+  internal fun open(reader: Any, count: Int) =
+    synchronized(this) {
+      holder = reader
+      pageCount = count
+      if (count > 0) page = page.coerceIn(0, count - 1)
+    }
+
+  /** Notes that [reader] closed the manual, unless a newer reader has it open since. */
+  internal fun close(reader: Any) =
+    synchronized(this) {
+      if (holder !== reader) return@synchronized
+      holder = null
+      pageCount = 0
+    }
 
   /** Whether the page fills the reader's width, and scrolls, rather than fitting whole. */
   var zoomed by mutableStateOf(false)
@@ -164,8 +178,6 @@ fun ManualReader(
         } catch (e: IOException) {
           log.w(e) { "Opening the manual of ROM ${rom.id} failed" }
           value = ManualView.Failed("Manual unreadable")
-        } finally {
-          reader.opened(0)
         }
       }
     when (val shown = view) {
@@ -201,20 +213,25 @@ private suspend fun read(
 ) =
   withContext(Dispatchers.IO) {
     openManualDocument(file).use { document ->
-      reader.opened(document.pageCount)
-      snapshotFlow {
-        val (width, height) = size()
-        PageRequest(reader.page, reader.zoomed, width, height)
-      }
-        .distinctUntilChanged()
-        .collect { (index, zoomed, width, height) ->
-          // The page draws at the pixels it shows at, so it's sharp at either zoom.
-          val aspect = document.aspect(index)
-          val shown = if (zoomed) width.toFloat() else minOf(width.toFloat(), height * aspect)
-          val pixels = shown.roundToInt().coerceIn(1, MaxPageWidth)
-          // The last page stays up while the next one draws, so turning doesn't flash.
-          show(ManualView.Page(document.render(index, pixels), index, document.pageCount, zoomed))
+      val holder = Any()
+      reader.open(holder, document.pageCount)
+      try {
+        snapshotFlow {
+          val (width, height) = size()
+          PageRequest(reader.page, reader.zoomed, width, height)
         }
+          .distinctUntilChanged()
+          .collect { (index, zoomed, width, height) ->
+            // The page draws at the pixels it shows at, so it's sharp at either zoom.
+            val aspect = document.aspect(index)
+            val shown = if (zoomed) width.toFloat() else minOf(width.toFloat(), height * aspect)
+            val pixels = shown.roundToInt().coerceIn(1, MaxPageWidth)
+            // The last page stays up while the next one draws, so turning doesn't flash.
+            show(ManualView.Page(document.render(index, pixels), index, document.pageCount, zoomed))
+          }
+      } finally {
+        reader.close(holder)
+      }
     }
   }
 
