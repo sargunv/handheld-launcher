@@ -289,6 +289,8 @@ class SaveSyncTest {
   @Test
   fun listsTheCopiesKeptInHistoryNewestFirst() = runTest {
     val (server, sync) = synced()
+    val savedAt = Instant.parse("2025-01-15T00:00:00Z")
+    saveFile.setLastModified(savedAt.toEpochMilliseconds())
     server.push("Pokemon Black [2025].sav", v2, Instant.parse("2025-02-01T00:00:00Z"))
     val pulled = assertIs<SaveSyncResult.Pulled>(sync.sync(game))
     now = Instant.parse("2025-03-02T00:00:00Z")
@@ -306,6 +308,9 @@ class SaveSyncTest {
           SaveCopy.Server,
           "melonds",
           v1.size.toLong(),
+          "Pokemon Black [2025].sav",
+          savedAt = Instant.parse("2025-03-01T00:00:00Z"),
+          from = null,
         ),
         KeptSave(
           pulled.previous!!.path,
@@ -313,12 +318,84 @@ class SaveSyncTest {
           SaveCopy.Device,
           "melonds",
           v1.size.toLong(),
+          "Pokemon Black.sav",
+          savedAt = savedAt,
+          from = SaveOrigin.ThisDevice,
         ),
       ),
       kept,
     )
     assertContentEquals(v1, File(kept.first().path).readBytes())
     assertEquals(emptyList(), keptSaves(File(root, "history"), romId = 70))
+  }
+
+  /**
+   * A device whose save, [mine], lost a conflict to the server's [v2], so the history keeps it, and
+   * the server's slot holds [v1] and then [v2].
+   */
+  private suspend fun lostAConflict(): Pair<FakeRomm, SaveSync> {
+    val (server, sync) = synced()
+    server.push("Pokemon Black [2025].sav", v2, Instant.parse("2025-02-01T00:00:00Z"))
+    saveFile.writeBytes(mine)
+    val conflict = assertIs<SaveSyncResult.Conflict>(sync.sync(game))
+    sync.resolve(game, conflict, SaveCopy.Server)
+    return server to sync
+  }
+
+  @Test
+  fun restoreKeepsTheCurrentSaveAndMakesTheVersionCurrentOnRomm() = runTest {
+    val (server, sync) = lostAConflict()
+    val history = sync.history(game.romId)
+    assertEquals(
+      listOf(v1, mine).map { it.toList() },
+      history.saves
+        .map {
+          when (it) {
+            is EarlierSave.OnRomm -> server.stored.first { s -> s.id == it.save.id }.bytes.toList()
+            is EarlierSave.Kept -> File(it.kept.path).readBytes().toList()
+          }
+        }
+        .sortedBy { it.size },
+      "RomM's earlier save and the device's lost copy, but not the current save",
+    )
+    val version = history.saves.filterIsInstance<EarlierSave.Kept>().single()
+    assertEquals(
+      RestoreResult.OtherApp,
+      sync.restore(GameSave(7, "desmume", FileUnit(listOf(saveFile))), version),
+    )
+    assertContentEquals(v2, saveFile.readBytes(), "Another app's restore changed nothing")
+
+    now = Instant.parse("2025-03-05T00:00:00Z")
+    val restored = assertIs<RestoreResult.Restored>(sync.restore(game, version))
+    assertContentEquals(mine, saveFile.readBytes())
+    assertContentEquals(v2, assertNotNull(restored.previous).readBytes(), "The save it replaced")
+    val upload = server.uploads.last()
+    assertEquals(SAVE_SLOT, upload.query["slot"])
+    assertContentEquals(mine, upload.bytes)
+    val current = server.stored.filter { it.slot == SAVE_SLOT }.maxBy { it.updatedAt }
+    assertEquals(current.id, restored.save?.id, "The restored save is RomM's current save")
+    assertEquals(SaveState.Synced, sync.statuses(game.romId).first().single().state)
+
+    assertIs<SaveSyncResult.UpToDate>(sync.sync(game), "The next sync sees no conflict")
+  }
+
+  @Test
+  fun restoreWithoutRommSendsTheSaveAtTheNextSync() = runTest {
+    val (server, sync) = lostAConflict()
+    val version = sync.history(game.romId).saves.filterIsInstance<EarlierSave.Kept>().single()
+    server.refuseUploads = true
+
+    val restored = assertIs<RestoreResult.Restored>(sync.restore(game, version))
+    assertContentEquals(mine, saveFile.readBytes())
+    assertContentEquals(v2, assertNotNull(restored.previous).readBytes())
+    assertNull(restored.save)
+    assertNotNull(restored.uploadError)
+    assertIs<SaveState.NotSynced>(sync.statuses(game.romId).first().single().state)
+
+    server.refuseUploads = false
+    assertIs<SaveSyncResult.Pushed>(sync.sync(game), "Not a conflict")
+    assertContentEquals(mine, server.uploads.last().bytes)
+    assertIs<SaveSyncResult.UpToDate>(sync.sync(game))
   }
 
   @Test
