@@ -17,6 +17,7 @@ import dev.sargunv.handheld.ui.input.ActionInputRoot
 import dev.sargunv.handheld.ui.input.HeldKeys
 import java.io.File
 import kotlin.system.exitProcess
+import kotlinx.coroutines.Dispatchers
 import org.jetbrains.skia.EncodedImageFormat
 
 /**
@@ -27,7 +28,14 @@ import org.jetbrains.skia.EncodedImageFormat
 fun main(args: Array<String>) {
   val out = File(args.firstOrNull() ?: error("Pass the directory to write to"))
   out.mkdirs()
-  SingletonImageLoader.setSafe { ImageLoader.Builder(it).build() }
+  // Covers load and decode on the thread that renders, as each frame asks for them, so every frame
+  // draws what has loaded by then, and no decoding is left running when the catalog exits.
+  SingletonImageLoader.setSafe {
+    ImageLoader.Builder(it)
+      .coroutineContext(Dispatchers.Unconfined)
+      .mainCoroutineContext(Dispatchers.Unconfined)
+      .build()
+  }
   for (dark in listOf(true, false)) {
     val theme = if (dark) "dark" else "light"
     for ((width, height) in Sizes) {
@@ -92,8 +100,6 @@ private fun render(file: File, width: Int, height: Int, content: @Composable () 
     var time = 0L
     repeat(Frames) {
       scene.render(time)
-      // Covers decode on other threads.
-      Thread.sleep(FrameSleepMillis)
       time += FrameNanos
     }
     val image = scene.render(time)
@@ -104,5 +110,4 @@ private fun render(file: File, width: Int, height: Int, content: @Composable () 
 }
 
 private const val Frames = 24
-private const val FrameSleepMillis = 25L
 private const val FrameNanos = 100_000_000L
