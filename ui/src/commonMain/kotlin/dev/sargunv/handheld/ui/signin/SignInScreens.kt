@@ -237,8 +237,9 @@ private fun CodeScreen(state: SignInState, baseUrl: String) {
       ) {
         if (shown != null) {
           Labelled("Open") {
-            // The address to type; the QR code's has the code filled in.
-            Text(shown.verificationUrl.substringBefore('?'), role = TextRole.SectionTitle)
+            // The whole address, code and all: RomM's page takes the code only from its address,
+            // with no field to type it into.
+            Text(shown.verificationUrl, role = TextRole.SectionTitle)
           }
           Labelled("Code") {
             Text(
