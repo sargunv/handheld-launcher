@@ -72,15 +72,16 @@ class GameModelTest {
 
   @Test
   fun theSaveHistoryNamesEachSavesDeviceNewestFirst() {
+    // RomM doesn't name the device with the id "gone", as after a reinstall gives it a new one.
     val deck = RommDeviceSync("deck", "Steam Deck")
     assertEquals(
       listOf(
         ServerSave(THIS_DEVICE, "mgba", Instant.parse("2025-01-03T00:00:00Z"), 8192),
         ServerSave("Steam Deck", "mgba", Instant.parse("2025-01-02T00:00:00Z"), 8192),
-        ServerSave(null, "mgba", Instant.parse("2025-01-01T00:00:00Z"), 8192),
+        ServerSave(ANOTHER_DEVICE, "mgba", Instant.parse("2025-01-01T00:00:00Z"), 8192),
       ),
       serverSaveHistory(
-        listOf(save(1, 1, null), save(2, 2, "deck", listOf(deck)), save(3, 3, "thor")),
+        listOf(save(1, 1, "gone"), save(2, 2, "deck", listOf(deck)), save(3, 3, "thor")),
         thisDevice = "thor",
       ),
     )

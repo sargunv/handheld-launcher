@@ -148,7 +148,11 @@ through:
 
 - **About:** the full summary, the release date, developer and publisher,
   players, regions, and the collections it's in.
-- **Saves:** the save history across devices.
+- **Saves:** the five newest saves on RomM, each with its device and how long
+  ago, then the count of the rest, such as "7 older", then the copies kept on
+  the device. A device RomM doesn't name is "Another device". A save names its
+  emulator, as "Built-in" or the app's name, only when the game has saves of
+  more than one.
 - **Achievements:** each one and whether it's unlocked, for games that have
   them.
 

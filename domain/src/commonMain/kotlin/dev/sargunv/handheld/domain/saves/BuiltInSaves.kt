@@ -54,6 +54,11 @@ class BuiltInSaves(root: String) {
      * emulator, or RetroArch with the same core, made. A colon would read better, but RomM takes
      * the name as a folder name and refuses one.
      */
-    fun emulatorOf(coreLibrary: String): String = "builtin-$coreLibrary"
+    fun emulatorOf(coreLibrary: String): String = "$BUILT_IN_PREFIX$coreLibrary"
+
+    /** Whether RomM's [emulator] is one [emulatorOf] names, so the built-in session made it. */
+    fun isBuiltIn(emulator: String): Boolean = emulator.startsWith(BUILT_IN_PREFIX)
+
+    private const val BUILT_IN_PREFIX = "builtin-"
   }
 }

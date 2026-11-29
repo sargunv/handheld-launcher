@@ -362,8 +362,10 @@ class GameTest {
     val kept = KeptSave("/kept", Clock.System.now() - 3.hours, SaveCopy.Device, "mgba", 2048)
     openGame(FakeLauncher(keptSaves = listOf(kept)))
     awaitText("Steam Deck")
-    onNode(hasText("Steam Deck") and hasText("mgba") and hasText("1 day ago")).assertExists()
+    onNode(hasText("Steam Deck") and hasText("1 day ago")).assertExists()
     onNodeWithText("This device's copy").assertExists()
+    // RomM's emulator tag is machinery, and with one emulator there's nothing to tell apart.
+    onNodeWithText("mgba", substring = true).assertDoesNotExist()
   }
 
   @Test
