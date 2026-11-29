@@ -396,6 +396,7 @@ const val NotOnServer = "Not on your server"
  *
  * @param height the cover's height; the tile adds the room for the label under it.
  * @param description what accessibility services say for it, the title by default.
+ * @param coverModifier applies to the cover inside the tile, such as a test tag for its state.
  */
 @Composable
 fun CoverTile(
@@ -409,6 +410,7 @@ fun CoverTile(
   stateDescription: String? = null,
   onConfirm: (() -> Unit)? = null,
   onAction: (Action) -> Boolean = { false },
+  coverModifier: Modifier = Modifier,
 ) {
   val interactions = remember { MutableInteractionSource() }
   val focused by interactions.collectIsFocusedAsState()
@@ -416,7 +418,7 @@ fun CoverTile(
   val metrics = Design.metrics
   Layout(
     content = {
-      Cover(art, height, Modifier.lift(focused, Lift.Object, Shapes.cover), mark)
+      Cover(art, height, coverModifier.lift(focused, Lift.Object, Shapes.cover), mark)
       if (focused) CoverLabel(art.title, facts)
     },
     modifier =

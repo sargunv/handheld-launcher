@@ -11,15 +11,17 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.downloads.StorageTarget
+import dev.sargunv.handheld.data.settings.GridView
+import dev.sargunv.handheld.data.settings.LibraryFilter
+import dev.sargunv.handheld.data.settings.LibraryGrid
 import dev.sargunv.handheld.data.settings.LibrarySettings
+import dev.sargunv.handheld.data.settings.LibrarySort
 import dev.sargunv.handheld.data.settings.LibraryTab
 import dev.sargunv.handheld.data.settings.Settings
 import dev.sargunv.handheld.ui.assertFocused
@@ -50,8 +52,9 @@ class LibraryTest {
 
   /**
    * A server with two platforms of games and an empty third. On the Game Boy: Alpha, Bravo and
-   * Zulu, with Zulu added first and Bravo last. On the NES: Contra and Metroid. With [collections],
-   * three collections: Couch holds Bravo and Contra, Solo holds Alpha, and Zero holds nothing.
+   * Zulu, with Zulu added first and Bravo last. On the NES: Contra and Metroid, with Metroid added
+   * last. With [collections], three collections: Couch holds Bravo and Contra, Solo holds Alpha,
+   * and Zero holds nothing.
    */
   private fun server(collections: Boolean = true) = fakeRomm { path, request ->
     json(
@@ -155,11 +158,16 @@ class LibraryTest {
   }
 
   @Test
-  fun aGameOpensItsScreenAndBackComesToIt() = runComposeUiTest {
+  fun aGameOpensItsScreenAndItsMenuAndBackComesToIt() = runComposeUiTest {
     openGameBoy()
     assertFocused("game:1")
     press(listOf(Key.DirectionRight, Key.ButtonA))
     assertFocused("primary")
+    press(Key.ButtonB)
+    assertFocused("game:2")
+    // X opens the game's menu, as on its page.
+    press(Key.ButtonX)
+    assertFocused("menu:open-with")
     press(Key.ButtonB)
     assertFocused("game:2")
     press(Key.ButtonB)
@@ -167,24 +175,48 @@ class LibraryTest {
   }
 
   @Test
-  fun theMenuSortsAndJumpsToALetter() = runComposeUiTest {
+  fun theOptionsSortAndJumpToALetter() = runComposeUiTest {
     openGameBoy()
     assertFocused("game:1")
-    // The first choice sorts by recently added, which starts again at the newest game.
-    press(Key.ButtonX)
-    assertFocused("menu:sort:RecentlyAdded")
-    press(Key.ButtonA)
+    // Sorting by recently added starts again at the newest game.
+    press(Key.ButtonSelect)
+    assertFocused("options:sort")
+    press(listOf(Key.ButtonA, Key.ButtonB))
     assertFocused("game:2")
     // Sorting by name again comes back to the game that had focus then.
-    press(listOf(Key.ButtonX, Key.ButtonA))
+    press(listOf(Key.ButtonSelect, Key.ButtonA, Key.ButtonB))
     assertFocused("game:1")
-    // Past the sort and the filters come the letters: A, B and Z.
-    press(Key.ButtonX)
-    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown))
+    // Past the sort and the filter come the letters: A, B and Z.
+    press(Key.ButtonSelect)
+    press(listOf(Key.DirectionDown, Key.DirectionDown))
     press(listOf(Key.DirectionLeft, Key.DirectionLeft))
-    assertFocused("menu:jump:A")
+    assertFocused("options:jump:A")
     press(listOf(Key.DirectionRight, Key.DirectionRight, Key.ButtonA))
     assertFocused("game:3")
+  }
+
+  @Test
+  fun eachGridKeepsItsOwnSortAndFilterAcrossLaunches() = runComposeUiTest {
+    // The Game Boy was left sorted by recently added.
+    val saved =
+      LibrarySettings(
+        views = mapOf(LibraryGrid.OfPlatform(1) to GridView(sort = LibrarySort.RecentlyAdded)),
+      )
+    val data = openLibrary(Settings(library = saved))
+    press(Key.ButtonA)
+    assertFocused("game:2")
+    // The NES has its own, by name.
+    press(Key.ButtonR1)
+    awaitTag("shelf:platform:2")
+    assertFocused("game:4")
+    // Filtering the NES leaves the Game Boy's sort and filter alone.
+    press(listOf(Key.ButtonSelect, Key.DirectionDown, Key.ButtonA, Key.ButtonB))
+    awaitText("None on this device")
+    val views = data.settings.settings.value.library.views
+    assertEquals(GridView(filter = LibraryFilter.OnDevice), views[LibraryGrid.OfPlatform(2)])
+    assertEquals(GridView(sort = LibrarySort.RecentlyAdded), views[LibraryGrid.OfPlatform(1)])
+    press(Key.ButtonL1)
+    assertFocused("game:2")
   }
 
   @Test
@@ -233,10 +265,9 @@ class LibraryTest {
     assertFocused("game:3")
     onNodeWithTag("game:1").assertDoesNotExist()
     // Every game here is on the device, so nothing filters them.
-    onNodeWithTag("touch:filter:OnDevice").assertDoesNotExist()
-    press(Key.ButtonX)
-    assertFocused("menu:sort:RecentlyAdded")
-    onNodeWithTag("menu:filter:OnDevice").assertDoesNotExist()
+    press(Key.ButtonSelect)
+    assertFocused("options:sort")
+    onNodeWithTag("options:filter").assertDoesNotExist()
   }
 
   @Test
@@ -255,21 +286,19 @@ class LibraryTest {
     press(Key.ButtonR1)
     awaitTag("shelf:collection:Regular:2")
     assertFocused("game:1")
-    // An empty collection is there too, as on Home, and opens to say so.
+    // The empty collection isn't listed, so at Solo, the last, R stays.
     press(Key.ButtonR1)
-    awaitTag("shelf:collection:Regular:3")
-    awaitText("No games")
-    // At the last collection, R stays.
-    press(Key.ButtonR1)
-    onNodeWithTag("shelf:collection:Regular:3").assertExists()
+    assertFocused("game:1")
+    onNodeWithTag("shelf:collection:Regular:3").assertDoesNotExist()
     // Back returns to the tab, on the collection it was in.
     press(Key.ButtonB)
-    assertFocused("library:collection:Regular:3")
+    assertFocused("library:collection:Regular:2")
     onNodeWithTag("library:tab:Collections").assertIsSelected()
+    onNodeWithTag("library:collection:Regular:3").assertDoesNotExist()
   }
 
   @Test
-  fun aPlatformsMenuOpensOpenWithForItsGames() = runComposeUiTest {
+  fun aPlatformsMenuAndItsGridsOptionsOpenOpenWithForItsGames() = runComposeUiTest {
     openLibrary()
     assertFocused("library:platform:1")
     press(Key.ButtonX)
@@ -278,6 +307,10 @@ class LibraryTest {
     awaitText("Open Game Boy games with")
     press(Key.ButtonB)
     assertFocused("library:platform:1")
+    press(listOf(Key.ButtonA, Key.ButtonSelect))
+    awaitTag("options:open-with")
+    onNodeWithTag("options:open-with").performSemanticsAction(SemanticsActions.OnClick)
+    awaitText("Open Game Boy games with")
   }
 
   @Test
@@ -304,10 +337,11 @@ class LibraryTest {
   }
 
   @Test
-  fun theMenuHintShowsOnlyWithSomethingForTheMenuToDo() = runComposeUiTest {
+  fun theHintsShowOnlyWithSomethingToDo() = runComposeUiTest {
     openLibrary(collections = false)
     assertFocused("library:platform:1")
     onNodeWithTag("hint:Menu").assertExists()
+    onNodeWithTag("hint:Search").assertExists()
     press(Key.ButtonR1)
     awaitText("No collections")
     onNodeWithTag("hint:Menu").assertDoesNotExist()
@@ -316,21 +350,22 @@ class LibraryTest {
     onNodeWithTag("menu:open-with").assertDoesNotExist()
     // On device has no games to sort.
     press(listOf(Key.ButtonL1, Key.ButtonL1))
-    awaitText("No games")
-    onNodeWithTag("hint:Menu").assertDoesNotExist()
+    awaitText("No games on this device")
+    onNodeWithTag("hint:Options").assertDoesNotExist()
+    onNodeWithTag("hint:Search").assertExists()
+    press(Key.ButtonSelect)
+    onNodeWithTag("options:sort").assertDoesNotExist()
   }
 
   @Test
-  fun coversShowWhichGamesAreOnTheDeviceAndTheLowerScreenFilters() = runComposeUiTest {
+  fun coversShowWhichGamesAreOnTheDeviceAndTheOptionsFilter() = runComposeUiTest {
     // Zulu is in its platform's folder.
     val storage = temp.newFolder()
     File(storage, "ROMs/p1").mkdirs()
     File(storage, "ROMs/p1/Zulu.bin").writeText("game")
     openLibrary(storage = storage)
     // The list and its lower screen count the games on the device.
-    waitUntil(timeoutMillis = 5_000) {
-      onAllNodesWithText("3 games · 1 on this device").fetchSemanticsNodes().size == 1
-    }
+    awaitText("3 games · 1 on this device")
     assertFocused("library:platform:1")
     onNodeWithTag("library:platform:1")
       .assertContentDescriptionEquals("Game Boy, 3 games, 1 on this device")
@@ -341,27 +376,28 @@ class LibraryTest {
     onNodeWithTag("onDevice:1", useUnmergedTree = true).assertDoesNotExist()
     onNodeWithTag("game:3").assert(onDevice("On this device"))
     onNodeWithTag("game:1").assert(onDevice("Not on this device"))
-    onNodeWithText("3 games, 1 on this device").assertExists()
-    onNodeWithTag("touch:filter:OnDevice").performClick()
+    // Showing only the games on the device leaves Zulu.
+    press(listOf(Key.ButtonSelect, Key.DirectionDown, Key.ButtonA, Key.ButtonB))
     assertFocused("game:3")
     onNodeWithTag("game:1").assertDoesNotExist()
-    // The lower screen's letters jump too.
-    onNodeWithTag("touch:filter:All").performClick()
+    // The filter goes on to those not on the device, then all of them.
+    press(listOf(Key.ButtonSelect, Key.DirectionDown, Key.ButtonA))
+    onNodeWithTag("game:3").assertDoesNotExist()
+    press(listOf(Key.ButtonA, Key.ButtonB))
     assertFocused("game:1")
-    onNodeWithTag("touch:jump:B").performClick()
-    assertFocused("game:2")
   }
 
   @Test
-  fun aFilterThatLeavesNothingClearsTheFocusedGame() = runComposeUiTest {
+  fun aFilterThatLeavesNothingSaysSoAndClearsTheFocusedGame() = runComposeUiTest {
     openGameBoy()
     assertFocused("game:1")
-    onNodeWithText("Open").assertExists()
-    onNodeWithTag("touch:filter:OnDevice").performClick()
-    waitForIdle()
-    onNodeWithText("No matches").assertExists()
-    onNodeWithText("Open").assertDoesNotExist()
+    onNodeWithTag("hint:Confirm").assertExists()
+    press(listOf(Key.ButtonSelect, Key.DirectionDown, Key.ButtonA, Key.ButtonB))
+    awaitText("None on this device")
+    onNodeWithTag("hint:Confirm").assertDoesNotExist()
     onNodeWithText("Alpha").assertDoesNotExist()
+    // The options are still there, to filter back.
+    onNodeWithTag("hint:Options").assertExists()
   }
 
   private companion object {

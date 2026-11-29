@@ -32,6 +32,7 @@ import dev.sargunv.handheld.ui.design.Fact
 import dev.sargunv.handheld.ui.design.FactList
 import dev.sargunv.handheld.ui.design.GameRow
 import dev.sargunv.handheld.ui.design.HintBar
+import dev.sargunv.handheld.ui.design.LetterJump
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PageHeader
@@ -98,6 +99,7 @@ internal fun ComponentSheet() {
         ToggleRow("sheet:toggle-off", "Allow uploads", false, {})
         ToggleRow("sheet:toggle-value", "SD card", true, {}, value = "212 GiB free")
         ListRow("sheet:component", "kotlinx-coroutines", detail = "Apache-2.0", value = "1.11.0")
+        LetterJump("sheet:jump", "#ABCDFGKMPRSTZ".toList(), {})
       }
       Section("Text fields") {
         TextField(

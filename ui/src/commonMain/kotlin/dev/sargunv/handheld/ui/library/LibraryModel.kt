@@ -2,7 +2,10 @@ package dev.sargunv.handheld.ui.library
 
 import androidx.compose.runtime.Immutable
 import dev.sargunv.handheld.data.downloads.RomStatus
+import dev.sargunv.handheld.data.library.CollectionShelf
+import dev.sargunv.handheld.data.library.PlatformShelf
 import dev.sargunv.handheld.data.settings.LibraryFilter
+import dev.sargunv.handheld.data.settings.LibraryGrid
 import dev.sargunv.handheld.data.settings.LibrarySort
 import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.CollectionKind
@@ -58,25 +61,13 @@ sealed interface LibraryShelf {
 /** The key of the collection of [kind] with [id]'s shelf. */
 fun collectionShelfKey(kind: CollectionKind, id: Long) = "collection:${kind.name}:$id"
 
-/**
- * The platforms the Platforms tab lists: those with games on the server or [localGames] on the
- * device, in the order given.
- */
-fun platformShelves(
-  platforms: List<Platform>,
-  localGames: List<LocalGame>,
-): List<LibraryShelf> {
-  val local = localGames.mapTo(mutableSetOf()) { it.platformId }
-  return platforms.filter { it.romCount > 0 || it.id in local }.map { LibraryShelf.OfPlatform(it) }
-}
-
-/**
- * The collections the Collections tab lists: all of them, in the order given, as Home lists them,
- * so each one Home opens is there.
- */
-fun collectionShelves(collections: List<Collection>): List<LibraryShelf> = collections.map {
-  LibraryShelf.OfCollection(it)
-}
+/** The grid of [shelf]'s games, which keeps its own sort and filter. */
+val LibraryShelf.grid: LibraryGrid
+  get() =
+    when (this) {
+      is LibraryShelf.OfPlatform -> LibraryGrid.OfPlatform(platform.id)
+      is LibraryShelf.OfCollection -> LibraryGrid.OfCollection(collection.kind, collection.id)
+    }
 
 /** The shelf with [key], or the first shelf when none has it. */
 fun List<LibraryShelf>.shelfAt(key: String?): LibraryShelf? =
@@ -91,42 +82,27 @@ fun List<LibraryShelf>.step(key: String?, step: Int): LibraryShelf? =
 /** A shelf on its tab, with how many games it holds and how many are on this device. */
 @Immutable
 data class ShelfSummary(val shelf: LibraryShelf, val games: Int, val onDevice: Int) {
+  /** Its counts, as its tile shows them. */
+  val facts: String
+    get() = shelfFacts(games, onDevice)
+
   /** What a screen reader says for the shelf. */
   val description: String
     get() = "${shelf.title}, ${gameCount(games)}, ${onDeviceCount(onDevice)}"
 }
 
-/**
- * The [shelves] with their counts. [romPlatforms] gives each game's platform by ROM id,
- * [collectionRoms] each collection's games by its kind and id, and [statuses] says which games are
- * on the device. A platform counts its [localGames] too, which are on the device.
- */
-fun shelfSummaries(
-  shelves: List<LibraryShelf>,
-  romPlatforms: Map<Long, Long>,
-  collectionRoms: Map<Pair<CollectionKind, Long>, Set<Long>>,
-  statuses: Map<Long, RomStatus>,
-  localGames: List<LocalGame>,
-): List<ShelfSummary> {
-  val onDevice = statuses.filterValues { it is RomStatus.OnDevice }.keys
-  val onDeviceByPlatform = onDevice.mapNotNull(romPlatforms::get).groupingBy { it }.eachCount()
-  val localByPlatform = localGames.groupingBy { it.platformId }.eachCount()
-  return shelves.map { shelf ->
-    when (shelf) {
-      is LibraryShelf.OfPlatform -> {
-        val local = localByPlatform[shelf.platform.id] ?: 0
-        ShelfSummary(
-          shelf,
-          shelf.platform.romCount + local,
-          (onDeviceByPlatform[shelf.platform.id] ?: 0) + local,
-        )
-      }
-      is LibraryShelf.OfCollection -> {
-        val roms = collectionRoms[shelf.collection.kind to shelf.collection.id].orEmpty()
-        ShelfSummary(shelf, shelf.collection.romCount, roms.count { it in onDevice })
-      }
-    }
-  }
+/** How many [games] a shelf holds and how many are [onDevice], joined as facts are. */
+fun shelfFacts(games: Int, onDevice: Int): String =
+  "${gameCount(games)} · ${onDeviceCount(onDevice)}"
+
+/** The Platforms tab's shelves, from data's [shelves]: those with games, local ones included. */
+fun platformSummaries(shelves: List<PlatformShelf>): List<ShelfSummary> = shelves.map {
+  ShelfSummary(LibraryShelf.OfPlatform(it.platform), it.games, it.onDevice)
+}
+
+/** The Collections tab's shelves, from data's [shelves]: those with games. */
+fun collectionSummaries(shelves: List<CollectionShelf>): List<ShelfSummary> = shelves.map {
+  ShelfSummary(LibraryShelf.OfCollection(it.collection), it.games, it.onDevice)
 }
 
 /**
