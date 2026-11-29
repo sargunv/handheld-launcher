@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import dev.sargunv.handheld.data.settings.AButtonPosition
+import dev.sargunv.handheld.data.settings.Settings
 import dev.sargunv.handheld.ui.design.ConfirmDialog
 import dev.sargunv.handheld.ui.design.DesignScreen
 import dev.sargunv.handheld.ui.design.HintBar
@@ -46,12 +49,17 @@ import dev.sargunv.handheld.ui.manual.GameManual
 import dev.sargunv.handheld.ui.manual.ManualPage
 import dev.sargunv.handheld.ui.navigation.BackHandler
 import dev.sargunv.handheld.ui.saves.ago
+import dev.sargunv.handheld.ui.settings.AButtonPositionRow
+import dev.sargunv.handheld.ui.settings.HARDCORE_AT_RESTART
+import dev.sargunv.handheld.ui.settings.HARDCORE_CONSEQUENCE
+import dev.sargunv.handheld.ui.settings.HardcoreRow
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /** A save-state slot: its number, and when its state was saved, with a picture of the game then. */
@@ -87,9 +95,22 @@ interface QuickMenuSession {
 
   /**
    * Whether the game plays in RetroAchievements' hardcore mode, which doesn't allow loading states
-   * or fast forward while the game has achievements, or may have them once they've loaded.
+   * or fast forward while the game has achievements, or may have them once they've loaded. It can
+   * end mid-game, when the player turns hardcore off, but never start.
    */
   val hardcore: Boolean
+
+  /** Whether the game takes part in RetroAchievements, so the hardcore setting applies to it. */
+  val achievementsOn: Boolean
+
+  /** The app's settings, which the menu's Settings show. */
+  val settings: StateFlow<Settings>
+
+  /**
+   * Changes the app's settings. The game follows them: where the A button sits applies at once, and
+   * turning hardcore off ends it, but turning it on waits for the game's next start.
+   */
+  fun updateSettings(change: (Settings) -> Settings)
 
   /** Closes the menu and runs the game again. */
   fun resume()
@@ -153,6 +174,10 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
   var showsAchievements by mutableStateOf(false)
     private set
 
+  /** Whether the menu lists the built-in player's settings. */
+  var showsSettings by mutableStateOf(false)
+    private set
+
   /** Whether the game's manual shows in place of the menu. */
   var showsManual by mutableStateOf(false)
     private set
@@ -201,6 +226,7 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
     overwriting = null
     message = null
     showsAchievements = false
+    showsSettings = false
     showsManual = false
     entry = RESUME
     wake()
@@ -225,6 +251,36 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
     showsAchievements = true
     entry = "quick:achievements"
     message = null
+  }
+
+  /** Lists the built-in player's settings. */
+  fun showSettings() {
+    showsSettings = true
+    entry = SETTINGS
+    message = null
+  }
+
+  /** Whether the game takes part in RetroAchievements, so its settings include hardcore. */
+  val achievementsOn: Boolean
+    get() = session.achievementsOn
+
+  /** The app's settings, which the settings list shows. */
+  val settings: StateFlow<Settings>
+    get() = session.settings
+
+  /**
+   * What hardcore mode means for this game now: while it plays in hardcore, what that costs, which
+   * turning it off lifts at once; otherwise, that turning it on waits for a restart.
+   */
+  val hardcoreConsequence: String
+    get() = if (session.hardcore) HARDCORE_CONSEQUENCE else HARDCORE_AT_RESTART
+
+  fun setAButtonPosition(position: AButtonPosition) = session.updateSettings {
+    it.copy(input = it.input.copy(aButtonPosition = position))
+  }
+
+  fun setHardcore(on: Boolean) = session.updateSettings {
+    it.copy(achievements = it.achievements.copy(hardcore = on))
   }
 
   /** Shows the game's manual in place of the menu. */
@@ -252,9 +308,9 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
   }
 
   /**
-   * Goes back from the overwrite question to the slots, from the slots, the achievements or the
-   * manual to the main list, or resumes from the main list. While a save or load is under way, it
-   * does nothing: the game runs again once that's done.
+   * Goes back from the overwrite question to the slots, from the slots, the achievements, the
+   * settings or the manual to the main list, or resumes from the main list. While a save or load is
+   * under way, it does nothing: the game runs again once that's done.
    */
   fun back() {
     if (busy) return
@@ -262,6 +318,7 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
       overwriting != null -> overwriting = null
       showsManual -> showsManual = false
       showsAchievements -> showsAchievements = false
+      showsSettings -> showsSettings = false
       picking != null -> {
         picking = null
         focusedSlot = null
@@ -360,11 +417,11 @@ private fun Modifier.wakes(state: QuickMenuState): Modifier = onPreviewKeyEvent 
 /**
  * The quick menu over a paused game, on the upper screen: a side menu headed with the game's title,
  * with resume, save and load state, fast forward, the game's [manual] when RomM has one,
- * achievements and quit. Saving and loading list the slots in the menu, each with its picture, and
- * the lower screen ([StateSlotsPanel]) shows them larger, for touch. The manual shows over the
- * whole screen, read as on its own page. [Action.Back] goes back from the slots or the manual, and
- * resumes from the main list. After a few idle minutes it dims. It's dark in either theme, as
- * everything over a game is, so it reads over any picture.
+ * achievements, the built-in player's settings and quit. Saving and loading list the slots in the
+ * menu, each with its picture, and the lower screen ([StateSlotsPanel]) shows them larger, for
+ * touch. The manual shows over the whole screen, read as on its own page. [Action.Back] goes back
+ * from the slots or the manual, and resumes from the main list. After a few idle minutes it dims.
+ * It's dark in either theme, as everything over a game is, so it reads over any picture.
  */
 @Composable
 fun QuickMenu(state: QuickMenuState, modifier: Modifier = Modifier, manual: GameManual? = null) {
@@ -376,7 +433,8 @@ fun QuickMenu(state: QuickMenuState, modifier: Modifier = Modifier, manual: Game
 
 @Composable
 private fun BoxScope.QuickMenuContent(state: QuickMenuState, manual: GameManual?) {
-  LaunchedEffect(state, state.showsAchievements) { state.readAchievements() }
+  // Read again on leaving the settings too, which may have ended hardcore.
+  LaunchedEffect(state, state.showsAchievements, state.showsSettings) { state.readAchievements() }
   LaunchedEffect(state, state.activity) {
     delay(DIM_AFTER)
     state.dim()
@@ -411,6 +469,7 @@ private fun BoxScope.QuickMenuContent(state: QuickMenuState, manual: GameManual?
     when {
       overwriting != null -> listOf(Hint(Action.Confirm, "Choose"), Hint(Action.Back, "Back"))
       state.showsAchievements -> listOf(Hint(Action.Back, "Back"))
+      state.showsSettings -> listOf(Hint(Action.Confirm, "Choose"), Hint(Action.Back, "Back"))
       state.picking == SlotAction.Save ->
         listOf(Hint(Action.Confirm, "Save"), Hint(Action.Back, "Back"))
       state.picking == SlotAction.Load ->
@@ -433,6 +492,13 @@ private fun Menu(state: QuickMenuState, manual: GameManual?) {
             Column {
               Heading("Achievements")
               AchievementList(state.achievements)
+            }
+          }
+        null if state.showsSettings ->
+          FocusScope(Modifier.testTag("quick:settingsList")) {
+            Column {
+              Heading("Settings")
+              PlayerSettings(state)
             }
           }
         null -> MainList(state, hasManual = manual != null)
@@ -491,7 +557,23 @@ private fun MainList(state: QuickMenuState, hasManual: Boolean) {
       value = state.achievements.summary(),
       onConfirm = state::showAchievements,
     )
+    ListRow(SETTINGS, "Settings", onConfirm = state::showSettings)
     ListRow("quick:quit", "Quit", onConfirm = state::quit)
+  }
+}
+
+/**
+ * The built-in player's settings, as Settings shows them, without the RetroAchievements account,
+ * which stays there.
+ */
+@Composable
+private fun PlayerSettings(state: QuickMenuState) {
+  val settings by state.settings.collectAsState()
+  Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+    AButtonPositionRow(settings.input.aButtonPosition, state::setAButtonPosition)
+    if (state.achievementsOn) {
+      HardcoreRow(settings.achievements.hardcore, state.hardcoreConsequence, state::setHardcore)
+    }
   }
 }
 
@@ -566,6 +648,8 @@ internal fun StateSlotsContent(state: QuickMenuState) {
 private const val RESUME = "quick:resume"
 
 private const val MANUAL = "quick:manual"
+
+private const val SETTINGS = "quick:settings"
 
 private const val SLOT_COLUMNS = 3
 

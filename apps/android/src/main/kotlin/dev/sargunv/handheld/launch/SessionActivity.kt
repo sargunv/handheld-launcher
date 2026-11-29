@@ -375,12 +375,29 @@ class SessionActivity : ComponentActivity() {
         title = launch.title,
         statePaths = launch.states,
         hardcore = achievements?.hardcore == true,
+        achievementsOn = achievements != null,
+        store = handheldApp.data.settings,
         onResume = ::closeMenu,
         onQuit = ::stopAndFinish,
       )
     sessionMenu = hold
     quickMenu = QuickMenuState(hold, lifecycleScope).also(::keepScreenOnUnlessIdle)
     session = started
+    followSettings(hold)
+  }
+
+  /**
+   * Follows the settings the quick menu changes while the game is paused: where the A button sits
+   * applies at once, and turning hardcore off ends it for the rest of the session. Turning it on
+   * waits for the next start, as RetroAchievements requires.
+   */
+  private fun followSettings(hold: SessionQuickMenu) {
+    lifecycleScope.launch {
+      handheldApp.data.settings.settings.collect { settings ->
+        view.aIsEast = settings.input.aButtonPosition == AButtonPosition.East
+        if (!settings.achievements.hardcore) hold.leaveHardcore()
+      }
+    }
   }
 
   /**

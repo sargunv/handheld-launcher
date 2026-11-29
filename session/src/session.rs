@@ -491,6 +491,14 @@ impl Session {
             .is_some_and(Achievements::restricts)
     }
 
+    /// Leaves hardcore for the rest of the session, which lifts its rules.
+    /// Only a new session can play in hardcore again.
+    pub fn leave_hardcore(&mut self) {
+        if let Some(achievements) = &mut self.achievements {
+            achievements.leave_hardcore();
+        }
+    }
+
     /// What the core says about itself.
     pub fn system_info(&self) -> &SystemInfo {
         &self.system_info

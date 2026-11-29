@@ -399,6 +399,19 @@ impl Achievements {
         }
     }
 
+    /// Leaves hardcore for the rest of the session: unlocks count as softcore
+    /// from here on, and hardcore's rules no longer apply. RetroAchievements
+    /// allows this mid-game; going back into hardcore takes a restart, so
+    /// there's no way back.
+    pub(crate) fn leave_hardcore(&mut self) {
+        if !self.hardcore {
+            return;
+        }
+        self.hardcore = false;
+        // SAFETY: the client is live; no state borrow is held.
+        unsafe { ffi::rc_client_set_hardcore_enabled(self.client.as_ptr(), 0) };
+    }
+
     /// Whether hardcore's rules apply now: the session plays in hardcore and
     /// the game has achievements, or may have them once it's identified.
     pub(crate) fn restricts(&self) -> bool {
@@ -636,7 +649,7 @@ unsafe extern "C" fn event_handler(
         ffi::RC_CLIENT_EVENT_RECONNECTED => log::info!("RetroAchievements is back; unlocks sent"),
         ffi::RC_CLIENT_EVENT_RESET => {
             // Only enabling hardcore mid-game asks for this, which the
-            // session never does.
+            // session never does: it only leaves hardcore.
             log::warn!("RetroAchievements asked for a reset");
         }
         _ => {}

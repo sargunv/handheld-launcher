@@ -42,22 +42,10 @@ internal fun LazyListScope.builtInPlayer(
   attempt: Attempt?,
   open: (SettingsDialog) -> Unit,
 ) {
-  // The built-in player's RetroPad is positional, so it maps the face buttons by where they sit.
   item(key = "aButton") {
-    val position = settings.input.aButtonPosition
-    val other =
-      when (position) {
-        AButtonPosition.South -> AButtonPosition.East
-        AButtonPosition.East -> AButtonPosition.South
-      }
-    SettingRow(
-      "settings:aButton",
-      "A button position",
-      position.label,
-      onConfirm = {
-        state.data.settings.update { it.copy(input = it.input.copy(aButtonPosition = other)) }
-      },
-    )
+    AButtonPositionRow(settings.input.aButtonPosition) { position ->
+      state.data.settings.update { it.copy(input = it.input.copy(aButtonPosition = position)) }
+    }
   }
   if (state.retroAchievements == null) return
   settingsHeading("retroAchievements", "RetroAchievements")
@@ -79,17 +67,9 @@ private fun LazyListScope.retroAchievements(
   if (signedIn != null) {
     item(key = "account") { SettingRow("settings:ra:account", "Account", signedIn.username) }
     item(key = "hardcore") {
-      ToggleRow(
-        "settings:ra:hardcore",
-        "Hardcore mode",
-        settings.hardcore,
-        onToggle = { on ->
-          state.data.settings.update {
-            it.copy(achievements = it.achievements.copy(hardcore = on))
-          }
-        },
-        consequence = HARDCORE_CONSEQUENCE,
-      )
+      HardcoreRow(settings.hardcore) { on ->
+        state.data.settings.update { it.copy(achievements = it.achievements.copy(hardcore = on)) }
+      }
     }
     item(key = "signOut") {
       SettingRow(
@@ -161,6 +141,45 @@ private fun LazyListScope.retroAchievements(
   }
 }
 
+/**
+ * Where the A button sits, [position], which confirming switches through [onChange]. The built-in
+ * player's RetroPad is positional, so it maps the face buttons by where they sit. Settings and the
+ * quick menu both show it.
+ */
+@Composable
+internal fun AButtonPositionRow(position: AButtonPosition, onChange: (AButtonPosition) -> Unit) {
+  val other =
+    when (position) {
+      AButtonPosition.South -> AButtonPosition.East
+      AButtonPosition.East -> AButtonPosition.South
+    }
+  SettingRow(
+    "settings:aButton",
+    "A button position",
+    position.label,
+    onConfirm = { onChange(other) },
+  )
+}
+
+/**
+ * RetroAchievements' hardcore mode, [on] or off, which [onToggle] changes, over its [consequence].
+ * Settings and the quick menu both show it.
+ */
+@Composable
+internal fun HardcoreRow(
+  on: Boolean,
+  consequence: String = HARDCORE_CONSEQUENCE,
+  onToggle: (Boolean) -> Unit,
+) {
+  ToggleRow(
+    "settings:ra:hardcore",
+    "Hardcore mode",
+    on,
+    onToggle = onToggle,
+    consequence = consequence,
+  )
+}
+
 /** Where the A button sits, in words. */
 internal val AButtonPosition.label: String
   get() =
@@ -171,6 +190,12 @@ internal val AButtonPosition.label: String
 
 /** What hardcore mode costs, which its name doesn't say. */
 internal const val HARDCORE_CONSEQUENCE = "No save states or fast forward"
+
+/**
+ * Why turning hardcore on mid-game changes nothing yet: RetroAchievements only lets a game enter it
+ * as it starts.
+ */
+internal const val HARDCORE_AT_RESTART = "Applies when the game restarts"
 
 private val FieldModifier = Modifier.fillMaxWidth().padding(vertical = Space.xs)
 

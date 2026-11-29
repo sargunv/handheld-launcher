@@ -229,6 +229,29 @@ fn hardcore_restricts_only_games_with_achievements() {
 }
 
 #[test]
+fn leaving_hardcore_mid_game_lifts_its_rules_and_unlocks_softcore() {
+    let dir = tempfile::tempdir().unwrap();
+    poke(1, 0);
+    let (mut achievements, server) = loaded(dir.path(), true);
+    assert!(achievements.restricts());
+
+    achievements.leave_hardcore();
+    assert!(!achievements.restricts());
+    let AchievementStatus::Ready { hardcore, .. } = achievements.status() else {
+        panic!("not ready");
+    };
+    assert!(!hardcore);
+
+    for _ in 0..3 {
+        achievements.do_frame();
+    }
+    poke(1, 3);
+    achievements.do_frame();
+    let (_, params) = server.take("awardachievement");
+    assert!(params.contains("&a=5501&h=0&"), "{params}");
+}
+
+#[test]
 fn the_set_waits_for_the_cores_memory() {
     let dir = tempfile::tempdir().unwrap();
     let (path, _) = game(dir.path());

@@ -20,6 +20,7 @@ import dev.sargunv.handheld.data.library.GameRecord
 import dev.sargunv.handheld.data.saves.SaveOrigin
 import dev.sargunv.handheld.data.saves.SaveState
 import dev.sargunv.handheld.data.saves.SaveStatus
+import dev.sargunv.handheld.data.settings.Settings
 import dev.sargunv.handheld.ui.play.AchievementItem
 import dev.sargunv.handheld.ui.play.GameAchievements
 import dev.sargunv.handheld.ui.play.GameOverlay
@@ -36,6 +37,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 /** The samples of what shows during play: the quick menu over a game, and the lower screen. */
 internal val PlaySamples: List<Sample>
@@ -168,6 +171,10 @@ private val FakeAchievements =
 private object FakeQuickMenu : QuickMenuSession {
   override val title = "µCity"
   override val hardcore = false
+  override val achievementsOn = false
+  override val settings = MutableStateFlow(Settings())
+
+  override fun updateSettings(change: (Settings) -> Settings) = settings.update(change)
 
   override suspend fun slots() = FakeSlots
 

@@ -16,6 +16,7 @@ import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.Vault
 import dev.sargunv.handheld.data.auth.RommCredentials
 import dev.sargunv.handheld.data.cache.LibraryCache
+import dev.sargunv.handheld.data.settings.Settings
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.ui.TestServer
 import dev.sargunv.handheld.ui.assertFocused
@@ -45,7 +46,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
 import org.junit.rules.TemporaryFolder
@@ -169,6 +172,10 @@ class ManualTest {
 private object Playing : QuickMenuSession {
   override val title = "Game 1"
   override val hardcore = false
+  override val achievementsOn = false
+  override val settings = MutableStateFlow(Settings())
+
+  override fun updateSettings(change: (Settings) -> Settings) = settings.update(change)
 
   override suspend fun slots() = (1..6).map { StateSlot(it) }
 

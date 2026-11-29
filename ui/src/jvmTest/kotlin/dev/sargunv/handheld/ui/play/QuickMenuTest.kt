@@ -23,6 +23,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.sargunv.handheld.data.settings.AButtonPosition
+import dev.sargunv.handheld.data.settings.Settings
 import dev.sargunv.handheld.ui.focus.FocusRoot
 import dev.sargunv.handheld.ui.input.TestActionInputRoot
 import dev.sargunv.handheld.ui.press
@@ -31,6 +33,8 @@ import kotlin.test.assertEquals
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 /** A session that records what the menu asked of it, with states saved in memory. */
 private class FakeSession(
@@ -38,8 +42,13 @@ private class FakeSession(
   private val loading: CompletableDeferred<Unit>? = null,
   var achievements: GameAchievements = GameAchievements.Off,
   override val hardcore: Boolean = false,
+  override val achievementsOn: Boolean = false,
 ) : QuickMenuSession {
   override val title = "Super Mario Land"
+
+  override val settings = MutableStateFlow(Settings())
+
+  override fun updateSettings(change: (Settings) -> Settings) = settings.update(change)
 
   override suspend fun achievements() = achievements
 
@@ -235,16 +244,8 @@ class QuickMenuTest {
   fun quitLeaves() = runComposeUiTest {
     val session = FakeSession()
     showMenu(session)
-    press(
-      listOf(
-        Key.DirectionDown,
-        Key.DirectionDown,
-        Key.DirectionDown,
-        Key.DirectionDown,
-        Key.DirectionDown,
-        Key.ButtonA,
-      ),
-    )
+    // Up wraps around to the last entry.
+    press(listOf(Key.DirectionUp, Key.ButtonA))
     assertEquals(listOf("quit"), session.calls)
   }
 
@@ -333,6 +334,38 @@ class QuickMenuTest {
     showMenu(session)
     onNodeWithTag("quick:load").assertTextEquals("Load state").assertIsEnabled()
     onNodeWithTag("quick:fast-forward").assertTextEquals("Fast forward").assertIsEnabled()
+  }
+
+  @Test
+  fun settingsChangeTheAButtonAndBackReturnsToTheEntry() = runComposeUiTest {
+    val session = FakeSession()
+    showMenu(session)
+    press(listOf(Key.DirectionUp, Key.DirectionUp, Key.ButtonA))
+    onNodeWithTag("quick:settingsList").assertExists()
+    onNodeWithTag("settings:aButton").assertIsFocused()
+    // Without RetroAchievements, there's no hardcore to set.
+    onNodeWithTag("settings:ra:hardcore").assertDoesNotExist()
+    press(Key.ButtonA)
+    assertEquals(AButtonPosition.East, session.settings.value.input.aButtonPosition)
+    onNodeWithText("Right").assertExists()
+    press(Key.ButtonB)
+    onNodeWithTag("quick:settings").assertIsFocused()
+    assertEquals(emptyList(), session.calls)
+  }
+
+  @Test
+  fun hardcoreTurnedOnMidGameWaitsForARestart() = runComposeUiTest {
+    val session = FakeSession(achievements = set, achievementsOn = true)
+    showMenu(session)
+    press(listOf(Key.DirectionUp, Key.DirectionUp, Key.ButtonA, Key.DirectionDown))
+    onNodeWithTag("settings:ra:hardcore").assertIsFocused().assertIsOff()
+    onNodeWithText("Applies when the game restarts").assertExists()
+    press(Key.ButtonA)
+    onNodeWithTag("settings:ra:hardcore").assertIsOn()
+    assertEquals(true, session.settings.value.achievements.hardcore)
+    // The game plays on as it started, loading states included.
+    press(Key.ButtonB)
+    onNodeWithTag("quick:load").assertIsEnabled()
   }
 
   @Test

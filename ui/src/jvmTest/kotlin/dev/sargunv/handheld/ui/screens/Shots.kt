@@ -35,6 +35,7 @@ import dev.sargunv.handheld.data.saves.SaveOrigin
 import dev.sargunv.handheld.data.saves.SaveState
 import dev.sargunv.handheld.data.saves.SaveStatus
 import dev.sargunv.handheld.data.settings.LibraryTab
+import dev.sargunv.handheld.data.settings.Settings
 import dev.sargunv.handheld.domain.CollectionKind
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.platform.PlatformSlug
@@ -64,7 +65,9 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 
 /** Every screen of the app in its main states. */
 internal val Shots: List<Shot> =
@@ -297,6 +300,10 @@ internal val Shots: List<Shot> =
     Shot("quick-menu", "achievements") {
       quickMenu { it.showAchievements() }
       awaitText("3 of 6 unlocked")
+    },
+    Shot("quick-menu", "settings") {
+      quickMenu { it.showSettings() }
+      awaitFocused("settings:aButton")
     },
     Shot("quick-menu", "manual") {
       quickMenu { it.showManual() }
@@ -569,6 +576,10 @@ private val PlayAchievements =
 private object Session : QuickMenuSession {
   override val title = FakeLibrary.AdvanceWars.title
   override val hardcore = false
+  override val achievementsOn = true
+  override val settings = MutableStateFlow(Settings())
+
+  override fun updateSettings(change: (Settings) -> Settings) = settings.update(change)
 
   override suspend fun slots() = Slots
 
