@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -38,26 +39,51 @@ import kotlinx.coroutines.launch
 internal fun AppState.manualReader(romId: Long): ManualReaderState =
   manualReaders.getOrPut(GameKey.Romm(romId)) { ManualReaderState() }
 
-/** The ROM [romId], once it's read from the library. */
+/** ROM [romId]'s manual, at the place both screens share, once the ROM is read from the library. */
 @Composable
-private fun rememberRom(state: AppState, romId: Long): Rom? {
+private fun rememberManual(state: AppState, romId: Long): GameManual? {
   val rom by produceState<Rom?>(null, romId) { value = state.data.library.rom(romId) }
-  return rom
+  val reader = state.manualReader(romId)
+  return remember(rom, reader) { rom?.let { GameManual(state.data.manuals, it, reader) } }
 }
 
 /**
- * A game's manual, from its menu: a [ManualReader] under the game's title and the page it's at.
- * Left and right, or the shoulder buttons, turn the pages, confirm zooms to the page's width and
- * back, and up and down scroll a zoomed page. It opens where the manual was left.
+ * A game's manual, from its menu: a [ManualPage] that opens where the manual was left. Y opens
+ * search, and Back leaves it.
  */
 @Composable
 internal fun ManualScreen(state: AppState, screen: Screen.Manual) {
-  val rom = rememberRom(state, screen.romId)
-  val reader = state.manualReader(screen.romId)
+  ManualPage(
+    screen.title,
+    rememberManual(state, screen.romId),
+    state.manualReader(screen.romId),
+    Modifier.testTag("manual"),
+    hints = listOf(Hint(Action.Search, "Search"), Hint(Action.Back, "Back")),
+  )
+}
+
+/**
+ * A manual read with the controller, filling the screen: a [ManualReader] under [title] and the
+ * page it's at. Left and right, or the shoulder buttons, turn the pages, confirm zooms to the
+ * page's width and back, and up and down scroll a zoomed page. Until [manual] is known, it waits on
+ * [reader], the manual's place.
+ *
+ * @param hints the screen's own hints, after the manual's, such as Back.
+ * @param mainMenu ends the hints with the main menu's, for a screen where Start opens it.
+ */
+@Composable
+fun ManualPage(
+  title: String,
+  manual: GameManual?,
+  reader: ManualReaderState,
+  modifier: Modifier = Modifier,
+  hints: List<Hint> = emptyList(),
+  mainMenu: Boolean = true,
+) {
   val scope = rememberCoroutineScope()
   val step = with(LocalDensity.current) { (Space.xxl * 3).toPx() }
   FocusScope(
-    Modifier.fillMaxSize().testTag("manual").onAction { action ->
+    modifier.fillMaxSize().onAction { action ->
       when (action) {
         Action.Left,
         Action.PreviousShelf -> reader.previous()
@@ -73,16 +99,14 @@ internal fun ManualScreen(state: AppState, screen: Screen.Manual) {
   ) {
     Column(Modifier.fillMaxSize()) {
       PageHeader(
-        screen.title,
+        title,
         status = reader.position,
         statusModifier = Modifier.testTag("manual:position"),
       )
       val margin = Design.metrics.pageMargin
-      if (rom != null) {
+      if (manual != null) {
         ManualReader(
-          state,
-          rom,
-          reader,
+          manual,
           Modifier.fillMaxWidth().weight(1f).padding(horizontal = margin, vertical = Space.m),
         )
       } else {
@@ -95,9 +119,9 @@ internal fun ManualScreen(state: AppState, screen: Screen.Manual) {
             add(Hint(Action.Confirm, if (reader.zoomed) "Fit page" else "Zoom"))
             if (reader.zoomed) add(Hint(Action.Down, "Scroll", axis = true))
           }
-          add(Hint(Action.Search, "Search"))
-          add(Hint(Action.Back, "Back"))
+          addAll(hints)
         },
+        mainMenu = mainMenu,
       )
     }
   }

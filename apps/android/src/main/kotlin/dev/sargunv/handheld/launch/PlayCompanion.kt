@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
@@ -18,6 +19,8 @@ import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.exposeTestTags
 import dev.sargunv.handheld.handheldApp
 import dev.sargunv.handheld.secondaryDisplay
+import dev.sargunv.handheld.ui.manual.GameManual
+import dev.sargunv.handheld.ui.manual.manualOf
 import dev.sargunv.handheld.ui.play.PlayLowerScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -30,10 +33,10 @@ data class CompanionPlay(val game: GameKey, val title: String, val saveEmulator:
 
 /**
  * The companion on the second display while a game plays in another app, for [Plays.companion]: the
- * black [PlayLowerScreen], which a tap wakes to show the saves' state. It has no actions: quitting
- * and syncing are the emulator's own menu's and the sync on returning to the launcher. Its own task
- * keeps it apart from the launcher's, so it stays on the second display while the emulator runs on
- * the first. It finishes once the game ends.
+ * black [PlayLowerScreen], which a tap wakes to show the manual and the saves' state. It has no
+ * actions: quitting and syncing are the emulator's own menu's and the sync on returning to the
+ * launcher. Its own task keeps it apart from the launcher's, so it stays on the second display
+ * while the emulator runs on the first. It finishes once the game ends.
  */
 class PlayCompanionActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,7 +53,9 @@ class PlayCompanionActivity : ComponentActivity() {
       Box(Modifier.fillMaxSize().exposeTestTags()) {
         companion.collectAsState().value?.let { play ->
           val record by remember(play.game) { app.data.record(play.game) }.collectAsState(null)
-          PlayLowerScreen(play.title, record, play.saveEmulator)
+          val manual by
+            produceState<GameManual?>(null, play.game) { value = app.data.manualOf(play.game) }
+          PlayLowerScreen(play.title, record, play.saveEmulator, manual = manual)
         }
       }
     }

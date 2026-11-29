@@ -68,13 +68,14 @@ internal val PlaySamples: List<Sample>
         StateSlotsContent(state)
       },
       Sample("play-lower-resting", null) {
-        PlayLowerContent("µCity", null, null, null, awake = false, labelShows = true, {}, {})
+        PlayLowerContent("µCity", null, null, null, null, awake = false, labelShows = true, {}, {})
       },
       Sample("play-lower-awake", null) {
         PlayLowerContent(
           "µCity",
           FakeRecord,
           "gambatte",
+          manual = null,
           achievements = { FakeAchievements },
           awake = true,
           labelShows = false,

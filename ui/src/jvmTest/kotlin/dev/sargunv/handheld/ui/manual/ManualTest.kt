@@ -1,19 +1,40 @@
 package dev.sargunv.handheld.ui.manual
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.sargunv.handheld.data.HandheldData
+import dev.sargunv.handheld.data.Vault
+import dev.sargunv.handheld.data.auth.RommCredentials
+import dev.sargunv.handheld.data.cache.LibraryCache
+import dev.sargunv.handheld.domain.GameKey
+import dev.sargunv.handheld.ui.TestServer
+import dev.sargunv.handheld.ui.assertFocused
 import dev.sargunv.handheld.ui.awaitTag
 import dev.sargunv.handheld.ui.awaitText
 import dev.sargunv.handheld.ui.fakeRomm
+import dev.sargunv.handheld.ui.focus.FocusRoot
+import dev.sargunv.handheld.ui.input.TestActionInputRoot
 import dev.sargunv.handheld.ui.json
 import dev.sargunv.handheld.ui.launchApp
 import dev.sargunv.handheld.ui.page
 import dev.sargunv.handheld.ui.places.OpenTarget
 import dev.sargunv.handheld.ui.platform
+import dev.sargunv.handheld.ui.play.GameAchievements
+import dev.sargunv.handheld.ui.play.PlayLowerContent
+import dev.sargunv.handheld.ui.play.QuickMenu
+import dev.sargunv.handheld.ui.play.QuickMenuSession
+import dev.sargunv.handheld.ui.play.QuickMenuState
+import dev.sargunv.handheld.ui.play.StateSlot
 import dev.sargunv.handheld.ui.press
 import dev.sargunv.handheld.ui.rom
 import io.ktor.client.engine.mock.respond
@@ -24,6 +45,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.first
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
 import org.junit.rules.TemporaryFolder
@@ -78,6 +100,55 @@ class ManualTest {
     assertEquals(1, manualDownloads.get())
   }
 
+  @Test
+  fun theQuickMenuReadsTheManualOnTheLowerScreensPage() = runComposeUiTest {
+    setContent {
+      val scope = rememberCoroutineScope()
+      val data = remember {
+        val dir = temp.newFolder()
+        HandheldData(
+          credentials = Vault.InMemory(RommCredentials(TestServer, "rmm_token", 1, "player")),
+          library = LibraryCache.open(path = null),
+          dataDir = dir,
+          cacheDir = dir,
+          settingsFile = dir.resolve("settings.json"),
+          storage = { emptyList() },
+          scope = scope,
+          engine = server(),
+        )
+      }
+      val manual by
+        produceState<GameManual?>(null) {
+          data.romm.sync.first { it.isDone }
+          value = data.manualOf(GameKey.Romm(1))
+        }
+      val menu = remember { QuickMenuState(Playing, scope).also { it.open() } }
+      TestActionInputRoot {
+        FocusRoot {
+          Column {
+            QuickMenu(menu, Modifier.weight(1f), manual = manual)
+            PlayLowerContent("Game 1", null, null, manual, null, true, false, {}, {})
+          }
+        }
+      }
+    }
+    awaitTag("quick:manual")
+    // Resume, Save state, Load state, Fast forward, then the manual.
+    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.DirectionDown))
+    press(Key.ButtonA)
+    awaitText("1 of 3")
+    press(Key.ButtonR1)
+    awaitText("2 of 3")
+    // The lower screen beside the game is on the same page.
+    awaitText("Page 2 of 3")
+
+    // Back comes back to the menu, on the manual.
+    press(Key.ButtonB)
+    assertFocused("quick:manual")
+    // The lower screen still has the manual open.
+    awaitText("Page 2 of 3")
+  }
+
   private fun pdf(pages: Int): ByteArray =
     PDDocument().use { document ->
       repeat(pages) { document.addPage(PDPage()) }
@@ -92,4 +163,24 @@ class ManualTest {
           "\"url_cover\": \"\", \"has_manual\": true, \"path_manual\": \"roms/1/1/manual/1.pdf\",",
         )
   }
+}
+
+/** A game in the built-in session, as far as the quick menu needs one. */
+private object Playing : QuickMenuSession {
+  override val title = "Game 1"
+  override val hardcore = false
+
+  override suspend fun slots() = (1..6).map { StateSlot(it) }
+
+  override suspend fun saveState(slot: Int): String? = null
+
+  override suspend fun loadState(slot: Int): String? = null
+
+  override fun setFastForward(on: Boolean) {}
+
+  override suspend fun achievements() = GameAchievements.Off
+
+  override fun resume() {}
+
+  override fun quit() {}
 }

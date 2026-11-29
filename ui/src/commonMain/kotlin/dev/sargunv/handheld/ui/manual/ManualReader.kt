@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -25,12 +24,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import co.touchlab.kermit.Logger
+import dev.sargunv.handheld.data.HandheldData
+import dev.sargunv.handheld.data.manuals.Manuals
 import dev.sargunv.handheld.data.romm.RommException
+import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.design.EmptyState
 import dev.sargunv.handheld.ui.design.Picture
 import dev.sargunv.handheld.ui.labelled
-import dev.sargunv.handheld.ui.places.AppState
 import java.io.File
 import java.io.IOException
 import kotlin.math.roundToInt
@@ -54,9 +55,9 @@ class ManualReaderState(initialPage: Int = 0) {
   var pageCount by mutableIntStateOf(0)
     private set
 
-  // The reader that has the manual open now. A reader leaving after another opened the manual,
-  // such as one still drawing a page as the player came back, leaves it open for the newer one.
-  private var holder: Any? = null
+  // The readers that have the manual open now, such as one on each screen during play, or one
+  // still drawing a page as the player came back to another. It stays open until the last leaves.
+  private val holders = mutableSetOf<Any>()
 
   /**
    * Notes that [reader] has the manual open, with [count] pages. A page past the end, kept from a
@@ -64,17 +65,16 @@ class ManualReaderState(initialPage: Int = 0) {
    */
   internal fun open(reader: Any, count: Int) =
     synchronized(this) {
-      holder = reader
+      holders += reader
       pageCount = count
       if (count > 0) page = page.coerceIn(0, count - 1)
     }
 
-  /** Notes that [reader] closed the manual, unless a newer reader has it open since. */
+  /** Notes that [reader] closed the manual, which closes once no other reader has it open. */
   internal fun close(reader: Any) =
     synchronized(this) {
-      if (holder !== reader) return@synchronized
-      holder = null
-      pageCount = 0
+      holders -= reader
+      if (holders.isEmpty()) pageCount = 0
     }
 
   /** Whether the page fills the reader's width, and scrolls, rather than fitting whole. */
@@ -112,6 +112,23 @@ class ManualReaderState(initialPage: Int = 0) {
   internal suspend fun onPageShown() = scrollState.scrollTo(0)
 }
 
+/**
+ * A game's manual to read: [rom]'s, which [manuals] downloads and keeps, open at [reader]'s page.
+ * Every screen that reads it during one sitting shares the one, so they show the same page.
+ */
+@Stable
+class GameManual(
+  val manuals: Manuals,
+  val rom: Rom,
+  val reader: ManualReaderState = ManualReaderState(),
+)
+
+/** [game]'s manual, when it's a game of the server that RomM has a manual for, or null. */
+suspend fun HandheldData.manualOf(game: GameKey): GameManual? {
+  val rom = (game as? GameKey.Romm)?.let { library.rom(it.romId) } ?: return null
+  return if (rom.manualUrl != null) GameManual(manuals, rom) else null
+}
+
 /** What the reader shows of its manual. */
 private sealed interface ManualView {
   data object Loading : ManualView
@@ -127,22 +144,17 @@ private sealed interface ManualView {
 private data class PageRequest(val index: Int, val zoomed: Boolean, val width: Int, val height: Int)
 
 /**
- * Reads [rom]'s manual, the PDF RomM keeps, a page at a time: the whole page, or zoomed to the
- * reader's width, where it scrolls. It downloads the manual through the signed-in client the first
- * time, and keeps it, so it opens offline after. Nothing in it takes focus: a screen turns its
- * pages with [reader] from the controller, and a tap on the reader's start or end half turns back
- * or on, and a double tap zooms, so it works on a touch-only screen too, such as the lower screen
- * during play. Every screen that reads the manual can embed it.
- *
- * @param reader where it is in the manual, which the caller keeps to share or restore it.
+ * Reads [manual], the PDF RomM keeps, a page at a time: the whole page, or zoomed to the reader's
+ * width, where it scrolls. It downloads the manual through the signed-in client the first time, and
+ * keeps it, so it opens offline after. Nothing in it takes focus: a screen turns its pages with the
+ * manual's [ManualReaderState] from the controller, and a tap on the reader's start or end half
+ * turns back or on, and a double tap zooms, so it works on a touch-only screen too, such as the
+ * lower screen during play. Every screen that reads the manual can embed it.
  */
 @Composable
-fun ManualReader(
-  state: AppState,
-  rom: Rom,
-  reader: ManualReaderState,
-  modifier: Modifier = Modifier,
-) {
+fun ManualReader(manual: GameManual, modifier: Modifier = Modifier) {
+  val rom = manual.rom
+  val reader = manual.reader
   val current by rememberUpdatedState(reader)
   BoxWithConstraints(
     modifier.fillMaxSize().testTag("manual:page").pointerInput(Unit) {
@@ -155,10 +167,10 @@ fun ManualReader(
   ) {
     val size by rememberUpdatedState(constraints.maxWidth to constraints.maxHeight)
     val view by
-      produceState<ManualView>(ManualView.Loading, rom.id, rom.manualUrl, reader) {
+      produceState<ManualView>(ManualView.Loading, manual.manuals, rom.id, rom.manualUrl, reader) {
         val file =
           try {
-            state.data.manuals.file(rom)
+            manual.manuals.file(rom)
           } catch (e: RommException) {
             log.w(e) { "Downloading the manual of ROM ${rom.id} failed" }
             value = ManualView.Failed(labelled("Manual unavailable", e.message))
@@ -237,8 +249,5 @@ private suspend fun read(
 
 /** The widest a page draws, so a zoomed page on a large screen stays a reasonable bitmap. */
 private const val MaxPageWidth = 3000
-
-/** Remembers a [ManualReaderState] that starts at the first page. */
-@Composable fun rememberManualReaderState(): ManualReaderState = remember { ManualReaderState() }
 
 private val log = Logger.withTag("ManualReader")

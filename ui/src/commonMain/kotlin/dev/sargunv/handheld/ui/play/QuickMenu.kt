@@ -44,6 +44,9 @@ import dev.sargunv.handheld.ui.design.dimmed
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
+import dev.sargunv.handheld.ui.manual.GameManual
+import dev.sargunv.handheld.ui.manual.ManualPage
+import dev.sargunv.handheld.ui.navigation.BackHandler
 import dev.sargunv.handheld.ui.saves.ago
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
@@ -152,6 +155,10 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
   var showsAchievements by mutableStateOf(false)
     private set
 
+  /** Whether the game's manual shows in place of the menu. */
+  var showsManual by mutableStateOf(false)
+    private set
+
   /** Whether the menu has been idle long enough that both screens dim. Any input wakes them. */
   var dimmed by mutableStateOf(false)
     private set
@@ -196,6 +203,7 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
     overwriting = null
     message = null
     showsAchievements = false
+    showsManual = false
     entry = RESUME
     wake()
     // Until they're read, hardcore assumes the game has achievements.
@@ -221,6 +229,13 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
     message = null
   }
 
+  /** Shows the game's manual in place of the menu. */
+  fun showManual() {
+    showsManual = true
+    entry = MANUAL
+    message = null
+  }
+
   /** Reads the game's achievements, and again while the session is still loading them. */
   internal suspend fun readAchievements() {
     while (true) {
@@ -239,14 +254,15 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
   }
 
   /**
-   * Goes back from the overwrite question to the slots, from the slots to the main list, or resumes
-   * from the main list. While a save or load is under way, it does nothing: the game runs again
-   * once that's done.
+   * Goes back from the overwrite question to the slots, from the slots, the achievements or the
+   * manual to the main list, or resumes from the main list. While a save or load is under way, it
+   * does nothing: the game runs again once that's done.
    */
   fun back() {
     if (busy) return
     when {
       overwriting != null -> overwriting = null
+      showsManual -> showsManual = false
       showsAchievements -> showsAchievements = false
       picking != null -> {
         picking = null
@@ -345,25 +361,40 @@ private fun Modifier.wakes(state: QuickMenuState): Modifier = onPreviewKeyEvent 
 
 /**
  * The quick menu over a paused game, on the upper screen: a side menu headed with the game's title,
- * with resume, save and load state, fast forward, achievements and quit. Saving and loading list
- * the slots in the menu, each with its picture, and the lower screen ([StateSlotsPanel]) shows them
- * larger, for touch. [Action.Back] goes back from the slots, and resumes from the main list. After
- * a few idle minutes it dims. It's dark in either theme, as everything over a game is, so it reads
- * over any picture.
+ * with resume, save and load state, fast forward, the game's [manual] when RomM has one,
+ * achievements and quit. Saving and loading list the slots in the menu, each with its picture, and
+ * the lower screen ([StateSlotsPanel]) shows them larger, for touch. The manual shows over the
+ * whole screen, read as on its own page. [Action.Back] goes back from the slots or the manual, and
+ * resumes from the main list. After a few idle minutes it dims. It's dark in either theme, as
+ * everything over a game is, so it reads over any picture.
  */
 @Composable
-fun QuickMenu(state: QuickMenuState, modifier: Modifier = Modifier) {
-  DesignScreen(modifier.wakes(state).dimmed(state.dimmed), backdrop = false, dark = true) {
-    QuickMenuContent(state)
+fun QuickMenu(state: QuickMenuState, modifier: Modifier = Modifier, manual: GameManual? = null) {
+  val reading = manual != null && state.showsManual
+  DesignScreen(modifier.wakes(state).dimmed(state.dimmed), backdrop = reading, dark = true) {
+    QuickMenuContent(state, manual)
   }
 }
 
 @Composable
-private fun BoxScope.QuickMenuContent(state: QuickMenuState) {
+private fun BoxScope.QuickMenuContent(state: QuickMenuState, manual: GameManual?) {
   LaunchedEffect(state, state.showsAchievements) { state.readAchievements() }
   LaunchedEffect(state, state.activity) {
     delay(DIM_AFTER)
     state.dim()
+  }
+  if (manual != null && state.showsManual) {
+    BackHandler(state::back) {
+      ManualPage(
+        state.title,
+        manual,
+        manual.reader,
+        Modifier.testTag("quick:manual-page"),
+        hints = listOf(Hint(Action.Back, "Back")),
+        mainMenu = false,
+      )
+    }
+    return
   }
   val overwriting = state.overwriting
   if (overwriting != null) {
@@ -376,7 +407,7 @@ private fun BoxScope.QuickMenuContent(state: QuickMenuState) {
       fact = overwriting.savedAt?.let { "Saved ${ago(it, Clock.System.now())}" },
     )
   } else {
-    Menu(state)
+    Menu(state, manual)
   }
   HintBar(
     when {
@@ -394,7 +425,7 @@ private fun BoxScope.QuickMenuContent(state: QuickMenuState) {
 }
 
 @Composable
-private fun Menu(state: QuickMenuState) {
+private fun Menu(state: QuickMenuState, manual: GameManual?) {
   // The menu leaves while the overwrite question shows, so it comes back on the entry it left.
   SideMenu(onDismissRequest = state::back, title = state.title, initialFocus = state.entry) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -406,7 +437,7 @@ private fun Menu(state: QuickMenuState) {
               AchievementList(state.achievements)
             }
           }
-        null -> MainList(state)
+        null -> MainList(state, hasManual = manual != null)
         else ->
           // A scope of its own, so the main list gets its focus back on returning.
           FocusScope(initialFocus = "slot:${state.focusedSlot ?: state.lastSlot}") {
@@ -436,7 +467,7 @@ private fun Heading(text: String) {
 }
 
 @Composable
-private fun MainList(state: QuickMenuState) {
+private fun MainList(state: QuickMenuState, hasManual: Boolean) {
   Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
     ListRow(RESUME, "Resume", onConfirm = state::resume)
     ListRow("quick:save", "Save state", onConfirm = { state.pick(SlotAction.Save) })
@@ -455,6 +486,7 @@ private fun MainList(state: QuickMenuState) {
       consequence = if (state.canFastForward) null else HARDCORE,
       enabled = state.canFastForward,
     )
+    if (hasManual) ListRow(MANUAL, "Manual", onConfirm = state::showManual)
     ListRow(
       "quick:achievements",
       "Achievements",
@@ -534,6 +566,8 @@ internal fun StateSlotsContent(state: QuickMenuState) {
 }
 
 private const val RESUME = "quick:resume"
+
+private const val MANUAL = "quick:manual"
 
 private const val SLOT_COLUMNS = 3
 

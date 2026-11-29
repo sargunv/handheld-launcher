@@ -1,7 +1,11 @@
 package dev.sargunv.handheld.ui.play
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +33,8 @@ import dev.sargunv.handheld.ui.design.RestingScreen
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
+import dev.sargunv.handheld.ui.manual.GameManual
+import dev.sargunv.handheld.ui.manual.ManualReader
 import dev.sargunv.handheld.ui.saves.ago
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -42,9 +48,9 @@ import kotlinx.coroutines.delay
  * doesn't use it. It's black: for its first half minute a dim label drifts across it, then it's
  * fully black. A tap wakes it, and a couple of idle minutes put it back to black. Awake, it shows
  * the state of the save of [saveEmulator], the emulator the game plays in, from [record] once it
- * has loaded, or that the game's save doesn't sync when that's null, and with [achievements], which
- * reads them, the game's achievements. It has no actions, and takes no focus, so the controller
- * stays with the game.
+ * has loaded, or that the game's save doesn't sync when that's null, the game's [manual] when RomM
+ * has one, to read beside the game by touch, and with [achievements], which reads them, the game's
+ * achievements. It has no actions, and takes no focus, so the controller stays with the game.
  *
  * @param labelFor how long the label drifts before the screen is fully black.
  * @param awakeFor how long it stays awake after the last touch.
@@ -55,6 +61,7 @@ fun PlayLowerScreen(
   record: GameRecord?,
   saveEmulator: String?,
   modifier: Modifier = Modifier,
+  manual: GameManual? = null,
   achievements: (suspend () -> GameAchievements)? = null,
   labelFor: Duration = LABEL_FOR,
   awakeFor: Duration = AWAKE_FOR,
@@ -76,6 +83,7 @@ fun PlayLowerScreen(
       title,
       record,
       saveEmulator,
+      manual,
       achievements,
       awake = awake,
       labelShows = labelShows,
@@ -95,6 +103,7 @@ internal fun PlayLowerContent(
   title: String,
   record: GameRecord?,
   saveEmulator: String?,
+  manual: GameManual?,
   achievements: (suspend () -> GameAchievements)?,
   awake: Boolean,
   labelShows: Boolean,
@@ -107,6 +116,7 @@ internal fun PlayLowerContent(
       title,
       record,
       saveEmulator,
+      manual,
       achievements,
       Modifier.pointerInput(Unit) {
         awaitPointerEventScope {
@@ -132,6 +142,7 @@ private fun Awake(
   title: String,
   record: GameRecord?,
   saveEmulator: String?,
+  manual: GameManual?,
   read: (suspend () -> GameAchievements)?,
   modifier: Modifier,
 ) {
@@ -145,14 +156,29 @@ private fun Awake(
       }
     }
   }
-  Column(modifier.fillMaxSize().testTag("play:awake").verticalScroll(rememberScrollState())) {
-    LowerPage {
-      Text(title, Modifier.semantics { heading() }, role = TextRole.LowerTitle, maxLines = 2)
-      if (record != null) FactList(saveFacts(record, saveEmulator, Clock.System.now()))
-      // A game that doesn't take part in RetroAchievements doesn't mention them.
-      achievements
-        ?.takeIf { it != GameAchievements.Off }
-        ?.let { AchievementsSection(it, Modifier.padding(top = Space.l)) }
+  BoxWithConstraints(modifier.fillMaxSize().testTag("play:awake")) {
+    // The manual's page takes the screen's height, less the page's margins, so scrolling to it
+    // shows it whole.
+    val pageHeight = maxHeight - Space.xl * 2
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+      LowerPage {
+        Text(title, Modifier.semantics { heading() }, role = TextRole.LowerTitle, maxLines = 2)
+        if (record != null) FactList(saveFacts(record, saveEmulator, Clock.System.now()))
+        if (manual != null) {
+          Column(
+            Modifier.padding(top = Space.l),
+            verticalArrangement = Arrangement.spacedBy(Space.xs),
+          ) {
+            Text("Manual", role = TextRole.ShelfTitle)
+            manual.reader.position?.let { Text("Page $it", role = TextRole.Facts) }
+          }
+          ManualReader(manual, Modifier.fillMaxWidth().height(pageHeight))
+        }
+        // A game that doesn't take part in RetroAchievements doesn't mention them.
+        achievements
+          ?.takeIf { it != GameAchievements.Off }
+          ?.let { AchievementsSection(it, Modifier.padding(top = Space.l)) }
+      }
     }
   }
 }
