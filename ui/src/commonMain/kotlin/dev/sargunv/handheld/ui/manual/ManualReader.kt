@@ -149,6 +149,11 @@ fun ManualReader(
             log.w(e) { "Downloading the manual of ROM ${rom.id} failed" }
             value = ManualView.Failed(labelled("Manual unavailable", e.message))
             return@produceState
+          } catch (e: IOException) {
+            // The download came but couldn't be kept.
+            log.w(e) { "Keeping the manual of ROM ${rom.id} failed" }
+            value = ManualView.Failed(labelled("Manual unavailable", e.message))
+            return@produceState
           }
         if (file == null) {
           value = ManualView.Failed("No manual")
