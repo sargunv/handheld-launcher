@@ -49,6 +49,8 @@ enum class TextRole {
   Detail,
   /** A controller button's name, inside its outline. */
   Glyph,
+  /** A tab's name, the same whether or not it's selected. */
+  Tab,
 }
 
 /** The type styles, one per [TextRole], set in Familjen Grotesk with tabular numbers. */
@@ -87,6 +89,7 @@ class DesignType internal constructor(family: FontFamily) {
       TextRole.Value to style(15.sp),
       TextRole.Detail to style(12.5.sp),
       TextRole.Glyph to style(12.sp, 600, 1f),
+      TextRole.Tab to style(18.sp, 500, 1.2f),
     )
 
   /** The style of [role]. */

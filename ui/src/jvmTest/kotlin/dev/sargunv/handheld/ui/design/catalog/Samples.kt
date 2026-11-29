@@ -159,7 +159,7 @@ private val Platforms =
     FakePlatform("Dreamcast", "dc", 25, 3),
   )
 
-private val HomeHints = listOf(Hint(Action.Confirm, "Play"), Hint(Action.Menu, "Menu"))
+private val HomeHints = listOf(Hint(Action.Confirm, "Open"), Hint(Action.Menu, "Menu"))
 
 @Composable
 private fun HomeSample() {
@@ -173,7 +173,7 @@ private fun HomeSample() {
             CoverTile(
               "played:${FinalFantasyX.id}",
               FinalFantasyX.art,
-              metrics.heroCoverHeight,
+              metrics.shelfCoverHeight,
               facts = FinalFantasyX.facts,
               mark = CoverMark.OnDevice,
             )
@@ -245,7 +245,7 @@ private fun GridSample() {
       }
     }
     HintBar(
-      listOf(Hint(Action.Confirm, "Open"), Hint(Action.Menu, "Menu"), Hint(Action.Back, "Back")),
+      listOf(Hint(Action.Confirm, "Play"), Hint(Action.Menu, "Menu"), Hint(Action.Back, "Back")),
     )
   }
 }

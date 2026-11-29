@@ -54,15 +54,12 @@ internal fun GameDialogs(
  * A game's menu on its own, over a screen other than its page, such as a grid or Home: the Game
  * page's menu, with its questions, until it's done. What the page would note, such as why a removal
  * removed nothing, shows before it goes, since the screen has nowhere else to show it.
- *
- * @param gamePage offers the Game page, for a screen where confirming plays the game.
  */
 @Composable
 internal fun GameItemMenu(
   state: AppState,
   game: LibraryGame,
   onDismissRequest: () -> Unit,
-  gamePage: Boolean = false,
 ) {
   val scope = rememberCoroutineScope()
   val actions = remember(game) { GameActions(state, scope).apply { dialog = GameDialog.Menu } }
@@ -84,16 +81,7 @@ internal fun GameItemMenu(
       }
     }
   }
-  GameMenuDialogs(
-    state,
-    game,
-    status,
-    uploading,
-    actions,
-    onClose = onDismissRequest,
-    onGamePage =
-      if (gamePage) ({ state.navigator.push(Screen.Game(game.key, game.title)) }) else null,
-  )
+  GameMenuDialogs(state, game, status, uploading, actions, onClose = onDismissRequest)
   // Once it asks, does and notes nothing more, it's done.
   val done = actions.dialog == null && !actions.checkingUploads && !actions.removing && note == null
   LaunchedEffect(done) { if (done) onDismissRequest() }
@@ -102,8 +90,6 @@ internal fun GameItemMenu(
 /**
  * The menu [actions] has open for [game] and the questions it leads to, wherever it opened.
  * [onClose] closes it; a choice that goes on to a question or work keeps it until that's done.
- *
- * @param onGamePage offers the Game page, which this opens.
  */
 @Composable
 private fun GameMenuDialogs(
@@ -113,7 +99,6 @@ private fun GameMenuDialogs(
   uploading: Boolean,
   actions: GameActions,
   onClose: () -> Unit,
-  onGamePage: (() -> Unit)? = null,
 ) {
   fun push(next: Screen) {
     onClose()
@@ -121,12 +106,8 @@ private fun GameMenuDialogs(
   }
   when (val dialog = actions.dialog) {
     GameDialog.Menu ->
-      GameMenu(game, status, uploading, onGamePage != null, onDismissRequest = onClose) { choice ->
+      GameMenu(game, status, uploading, onDismissRequest = onClose) { choice ->
         when (choice) {
-          GameMenuChoice.GamePage -> {
-            onClose()
-            onGamePage?.invoke()
-          }
           GameMenuChoice.OpenWith -> push(Screen.OpenWith(OpenWithScope.Game(game.key), game.title))
           GameMenuChoice.Remove -> actions.dialog = GameDialog.Remove
           GameMenuChoice.CancelDownload -> {
@@ -169,7 +150,6 @@ private fun GameMenuDialogs(
 
 /** What the Game screen's menu offers, by its row's key and label. */
 internal enum class GameMenuChoice(val key: String, val label: String) {
-  GamePage("game-page", "Game page"),
   OpenWith("open-with", "Open with"),
   Remove("remove", "Remove from device"),
   CancelDownload("cancel", "Cancel download"),
@@ -181,16 +161,13 @@ internal enum class GameMenuChoice(val key: String, val label: String) {
 /**
  * What the menu offers for [game] in [status]: Open with, then what its state allows, the manual
  * where RomM has one, and Details. Download and Retry are the primary action, so it doesn't repeat
- * them. Uploads run one at a time, so it offers none while one is [uploading]. A menu away from the
- * page offers the [gamePage] first.
+ * them. Uploads run one at a time, so it offers none while one is [uploading].
  */
 internal fun gameMenu(
   game: LibraryGame,
   status: RomStatus?,
   uploading: Boolean,
-  gamePage: Boolean = false,
 ) = buildList {
-  if (gamePage) add(GameMenuChoice.GamePage)
   add(GameMenuChoice.OpenWith)
   when (status) {
     is RomStatus.OnDevice -> add(GameMenuChoice.Remove)
@@ -212,13 +189,12 @@ private fun GameMenu(
   game: LibraryGame,
   status: RomStatus?,
   uploading: Boolean,
-  gamePage: Boolean,
   onDismissRequest: () -> Unit,
   onChoose: (GameMenuChoice) -> Unit,
 ) {
   Dialog(onDismissRequest, title = game.title) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-      for (choice in gameMenu(game, status, uploading, gamePage)) {
+      for (choice in gameMenu(game, status, uploading)) {
         ListRow("menu:${choice.key}", choice.label, onConfirm = { onChoose(choice) })
       }
     }

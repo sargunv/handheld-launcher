@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -428,7 +426,7 @@ private fun BoxScope.QuickMenuContent(state: QuickMenuState, manual: GameManual?
 private fun Menu(state: QuickMenuState, manual: GameManual?) {
   // The menu leaves while the overwrite question shows, so it comes back on the entry it left.
   SideMenu(onDismissRequest = state::back, title = state.title, initialFocus = state.entry) {
-    Column(Modifier.verticalScroll(rememberScrollState())) {
+    Column {
       when (val action = state.picking) {
         null if state.showsAchievements ->
           FocusScope(Modifier.testTag("quick:achievementList")) {

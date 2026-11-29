@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
@@ -107,10 +108,19 @@ internal constructor(
 internal data class ShadowLayer(val blur: Int, val spread: Int, val y: Int, val color: Color) {
   val offset: DpOffset
     get() = DpOffset(0.dp, y.dp)
+
+  /** How far past the item's bottom edge this layer shows. */
+  val reach: Dp
+    get() = (y + spread + blur).dp
 }
 
 /** The shadow under a lifted item: a soft far one and a tight near one. */
-@Immutable internal data class LiftShadow(val far: ShadowLayer, val near: ShadowLayer)
+@Immutable
+internal data class LiftShadow(val far: ShadowLayer, val near: ShadowLayer) {
+  /** How far past the item the shadow shows, which a container's edge mustn't cut off. */
+  val reach: Dp
+    get() = maxOf(far.reach, near.reach)
+}
 
 /** How strongly the backdrop's tint and textures show in a theme. */
 @Immutable

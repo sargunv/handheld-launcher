@@ -1,9 +1,9 @@
 package dev.sargunv.handheld.ui.design
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -12,8 +12,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -97,8 +109,10 @@ fun NeighborHeader(
 }
 
 /**
- * A page's tabs, which L and R switch, with the buttons at either end. The [selected] tab is in ink
- * and underlined. A tap on a tab selects it.
+ * A page's tabs, which L and R switch, with the buttons at either end. Every label is the same size
+ * and weight, so no tab moves as the selection does: the [selected] one is in ink, with a mark
+ * under it, and the rest are quiet. On a switch the labels cross-fade and the mark slides to the
+ * new tab. A tap on a tab selects it.
  *
  * @param tabModifier applies to each tab by its index, such as a test tag.
  */
@@ -110,33 +124,51 @@ fun Tabs(
   modifier: Modifier = Modifier,
   tabModifier: (Int) -> Modifier = { Modifier },
 ) {
+  val colors = Design.colors
+  // Where each tab sits in the row, for the mark to slide between.
+  val tabBounds = remember { mutableStateMapOf<Int, Rect>() }
+  val markX = remember { Animatable(Float.NaN) }
+  val target = tabBounds[selected]?.center?.x
+  LaunchedEffect(target) {
+    if (target == null) return@LaunchedEffect
+    // The mark starts under the selected tab, and slides only when the selection moves.
+    if (markX.value.isNaN()) markX.snapTo(target) else markX.animateTo(target, switchSpec())
+  }
   HeaderRow(modifier) {
     Row(
+      Modifier.drawBehind {
+        val tab = tabBounds[selected] ?: return@drawBehind
+        val x = markX.value.takeUnless { it.isNaN() } ?: tab.center.x
+        val width = Space.xl.toPx()
+        val height = MarkHeight.toPx()
+        drawRoundRect(
+          colors.ink,
+          topLeft = Offset(x - width / 2, tab.bottom - height),
+          size = Size(width, height),
+          cornerRadius = CornerRadius(height / 2),
+        )
+      },
       horizontalArrangement = Arrangement.spacedBy(Space.xl),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       ShelfGlyph(Action.PreviousShelf)
       tabs.forEachIndexed { index, tab ->
         val isSelected = index == selected
-        Column(
+        val emphasis by animateFloatAsState(if (isSelected) 1f else 0f, switchSpec())
+        Box(
           tabModifier(index)
+            .onPlaced { tabBounds[index] = it.boundsInParent() }
             .semantics { this.selected = isSelected }
-            .touchOnly(Role.Tab) { onSelect(index) },
-          horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.spacedBy(Space.xs),
+            .touchOnly(Role.Tab) { onSelect(index) }
+            // Room under the label for the mark.
+            .padding(bottom = Space.xs + MarkHeight),
+          contentAlignment = Alignment.Center,
         ) {
           Text(
             tab,
-            role = if (isSelected) TextRole.PageTitle else TextRole.ItemTitle,
-            color = if (isSelected) Design.colors.ink else Design.colors.quiet,
+            role = TextRole.Tab,
+            color = lerp(colors.quiet, colors.ink, emphasis),
             maxLines = 1,
-          )
-          Box(
-            Modifier.height(2.dp)
-              .width(Space.xl)
-              .then(
-                if (isSelected) Modifier.background(Design.colors.ink, Shapes.pill) else Modifier,
-              ),
           )
         }
       }
@@ -144,6 +176,9 @@ fun Tabs(
     }
   }
 }
+
+/** The height of the mark under the selected tab. */
+private val MarkHeight = 2.dp
 
 @Composable
 private fun HeaderRow(modifier: Modifier, content: @Composable RowScope.() -> Unit) {

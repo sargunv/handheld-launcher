@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -217,6 +218,20 @@ class LibraryTest {
     assertEquals(GridView(sort = LibrarySort.RecentlyAdded), views[LibraryGrid.OfPlatform(1)])
     press(Key.ButtonL1)
     assertFocused("game:2")
+  }
+
+  @Test
+  fun theTabsStayPutAsTheSelectionMoves() = runComposeUiTest {
+    openLibrary()
+    val tabs = LibraryTab.entries.map { "library:tab:${it.name}" }
+    fun bounds() = tabs.map { onNodeWithTag(it).getBoundsInRoot() }
+    val onPlatforms = bounds()
+    press(Key.ButtonR1)
+    onNodeWithTag("library:tab:Collections").assertIsSelected()
+    assertEquals(onPlatforms, bounds())
+    press(listOf(Key.ButtonL1, Key.ButtonL1))
+    onNodeWithTag("library:tab:OnDevice").assertIsSelected()
+    assertEquals(onPlatforms, bounds())
   }
 
   @Test

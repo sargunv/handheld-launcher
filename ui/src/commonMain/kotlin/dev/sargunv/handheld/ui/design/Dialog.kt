@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalContext
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,9 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.focus.FocusScopes
 import dev.sargunv.handheld.ui.input.Action
+import dev.sargunv.handheld.ui.input.Direction
+import dev.sargunv.handheld.ui.input.focusDirection
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.navigation.BackHandler
 
@@ -52,8 +55,10 @@ import dev.sargunv.handheld.ui.navigation.BackHandler
  *
  * While open it holds focus: directions can't leave it, the content behind it can't be tapped or
  * act on the actions the dialog doesn't handle, and [Action.Back], the system back gesture or a tap
- * outside the panel calls [onDismissRequest]. When it closes, the screen's [FocusScope] puts focus
- * back where it was. [FocusScopes.closeDialogs] closes it too.
+ * outside the panel calls [onDismissRequest]. Up and Down wrap around, as in every menu: Down on
+ * the bottom item goes to the top one in the same column, and Up on the top one to the bottom. When
+ * it closes, the screen's [FocusScope] puts focus back where it was. [FocusScopes.closeDialogs]
+ * closes it too.
  *
  * @param title heads the panel, when given.
  * @param initialFocus the key of the item to focus first; the first item by default.
@@ -79,13 +84,12 @@ fun Dialog(
   ) {
     // Content taller than the screen scrolls, and focus moving through it brings each item into
     // view. The title stays.
-    val scroll = Modifier.verticalScroll(rememberScrollState())
     if (title == null) {
-      Box(scroll, content = content)
+      LiftingScroll(content = content)
     } else {
       Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
         DialogTitle(title)
-        Box(Modifier.weight(1f, fill = false).then(scroll), content = content)
+        LiftingScroll(Modifier.weight(1f, fill = false), content = content)
       }
     }
   }
@@ -93,7 +97,8 @@ fun Dialog(
 
 /**
  * The main menu's look: a panel along the screen's start edge, the full height, headed by [title].
- * It behaves as a [Dialog], and shows over the whole screen as one does.
+ * It behaves as a [Dialog], and shows over the whole screen as one does. Content taller than the
+ * panel scrolls under the title.
  */
 @Composable
 fun SideMenu(
@@ -116,7 +121,7 @@ fun SideMenu(
         Modifier.padding(start = 16.dp, top = Space.s, bottom = Space.m).semantics { heading() },
         role = TextRole.ShelfTitle,
       )
-      content()
+      LiftingScroll(Modifier.weight(1f, fill = false)) { content() }
     }
   }
 }
@@ -218,6 +223,7 @@ private fun DialogFrame(
   content: @Composable BoxScope.() -> Unit,
 ) = OverScreen {
   val dismiss by rememberUpdatedState(onDismissRequest)
+  val focusManager = LocalFocusManager.current
   val colors = Design.colors
   Box(
     Modifier.fillMaxSize().background(colors.atmosphere.scrim).pointerInput(Unit) {
@@ -242,9 +248,17 @@ private fun DialogFrame(
             .pointerInput(Unit) { detectTapGestures {} }
             .focusProperties { onExit = { cancelFocusChange() } }
             .onAction { action ->
-              // The screen behind doesn't act while the dialog is open. Back goes on to close it,
-              // and directions to move focus within it.
-              action != Action.Back && action.direction == null
+              when (val direction = action.direction) {
+                Direction.Up,
+                Direction.Down -> {
+                  focusManager.moveFocusWrapping(direction.focusDirection)
+                  true
+                }
+                // The screen behind doesn't act while the dialog is open. Back goes on to close
+                // it, and Left and Right to move focus within it.
+                null -> action != Action.Back
+                else -> false
+              }
             },
         initialFocus = initialFocus,
         dismiss = { dismiss() },
@@ -253,4 +267,16 @@ private fun DialogFrame(
       }
     }
   }
+}
+
+/**
+ * Moves focus toward [direction], or when nothing is that way, as at a menu's end, wraps around:
+ * back the other way as far as focus goes, so it lands on the far end of the column it's in. In a
+ * single row, such as a dialog's buttons, nothing is either way, and focus stays.
+ */
+private fun FocusManager.moveFocusWrapping(direction: FocusDirection) {
+  if (moveFocus(direction)) return
+  val back = if (direction == FocusDirection.Down) FocusDirection.Up else FocusDirection.Down
+  // Each move goes strictly further that way, so this stops at the far end.
+  @Suppress("ControlFlowWithEmptyBody") while (moveFocus(back)) {}
 }

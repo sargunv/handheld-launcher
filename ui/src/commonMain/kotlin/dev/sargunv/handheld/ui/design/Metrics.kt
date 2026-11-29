@@ -60,9 +60,6 @@ class DesignMetrics internal constructor(val width: Dp, val height: Dp) {
   /** A cover on a shelf. */
   val shelfCoverHeight: Dp = 132.dp * coverScale
 
-  /** The first, larger cover of a shelf, such as the game being played. */
-  val heroCoverHeight: Dp = 186.dp * coverScale
-
   /** A cover in a grid. */
   val gridCoverHeight: Dp = 140.dp * coverScale
 
