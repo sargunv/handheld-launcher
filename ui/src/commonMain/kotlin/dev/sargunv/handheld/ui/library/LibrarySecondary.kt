@@ -4,8 +4,9 @@ import androidx.compose.runtime.Composable
 import dev.sargunv.handheld.ui.design.PlatformTone
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.Focused
-import dev.sargunv.handheld.ui.places.GameDescription
-import dev.sargunv.handheld.ui.places.ShelfDescription
+import dev.sargunv.handheld.ui.places.FocusedCollection
+import dev.sargunv.handheld.ui.places.FocusedGame
+import dev.sargunv.handheld.ui.places.FocusedPlatform
 
 /**
  * Library's lower screen: it describes the focused game, or on a tab of platforms or collections
@@ -19,11 +20,10 @@ internal fun LibrarySecondary(state: AppState) {
   val game = (state.focused as? Focused.OnGame)?.game
   val summary = view.shelfSummary?.takeIf { view.source == null || view.openedFrom != null }
   PlatformTone((summary?.shelf as? LibraryShelf.OfPlatform)?.platform?.slug)
+  val shelf = summary?.shelf
   when {
-    view.source != null && game != null -> GameDescription(state, game)
-    summary != null -> {
-      val about = (summary.shelf as? LibraryShelf.OfCollection)?.collection?.description
-      ShelfDescription(summary.shelf.title, summary.games, summary.onDevice, about)
-    }
+    view.source != null && game != null -> FocusedGame(state, game)
+    shelf is LibraryShelf.OfPlatform -> FocusedPlatform(state, shelf.platform)
+    shelf is LibraryShelf.OfCollection -> FocusedCollection(state, shelf.collection)
   }
 }
