@@ -29,8 +29,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 /**
  * The lower screen frame by frame, as focus moves and as Back returns to a screen: each frame shows
@@ -118,13 +116,13 @@ class LowerScreenFramesTest {
       onRoot().performKeyInput { keyDown(key) }
       onRoot().performKeyInput { keyUp(key) }
       val shown = mutableListOf<List<String>>()
-      val start = TimeSource.Monotonic.markNow()
       while (true) {
         mainClock.advanceTimeByFrame()
         shown += lowerScreen()
         // Well past the focus's rest of 120 ms, which the settled page comes after.
         if (shown.size > RestFrames && done(shown.last())) return shown
-        if (start.elapsedNow() > 10.seconds) {
+        // A cap in the test's own time, not the machine's, so a slow machine waits as long.
+        if (shown.size > MaxFrames) {
           fail(
             "The lower screen didn't settle after $key; it shows:\n${shown.last().joinToString("\n")}",
           )
@@ -140,14 +138,14 @@ class LowerScreenFramesTest {
     var last = lowerScreen()
     // The page settles once nothing changes for a while: no rest left, no read to land.
     var still = 0
-    val start = TimeSource.Monotonic.markNow()
+    var steps = 0
     while (still < 10) {
       mainClock.advanceTimeBy(FrameMillis * RestFrames)
       waitForIdle()
       val now = lowerScreen()
       if (now == last) still++ else still = 0
       last = now
-      check(start.elapsedNow() < 10.seconds) { "The lower screen didn't settle" }
+      check(++steps < MaxFrames / RestFrames) { "The lower screen didn't settle" }
     }
     check(last.isNotEmpty()) { "The lower screen is blank" }
     return last
@@ -196,5 +194,8 @@ class LowerScreenFramesTest {
 
     /** Frames enough for the focus's rest to pass. */
     const val RestFrames = 12
+
+    /** How many frames, about ten seconds of the test's clock, before a page counts as stuck. */
+    const val MaxFrames = 600
   }
 }
