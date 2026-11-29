@@ -16,6 +16,7 @@ import io.ktor.utils.io.ByteReadChannel
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.random.Random
@@ -34,7 +35,7 @@ class InstalledCoresTest {
   private val gambatte = LibretroCores.byLibrary("gambatte_libretro")!!
   private val mupen = LibretroCores.byLibrary("mupen64plus_next_libretro")!!
   private val azahar = LibretroCores.byLibrary("azahar_libretro")!!
-  private val requests = mutableListOf<HttpRequestData>()
+  private val requests = CopyOnWriteArrayList<HttpRequestData>()
 
   @AfterTest fun cleanUp() = check(dir.deleteRecursively())
 

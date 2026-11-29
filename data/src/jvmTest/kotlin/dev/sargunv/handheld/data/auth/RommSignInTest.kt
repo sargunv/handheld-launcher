@@ -21,6 +21,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLProtocol
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -35,7 +36,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 class RommSignInTest {
   private val store = SecretStore(Vault.InMemory<RommCredentials>())
-  private val requests = mutableListOf<HttpRequestData>()
+  private val requests = CopyOnWriteArrayList<HttpRequestData>()
   private var polls = 0
 
   private val signIn =
