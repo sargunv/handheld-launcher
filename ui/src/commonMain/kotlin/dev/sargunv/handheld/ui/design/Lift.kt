@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 
-/** How a focused item shows its focus: it rises toward the viewer, under a soft spotlight. */
+/** How a focused item shows its focus: it rises toward the viewer. */
 enum class Lift {
   /** It doesn't move; something inside it lifts instead, such as a tile's cover. */
   None,
@@ -34,7 +34,7 @@ enum class Lift {
 
 /**
  * Lifts this element while [focused]: it rises with the lift shadow in [shape], easing there and
- * back, and puts the backdrop's spotlight behind it.
+ * back, and notes it as the item a screen it opens grows from.
  */
 @Composable
 fun Modifier.lift(focused: Boolean, lift: Lift, shape: Shape = Shapes.control): Modifier {
@@ -52,7 +52,7 @@ fun Modifier.lift(focused: Boolean, lift: Lift, shape: Shape = Shapes.control): 
       Lift.Button -> 4.dp to 0.04f
       else -> 2.dp to 0f
     }
-  return this.spotlight(focused)
+  return this.markFocused(focused)
     .graphicsLayer {
       val p = progress.value
       translationY = -rise.toPx() * p
@@ -88,15 +88,13 @@ internal fun Modifier.liftShadow(
     }
   }
 
-/** Puts the backdrop's spotlight behind this element while [focused]. */
+/** Notes this element as the focused one while [focused], for [Stage.focusOrigin]. */
 @Composable
-fun Modifier.spotlight(focused: Boolean): Modifier {
-  val lights = LocalLights.current ?: return this
+fun Modifier.markFocused(focused: Boolean): Modifier {
+  val stage = LocalStage.current ?: return this
   val owner = remember { Any() }
-  DisposableEffect(lights, owner, focused) {
-    onDispose { lights.spotOff(owner) }
-  }
-  return if (focused) onGloballyPositioned { lights.spotOn(owner, it) } else this
+  DisposableEffect(stage, owner, focused) { onDispose { stage.unfocused(owner) } }
+  return if (focused) onGloballyPositioned { stage.focused(owner, it) } else this
 }
 
 private const val LiftMillis = 160

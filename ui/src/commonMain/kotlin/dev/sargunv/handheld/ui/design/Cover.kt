@@ -412,7 +412,7 @@ fun CoverTile(
 ) {
   val interactions = remember { MutableInteractionSource() }
   val focused by interactions.collectIsFocusedAsState()
-  val lights = LocalLights.current
+  val stage = LocalStage.current
   val metrics = Design.metrics
   Layout(
     content = {
@@ -442,7 +442,7 @@ fun CoverTile(
       if (label != null) {
         // Shift a label that would run off the screen's end back onto it.
         var x = coverX
-        val root = lights?.root
+        val root = stage?.root
         val here = coordinates
         if (root != null && here != null && root.isAttached && here.isAttached) {
           val left = root.localPositionOf(here, Offset.Zero).x + x

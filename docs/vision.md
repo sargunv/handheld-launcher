@@ -78,11 +78,10 @@ only strong color, and each cover keeps its box's true shape. A game without art
 gets a cover made for it, in its platform's tone, never a blank tile. Around the
 covers, the interface is quiet: typography, warm neutral tones behind a faint
 dot grille, like a speaker's, and generous space. Each platform's pages take a
-faint light in that console's hardware tone, so you know where you are without
-reading a label. Focus feels physical: the item lifts under a soft spotlight,
-with no glowing outline. The lights move only when focus or the platform
-changes; an idle screen is still. Motion is brief and shows where you went, such
-as a screen arriving from the item that opened it. The one big moment is a game
+faint tint of that console's hardware tone, so you know where you are without
+reading a label. Focus feels physical: the item lifts, with no glowing outline.
+An idle screen is still. Motion is brief and shows where you went, such as a
+screen arriving from the item that opened it. The one big moment is a game
 starting. It follows light and dark from the system.
 
 Avoid the defaults: neon accents on black, frosted glass, Material components,

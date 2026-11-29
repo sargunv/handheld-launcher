@@ -12,7 +12,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import dev.sargunv.handheld.ui.design.LocalLights
+import dev.sargunv.handheld.ui.design.LocalStage
 import dev.sargunv.handheld.ui.design.closeScreen
 import dev.sargunv.handheld.ui.design.openScreen
 import dev.sargunv.handheld.ui.focus.FocusScope
@@ -62,7 +62,7 @@ fun <T : Any> NavigationHost(
   modifier: Modifier = Modifier,
   entryProvider: (T) -> NavEntry<T>,
 ) {
-  val lights = LocalLights.current
+  val stage = LocalStage.current
   val focusScopeDecorator = remember {
     NavEntryDecorator<T> { entry -> FocusScope(Modifier.fillMaxSize()) { entry.Content() } }
   }
@@ -78,7 +78,7 @@ fun <T : Any> NavigationHost(
     onBack = { navigator.back() },
     entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), focusScopeDecorator),
     // The focused item is still the one that opened the screen when its transition starts.
-    transitionSpec = { openScreen(lights?.focusOrigin ?: TransformOrigin.Center) },
+    transitionSpec = { openScreen(stage?.focusOrigin ?: TransformOrigin.Center) },
     popTransitionSpec = { closeScreen() },
     predictivePopTransitionSpec = { closeScreen() },
     entryProvider = entryProvider,

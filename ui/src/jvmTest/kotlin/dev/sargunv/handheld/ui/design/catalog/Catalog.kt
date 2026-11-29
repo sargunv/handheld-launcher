@@ -78,7 +78,7 @@ private fun CatalogScreen(
 
 /**
  * Renders [content] at [width] by [height] dp to [file]. It runs the scene for a while, so focus
- * lands, covers load and the lights settle before the picture.
+ * lands, covers load and the tint settles before the picture.
  */
 private fun render(file: File, width: Int, height: Int, content: @Composable () -> Unit) {
   val scene =

@@ -2,22 +2,15 @@ package dev.sargunv.handheld.ui.design
 
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -52,55 +45,48 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * The backdrop's two lights: the platform light from the top-left, in the tone of the platform the
- * screen shows, and the spotlight behind the focused item. Each eases to its new place or color
- * when focus or the platform changes, and is still otherwise.
+ * What a [DesignScreen] knows about the screen it draws: the platform whose pages it shows, which
+ * tints the ground, and where the focused item is, so a screen it opens can grow from it.
  */
 @Stable
-class Lights internal constructor() {
+class Stage internal constructor() {
   internal var root: LayoutCoordinates? = null
 
-  // The screens that set a tone, newest last; the newest one shows. A screen leaving during a
+  // The screens that set a platform, newest last; the newest one shows. A screen leaving during a
   // transition then doesn't take the tone of the one arriving.
-  private val tones = mutableStateListOf<Pair<Any, ScreenTone>>()
+  private val platforms = mutableStateListOf<Pair<Any, PlatformSlug?>>()
 
-  /** The platform the screen shows, and whether it tints the ground. */
-  internal val tone: ScreenTone
-    get() = tones.lastOrNull()?.second ?: ScreenTone(null, false)
+  /** The platform whose pages the screen shows, or null. */
+  internal val platform: PlatformSlug?
+    get() = platforms.lastOrNull()?.second
 
-  internal fun claim(owner: Any, tone: ScreenTone) {
-    val index = tones.indexOfFirst { it.first === owner }
-    if (index < 0) tones.add(owner to tone)
-    else if (tones[index].second != tone) tones[index] = owner to tone
+  internal fun claim(owner: Any, platform: PlatformSlug?) {
+    val index = platforms.indexOfFirst { it.first === owner }
+    if (index < 0) platforms.add(owner to platform)
+    else if (platforms[index].second != platform) platforms[index] = owner to platform
   }
 
   internal fun release(owner: Any) {
-    tones.removeAll { it.first === owner }
+    platforms.removeAll { it.first === owner }
   }
 
-  private var spotOwner: Any? = null
+  private var focusOwner: Any? = null
 
-  /** The center of the focused item, or of the last one, in the screen's pixels. */
-  internal var spotCenter: Offset by mutableStateOf(Offset.Unspecified)
-    private set
+  // Not snapshot state: only a transition starting reads it, and nothing redraws when it moves.
+  private var focusCenter: Offset = Offset.Unspecified
 
-  /** Whether an item has focus, so the spotlight shows. */
-  internal var spotShown: Boolean by mutableStateOf(false)
-    private set
-
-  /** Puts the spotlight behind [item], which [owner] holds until it calls [spotOff]. */
-  internal fun spotOn(owner: Any, item: LayoutCoordinates) {
+  /** Notes [item] as the focused one, which [owner] holds until it calls [unfocused]. */
+  internal fun focused(owner: Any, item: LayoutCoordinates) {
     val root = root?.takeIf { it.isAttached } ?: return
     if (!item.isAttached) return
-    spotOwner = owner
-    spotCenter = root.localPositionOf(item, item.size.center.toOffset())
-    spotShown = true
+    focusOwner = owner
+    focusCenter = root.localPositionOf(item, item.size.center.toOffset())
   }
 
-  internal fun spotOff(owner: Any) {
-    if (spotOwner !== owner) return
-    spotOwner = null
-    spotShown = false
+  internal fun unfocused(owner: Any) {
+    if (focusOwner !== owner) return
+    focusOwner = null
+    focusCenter = Offset.Unspecified
   }
 
   /**
@@ -110,87 +96,66 @@ class Lights internal constructor() {
   val focusOrigin: TransformOrigin
     get() {
       val size = root?.takeIf { it.isAttached }?.size ?: return TransformOrigin.Center
-      if (!spotShown || !spotCenter.isSpecified || size.width == 0 || size.height == 0) {
+      if (!focusCenter.isSpecified || size.width == 0 || size.height == 0) {
         return TransformOrigin.Center
       }
-      return TransformOrigin(spotCenter.x / size.width, spotCenter.y / size.height)
+      return TransformOrigin(focusCenter.x / size.width, focusCenter.y / size.height)
     }
 }
 
-/** The lights of the [DesignScreen] being drawn, or null outside one. */
-val LocalLights = staticCompositionLocalOf<Lights?> { null }
-
-/** A screen's platform, and whether its whole ground takes the platform's tone. */
-@Immutable internal data class ScreenTone(val platform: PlatformSlug?, val tinted: Boolean)
+/** The stage of the [DesignScreen] being drawn, or null outside one. */
+val LocalStage = staticCompositionLocalOf<Stage?> { null }
 
 /**
- * Lights the screen in [platform]'s tone while this is composed, or in a neutral light for null.
- * The newest screen to call it wins, so a screen can follow its focused item's platform too.
- *
- * @param tinted tints the whole ground too, for the pages of one platform, such as its games.
+ * Tints the screen's ground in [platform]'s tone while this is composed, for the pages of one
+ * platform, such as its games. The newest screen to call it wins.
  */
 @Composable
-fun PlatformLight(platform: PlatformSlug?, tinted: Boolean = false) {
-  val lights = LocalLights.current ?: return
+fun PlatformTone(platform: PlatformSlug?) {
+  val stage = LocalStage.current ?: return
   val owner = remember { Any() }
-  SideEffect { lights.claim(owner, ScreenTone(platform, tinted && platform != null)) }
-  DisposableEffect(lights, owner) { onDispose { lights.release(owner) } }
+  SideEffect { stage.claim(owner, platform) }
+  DisposableEffect(stage, owner) { onDispose { stage.release(owner) } }
 }
 
 /**
- * The ground behind a screen: its color, tinted on a platform's pages, a vignette, the platform
- * light, the spotlight behind the focused item, and over it all a faint dot grille, like a
- * speaker's.
+ * The ground behind a screen: its color, tinted on a platform's pages, a vignette, and over it a
+ * faint dot grille, like a speaker's. It redraws only while the tint changes.
  */
 @Composable
-internal fun Backdrop(lights: Lights, colors: DesignColors, modifier: Modifier = Modifier) {
+internal fun Backdrop(stage: Stage, colors: DesignColors, modifier: Modifier = Modifier) {
   val atmosphere = colors.atmosphere
   val tone = remember { Animatable(PlatformLook.Neutral.tone) }
   val tint = remember { Animatable(0f) }
-  val spot = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
-  val spotAlpha = remember { Animatable(0f) }
 
   // The platform the screen opens on shows at once; later ones ease in.
-  LaunchedEffect(lights) {
+  LaunchedEffect(stage) {
     var first = true
-    snapshotFlow { lights.tone }
-      .collectLatest { (platform, tinted) ->
-        val toned = if (tinted) 1f else 0f
+    snapshotFlow { stage.platform }
+      .collectLatest { platform ->
+        val toned = if (platform != null) 1f else 0f
         if (first) {
           first = false
-          tone.snapTo(PlatformLook.of(platform).tone)
+          if (platform != null) tone.snapTo(PlatformLook.of(platform).tone)
           tint.snapTo(toned)
           return@collectLatest
         }
         coroutineScope {
-          launch { tone.animateTo(PlatformLook.of(platform).tone, tween(ToneMillis)) }
-          launch { tint.animateTo(toned, tween(ToneMillis)) }
+          // From neutral, the new tone fades in; between platforms, it eases across. Fading out
+          // keeps the old tone.
+          if (platform != null) {
+            val next = PlatformLook.of(platform).tone
+            if (tint.value == 0f) tone.snapTo(next)
+            else launch { tone.animateTo(next, tween(ToneMillis)) }
+          }
+          tint.animateTo(toned, tween(ToneMillis))
         }
       }
-  }
-  LaunchedEffect(lights) {
-    var placed = false
-    snapshotFlow { lights.spotCenter }
-      .collectLatest { center ->
-        if (!center.isSpecified) return@collectLatest
-        if (!placed) {
-          placed = true
-          spot.snapTo(center)
-        } else {
-          // A spring, so following a scrolling item keeps its momentum.
-          spot.animateTo(center, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
-        }
-      }
-  }
-  LaunchedEffect(lights) {
-    snapshotFlow { lights.spotShown }
-      .collectLatest { spotAlpha.animateTo(if (it) 1f else 0f, tween(SpotFadeMillis)) }
   }
 
   Box(
     modifier.drawWithCache {
       val grille = grilleBrush(this, atmosphere.grille)
-      val spotRadius = Size(260.dp.toPx(), 220.dp.toPx())
       onDrawBehind {
         val w = size.width
         val h = size.height
@@ -201,17 +166,6 @@ internal fun Backdrop(lights: Lights, colors: DesignColors, modifier: Modifier =
           0.55f to Color.Black.copy(alpha = 0f),
           1f to Color.Black.copy(alpha = atmosphere.vignette),
         )
-        val light = lerp(colors.ground, tone.value, atmosphere.lightMix)
-        ellipse(
-          Offset(w * 0.12f, h * -0.1f),
-          Size(w * 0.9f, h * 1.2f),
-          0f to light,
-          0.62f to light.copy(alpha = 0f),
-        )
-        if (spotAlpha.value > 0f) {
-          val color = atmosphere.spot.copy(alpha = atmosphere.spot.alpha * spotAlpha.value)
-          ellipse(spot.value, spotRadius, 0f to color, 0.7f to color.copy(alpha = 0f))
-        }
         drawRect(grille)
       }
     },
@@ -219,7 +173,6 @@ internal fun Backdrop(lights: Lights, colors: DesignColors, modifier: Modifier =
 }
 
 private const val ToneMillis = 600
-private const val SpotFadeMillis = 220
 
 /** Fills the screen with an elliptical radial gradient at [center] with the given [radii]. */
 private fun DrawScope.ellipse(center: Offset, radii: Size, vararg stops: Pair<Float, Color>) {

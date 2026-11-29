@@ -70,10 +70,8 @@ internal constructor(
         atmosphere =
           Atmosphere(
             toneTint = 0.09f,
-            lightMix = 0.30f,
             grille = Color(0xFFFFF4E4).copy(alpha = 0.08f),
             vignette = 0.35f,
-            spot = Color(0xFFFFF6E8).copy(alpha = 0.13f),
             scrim = Color.Black.copy(alpha = 0.55f),
           ),
       )
@@ -96,10 +94,8 @@ internal constructor(
         atmosphere =
           Atmosphere(
             toneTint = 0.11f,
-            lightMix = 0.34f,
             grille = Color(0xFF281E14).copy(alpha = 0.09f),
             vignette = 0.10f,
-            spot = Color(0xFFFFF6E8).copy(alpha = 0.75f),
             scrim = Color(0xFF2A241E).copy(alpha = 0.35f),
           ),
       )
@@ -116,19 +112,15 @@ internal data class ShadowLayer(val blur: Int, val spread: Int, val y: Int, val 
 /** The shadow under a lifted item: a soft far one and a tight near one. */
 @Immutable internal data class LiftShadow(val far: ShadowLayer, val near: ShadowLayer)
 
-/** How strongly the backdrop's lights and textures show in a theme. */
+/** How strongly the backdrop's tint and textures show in a theme. */
 @Immutable
 internal data class Atmosphere(
   /** How far a platform's pages tint the ground toward its tone. */
   val toneTint: Float,
-  /** How far the platform light from the top-left mixes the ground toward the tone. */
-  val lightMix: Float,
   /** The grille's dots. */
   val grille: Color,
   /** The black at the vignette's edge. */
   val vignette: Float,
-  /** The pool of light behind the focused item. */
-  val spot: Color,
   /** What covers the screen behind a dialog. */
   val scrim: Color,
 )

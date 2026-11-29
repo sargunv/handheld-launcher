@@ -33,8 +33,8 @@ import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PageHeader
-import dev.sargunv.handheld.ui.design.PlatformLight
 import dev.sargunv.handheld.ui.design.PlatformTile
+import dev.sargunv.handheld.ui.design.PlatformTone
 import dev.sargunv.handheld.ui.design.SettingRow
 import dev.sargunv.handheld.ui.design.Shelf
 import dev.sargunv.handheld.ui.design.ShelfRow
@@ -152,7 +152,6 @@ private val HomeHints = listOf(Hint(Action.Confirm, "Play"), Hint(Action.Menu, "
 
 @Composable
 private fun HomeSample() {
-  PlatformLight(PlatformSlug("ps2"))
   val metrics = Design.metrics
   Column(Modifier.fillMaxSize()) {
     PageHeader("Home", status = "Syncing")
@@ -218,7 +217,7 @@ private val GridGames: List<Pair<FakeGame, CoverMark?>> =
 
 @Composable
 private fun GridSample() {
-  PlatformLight(PlatformSlug("ngc"), tinted = true)
+  PlatformTone(PlatformSlug("ngc"))
   val metrics = Design.metrics
   Column(Modifier.fillMaxSize()) {
     NeighborHeader(PS2, NGC, "Game Boy Advance", status = "73 games · 18 on this device")
@@ -246,7 +245,7 @@ private const val Summary =
 
 @Composable
 private fun GameSample() {
-  PlatformLight(PlatformSlug("ngc"), tinted = true)
+  PlatformTone(PlatformSlug("ngc"))
   val metrics = Design.metrics
   val game = BeyondGoodAndEvil.copy(cover = null)
   Column(Modifier.fillMaxSize()) {
