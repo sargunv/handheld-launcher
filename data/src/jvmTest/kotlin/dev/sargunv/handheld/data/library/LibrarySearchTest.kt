@@ -60,9 +60,10 @@ class LibrarySearchTest {
     val localGames = MutableStateFlow(listOf(local("/roms/gba/Metroid Homebrew.gba")))
     val search = LibrarySearch(cache, localGames)
 
+    // The server's games show at once, and local games join once the device's scan knows them.
     assertEquals(
       listOf("Metroid", "Metroid Fusion", "Metroid Homebrew", "Super Metroid"),
-      search.results("metroid").first().map { it.title },
+      search.results("metroid").first { games -> games.any { it is LocalGame } }.map { it.title },
     )
     assertEquals(emptyList(), search.results(flowOf("")).first())
     assertEquals(emptyList(), search.results("zelda").first())

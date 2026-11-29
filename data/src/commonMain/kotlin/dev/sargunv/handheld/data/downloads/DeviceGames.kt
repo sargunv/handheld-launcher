@@ -69,14 +69,26 @@ sealed interface Removal {
  * @param storage lists the mounted storage targets, the device's own first. Finding games looks on
  *   all of them.
  * @param scope runs the scans and the removals, for as long as it's active.
- * @param contentCacheFile keeps what the scan for games by content read from each file.
+ * @param scanner finds games by content and checks a match before a removal.
+ * @param scanByContent runs [scanner]'s scan, or for a test, a scan it holds back.
  */
-class DeviceGames(
+class DeviceGames
+internal constructor(
   private val library: LibraryCache,
   private val storage: () -> List<StorageTarget>,
   private val scope: CoroutineScope,
-  contentCacheFile: File,
+  private val scanner: ContentScanner,
+  private val scanByContent: suspend (List<StorageTarget>, List<Platform>, List<Rom>) -> LocalScan =
+    scanner::scan,
 ) {
+  /** @param contentCacheFile keeps what the scan for games by content read from each file. */
+  constructor(
+    library: LibraryCache,
+    storage: () -> List<StorageTarget>,
+    scope: CoroutineScope,
+    contentCacheFile: File,
+  ) : this(library, storage, scope, ContentScanner(contentCacheFile))
+
   /**
    * A listing of the platforms' folders: where each of the library's games on the device is, by ROM
    * id, with the latest scan by content, null until the first one finishes.
@@ -93,11 +105,13 @@ class DeviceGames(
       }
   }
 
-  private val scanner = ContentScanner(contentCacheFile)
   private val listing = MutableStateFlow<Listing?>(null)
 
   /** Held while a listing is made and shown, so the one made last shows last. */
   private val listingLock = Mutex()
+
+  /** How many listings by name have shown, under [listingLock]. */
+  private var listings = 0L
 
   private val rescans =
     MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -113,8 +127,8 @@ class DeviceGames(
         // A newer change cancels the scan under way, which keeps what it read so far.
         .collectLatest { (platforms, roms) ->
           // The games by name show at once, before the slower scan by content.
-          show(platforms, roms)
-          show(platforms, roms, scanner.scan(storage(), platforms, roms))
+          val listed = show(platforms, roms)
+          show(platforms, roms, scanByContent(storage(), platforms, roms), listed)
         }
     }
   }
@@ -136,6 +150,7 @@ class DeviceGames(
    */
   suspend fun rescan() {
     withContext(Dispatchers.IO) { show(library.platforms().first(), library.allRoms().first()) }
+    // Asked for after the listing, so a scan begun after it follows: the scan under way won't show.
     rescans.tryEmit(Unit)
   }
 
@@ -284,12 +299,31 @@ class DeviceGames(
   private fun matchedFile(romId: Long, scan: LocalScan? = listing.value?.scan): File? =
     scan?.matched?.get(romId)?.let(::File)?.takeIf { it.isFile }
 
-  /** Lists the platforms' folders and shows what they hold, with [scan] or else the latest one. */
-  private suspend fun show(platforms: List<Platform>, roms: List<Rom>, scan: LocalScan? = null) =
+  /**
+   * Lists the platforms' folders and shows what they hold, with the latest scan by content. Returns
+   * which listing it is, for the scan that follows it.
+   */
+  private suspend fun show(platforms: List<Platform>, roms: List<Rom>): Long =
     listingLock.withLock {
-      val latest = scan ?: listing.value?.scan
+      val latest = listing.value?.scan
       listing.value = Listing(platforms, locateAll(platforms, roms, latest), latest)
+      ++listings
     }
+
+  /**
+   * Lists the platforms' folders again and shows what they hold with [scan], begun after the
+   * [listed]th listing, unless a newer listing has shown since. That one may have found files the
+   * scan read before they changed, and its own scan follows it, so an older scan never replaces it.
+   */
+  private suspend fun show(
+    platforms: List<Platform>,
+    roms: List<Rom>,
+    scan: LocalScan,
+    listed: Long,
+  ) = listingLock.withLock {
+    if (listed != listings) return@withLock
+    listing.value = Listing(platforms, locateAll(platforms, roms, scan), scan)
+  }
 
   /** Where each of [roms] is on the device, by id. Each platform's folder is listed once. */
   private fun locateAll(

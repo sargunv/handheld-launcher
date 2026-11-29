@@ -10,6 +10,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.parseQueryString
 import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -17,7 +18,7 @@ import kotlin.test.assertNull
 import kotlinx.coroutines.test.runTest
 
 class RetroAchievementsClientTest {
-  private val requests = mutableListOf<Pair<HttpRequestData, String>>()
+  private val requests = CopyOnWriteArrayList<Pair<HttpRequestData, String>>()
 
   private fun client(status: HttpStatusCode = HttpStatusCode.OK, body: String) =
     RetroAchievementsClient(

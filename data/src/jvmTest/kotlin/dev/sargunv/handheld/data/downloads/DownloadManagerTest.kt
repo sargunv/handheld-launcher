@@ -31,6 +31,7 @@ import io.ktor.utils.io.writeFully
 import java.io.File
 import java.security.MessageDigest
 import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.zip.CRC32
 import kotlin.io.path.createTempDirectory
 import kotlin.random.Random
@@ -67,7 +68,7 @@ class DownloadManagerTest {
   private val storage = File(dir, "storage").apply { mkdirs() }
   private val queueFile = File(dir, "downloads.json")
   private val library = LibraryCache.open(path = null)
-  private val requests = Collections.synchronizedList(mutableListOf<HttpRequestData>())
+  private val requests = CopyOnWriteArrayList<HttpRequestData>()
 
   @AfterTest
   fun cleanUp() {

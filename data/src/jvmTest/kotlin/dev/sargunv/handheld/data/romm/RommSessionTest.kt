@@ -12,7 +12,7 @@ import io.ktor.client.engine.mock.respondError
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpStatusCode
 import java.io.File
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -35,7 +35,7 @@ class RommSessionTest {
   private val library = LibraryCache.open(path = null)
   private val signedIn = RommCredentials(TEST_SERVER, "rmm_test", 1, "player")
   private val store = SecretStore(Vault.InMemory(signedIn))
-  private val requests = Collections.synchronizedList(mutableListOf<HttpRequestData>())
+  private val requests = CopyOnWriteArrayList<HttpRequestData>()
 
   /** Answers the library's sync, while it isn't [held]. */
   @Volatile private var held: CompletableDeferred<Unit>? = null

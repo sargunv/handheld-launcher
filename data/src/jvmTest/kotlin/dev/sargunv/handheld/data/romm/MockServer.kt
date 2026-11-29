@@ -10,6 +10,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import java.util.concurrent.CopyOnWriteArrayList
 
 const val TEST_SERVER = "https://romm.test"
 
@@ -19,7 +20,7 @@ class MockServer(
   token: String? = "rmm_test",
   handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
 ) {
-  val requests = mutableListOf<HttpRequestData>()
+  val requests = CopyOnWriteArrayList<HttpRequestData>()
   val client =
     RommClient(
       baseUrl,
