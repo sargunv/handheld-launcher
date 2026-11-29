@@ -17,7 +17,9 @@ import dev.sargunv.handheld.data.settings.LibrarySort
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Rom
+import dev.sargunv.handheld.ui.design.Button
 import dev.sargunv.handheld.ui.design.Dialog
+import dev.sargunv.handheld.ui.design.DialogTitle
 import dev.sargunv.handheld.ui.design.LetterJump
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.SettingRow
@@ -222,10 +224,24 @@ internal fun LibraryGameMenu(state: AppState, game: LibraryGame, onDismissReques
         onDismissRequest = ::close,
       )
     GameDialog.Leave,
-    null -> Unit
+    null -> {
+      // What the Game page would note, such as an account that may not upload, shows here before
+      // the menu goes, since a grid has nowhere else to show it.
+      val note = actions.notes.firstOrNull()
+      if (note != null) {
+        Dialog(onDismissRequest, initialFocus = "game-menu:note:ok") {
+          Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+            DialogTitle(note)
+            Button("game-menu:note:ok", "OK", onConfirm = onDismissRequest)
+          }
+        }
+      }
+    }
   }
-  // Once it asks nothing more, such as after the menu sends it to ask whether uploads may go ahead
-  // and they may not, it's done.
-  val done = actions.dialog.let { it == null || it == GameDialog.Leave } && !actions.checkingUploads
+  // Once it asks and notes nothing more, it's done.
+  val done =
+    actions.dialog.let { it == null || it == GameDialog.Leave } &&
+      !actions.checkingUploads &&
+      actions.notes.isEmpty()
   LaunchedEffect(done) { if (done) onDismissRequest() }
 }
