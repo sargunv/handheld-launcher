@@ -4,7 +4,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
@@ -36,9 +35,7 @@ import java.util.Collections
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.junit.rules.TemporaryFolder
@@ -87,44 +84,18 @@ class SignInTest {
     waitForIdle()
   }
 
-  /** Enters an address, and asks it for a code, with uploads allowed when [allowUploads]. */
-  private fun ComposeUiTest.pair(allowUploads: Boolean): String {
+  /** Enters an address, and asks it for a code. */
+  private fun ComposeUiTest.pair() {
     launch()
-    onNodeWithTag("allowUploads")
-      .assert(expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
-      .assert(expectValue(SemanticsProperties.Role, Role.Switch))
     press(Key.ButtonA)
     onNode(hasSetTextAction()).performTextReplacement("romm.example.com")
-    if (allowUploads) {
-      onNodeWithTag("allowUploads").performSemanticsAction(SemanticsActions.OnClick)
-      waitForIdle()
-      onNodeWithTag("allowUploads")
-        .assert(expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
-    }
     onNodeWithTag("continue").performSemanticsAction(SemanticsActions.OnClick)
     waitUntil(timeoutMillis = 5_000) { pairings.isNotEmpty() }
-    return pairings.single()
-  }
-
-  @Test
-  fun asksForTheUsualPermissionsByDefault() = runComposeUiTest {
-    val scopes = pair(allowUploads = false)
-    assertTrue("\"roms.read\"" in scopes)
-    assertFalse("roms.write" in scopes)
-    assertFalse("tasks.run" in scopes)
-  }
-
-  @Test
-  fun asksForPermissionToUploadWhenAllowed() = runComposeUiTest {
-    val scopes = pair(allowUploads = true)
-    assertTrue("\"roms.read\"" in scopes)
-    assertTrue("\"roms.write\"" in scopes)
-    assertTrue("\"tasks.run\"" in scopes)
   }
 
   @Test
   fun homeClosesSettingsBackToTheStepUnderIt() = runComposeUiTest {
-    pair(allowUploads = false)
+    pair()
     awaitText("Approve this device")
     press(Key.ButtonStart)
     awaitTag("main:Settings")
@@ -183,8 +154,6 @@ class SignInTest {
   @Test
   fun asksForAnAddressBeforeGoingOn() = runComposeUiTest {
     launch()
-    press(Key.DirectionDown)
-    onNodeWithTag("allowUploads").assertIsFocused()
     press(Key.DirectionDown)
     onNodeWithTag("continue").assertIsFocused()
     press(Key.ButtonA)

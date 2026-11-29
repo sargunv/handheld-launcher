@@ -94,12 +94,12 @@ class AppState(val data: HandheldData, val platform: AppPlatform) {
    * on the device, their saves and the library cache stay. The downloads not yet done leave the
    * queue, since they're games of this server, unless [keepQueue], for signing in again to the same
    * one: they wait for the sign-in, and a sign-in to another server drops them then. The next
-   * sign-in opens on Home. It asks for permission to upload games when [allowUploads].
+   * sign-in opens on Home.
    */
-  fun signOut(allowUploads: Boolean = false, keepQueue: Boolean = false) {
+  fun signOut(keepQueue: Boolean = false) {
     val address = data.romm.account?.credentials?.baseUrl.orEmpty()
     data.signOut(keepQueue)
-    signIn = SignInState(data.romm.signIn, platform.device, address, allowUploads)
+    signIn = SignInState(data.romm.signIn, platform.device, address)
     navigator.backToStart()
     place = Place.Home
   }

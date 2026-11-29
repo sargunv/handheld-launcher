@@ -172,7 +172,7 @@ private suspend fun uploadAccess(account: RommAccount): UploadAccess {
   return when {
     accountScopes.isNotEmpty() && UPLOAD_SCOPE !in accountScopes -> UploadAccess.AccountMayNot
     scopes.isEmpty() -> UploadAccess.Unknown
-    else -> UploadAccess.NotRequested
+    else -> UploadAccess.NotGranted
   }
 }
 

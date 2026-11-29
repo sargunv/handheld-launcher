@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import dev.sargunv.handheld.data.auth.UploadAccess
 import dev.sargunv.handheld.data.romm.RommAccount
 import dev.sargunv.handheld.data.settings.AButtonPosition
 import dev.sargunv.handheld.data.settings.InputSettings
@@ -132,16 +131,6 @@ private fun RommPicture(state: AppState) {
     ),
   )
 }
-
-/** Whether uploads are allowed, in a word or two. */
-private val UploadAccess.label: String
-  get() =
-    when (this) {
-      UploadAccess.Allowed -> "Allowed"
-      UploadAccess.NotRequested -> "Not allowed by this sign-in"
-      UploadAccess.AccountMayNot -> "Not allowed for your account"
-      UploadAccess.Unknown -> "Up to your API token"
-    }
 
 /**
  * The account signed in to, its points and hardcore mode, or how the sign-in went. Points show once

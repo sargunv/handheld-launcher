@@ -2,12 +2,11 @@ package dev.sargunv.handheld.data.auth
 
 import co.touchlab.kermit.Logger
 import dev.sargunv.handheld.data.SecretStore
-import dev.sargunv.handheld.data.romm.DefaultDeviceScopes
 import dev.sargunv.handheld.data.romm.DeviceAuthRequest
 import dev.sargunv.handheld.data.romm.DeviceCode
+import dev.sargunv.handheld.data.romm.DeviceScopes
 import dev.sargunv.handheld.data.romm.RommClient
 import dev.sargunv.handheld.data.romm.RommException
-import dev.sargunv.handheld.data.romm.UploadScopes
 import io.ktor.client.HttpClient
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -49,8 +48,11 @@ enum class UploadAccess {
   /** The token may upload games. */
   Allowed,
 
-  /** The token may not, but the account may: signing in again with uploads allowed lets it. */
-  NotRequested,
+  /**
+   * The token may not, but the account may: the sign-in left uploading out, so signing in again and
+   * keeping it lets it.
+   */
+  NotGranted,
 
   /** The account may not upload games, so only the server's admin can allow it. */
   AccountMayNot,
@@ -64,9 +66,9 @@ class RommSignIn(private val store: SecretStore<RommCredentials>, private val ht
   /**
    * Signs in by pairing: the server issues a code, [onCode] shows it, and a user approves it on the
    * server's web page, signed in there however the server allows. This works on a server that only
-   * signs in through a single sign-on provider.
+   * signs in through a single sign-on provider. It asks for every scope the app uses,
+   * [DeviceScopes], and the approval page lets the user leave some out.
    *
-   * @param allowUploads also asks for [UploadScopes], so the device can upload games to the server.
    * @throws RommException.DeviceAuthDenied when the user denies the code.
    * @throws RommException.DeviceAuthExpired when the code expires before anyone approves it.
    * @throws RommException.Unreachable when [address] isn't one the engine can send to.
@@ -74,7 +76,6 @@ class RommSignIn(private val store: SecretStore<RommCredentials>, private val ht
   suspend fun withDeviceCode(
     address: String,
     device: DeviceDescription,
-    allowUploads: Boolean = false,
     onCode: suspend (DeviceCode) -> Unit,
   ): RommCredentials {
     val baseUrl = encryptedIfOffered(address)
@@ -87,8 +88,7 @@ class RommSignIn(private val store: SecretStore<RommCredentials>, private val ht
           client = CLIENT_NAME,
           platform = device.platform,
           clientVersion = device.appVersion,
-          requestedScopes =
-            if (allowUploads) DefaultDeviceScopes + UploadScopes else DefaultDeviceScopes,
+          requestedScopes = DeviceScopes,
         ),
       )
     onCode(code)

@@ -53,7 +53,6 @@ import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextField
 import dev.sargunv.handheld.ui.design.TextRole
-import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.focus.HelpHolder
 import dev.sargunv.handheld.ui.focus.help
 import dev.sargunv.handheld.ui.input.Action
@@ -95,20 +94,15 @@ sealed interface SignInScreen {
  * State the sign-in's two screens share.
  *
  * @param address the server's address to start with, such as the one the device signed out of.
- * @param allowUploads whether the sign-in starts out asking for permission to upload games.
  */
 @Stable
 class SignInState(
   internal val signIn: RommSignIn,
   internal val device: DeviceDescription,
   address: String = "",
-  allowUploads: Boolean = false,
 ) {
   val navigator = Navigator<SignInScreen>(SignInScreen.Address)
   internal val address = TextFieldState(address)
-
-  /** Whether a sign-in with a code asks for permission to upload games to the server too. */
-  internal var allowUploads: Boolean by mutableStateOf(allowUploads)
   internal val help = HelpHolder()
 
   /** Shows Settings: over the sign-in step that shows, or back from the screens over it. */
@@ -200,20 +194,6 @@ private fun AddressScreen(state: SignInState) {
     )
     UnencryptedNote(serverUrl(state.address.text.toString()))
     error?.let { Failure(it) }
-    // The token's permissions are set where it was made, so only the code asks for uploads.
-    ToggleRow(
-      "allowUploads",
-      "Allow uploading games to your server",
-      checked = state.allowUploads,
-      onToggle = { state.allowUploads = it },
-      modifier =
-        Modifier.help(
-          state.help,
-          "allowUploads",
-          "Allow uploading games to your server",
-          "Lets this device upload games that aren't on your server",
-        ),
-    )
     Button(
       "continue",
       "Continue",
@@ -239,7 +219,7 @@ private fun CodeScreen(state: SignInState, baseUrl: String) {
     code = null
     error = null
     try {
-      state.signIn.withDeviceCode(baseUrl, state.device, state.allowUploads) { code = it }
+      state.signIn.withDeviceCode(baseUrl, state.device) { code = it }
     } catch (e: RommException) {
       error = signInErrorMessage(e, baseUrl, SignInMethod.Code)
     } catch (e: IOException) {

@@ -68,10 +68,10 @@ code of it, and the code. A pasted API token is the fallback. The app doesn't
 discover servers on the local network, because RomM doesn't advertise itself
 there. Each field's label shows above it.
 
-Beside the address, **Allow uploading games to your server** is off by default.
-On, the code also asks RomM for permission to upload games and to scan them into
-the library. Signing in again to allow uploads starts with it on. The token path
-doesn't offer it, since a token's permissions are set where it was made.
+The code asks RomM for every permission the app uses, uploading games and
+scanning them into the library included. RomM's approval page lets the person
+leave some out, and the app works with what it gets. A pasted token's
+permissions are set where it was made.
 
 ## Home
 
@@ -163,14 +163,14 @@ A local game always has Play. Its menu holds:
 - **Open with**, for its file.
 - **Remove from device**, which deletes the file after asking.
 - **Upload to RomM**, which sends the file to its platform's folder on the
-  server after asking, and only then. A sign-in that didn't ask for permission
-  to upload says so first, and offers to sign in again with it, to the same
-  server, keeping the device's games, saves and settings. An account that may
-  not upload is told so instead. Its progress shows on the primary action, which
-  offers Stop. Leaving the page leaves the upload running, and signing out stops
-  it. RomM's refusal shows in its words, and when the sign-in's permissions
-  aren't known, as for a pasted token, it offers the same sign-in again. Once
-  uploaded, RomM is asked to scan the platform and the library syncs.
+  server after asking, and only then. A sign-in without permission to upload
+  says so first, and offers to sign in again, to the same server, keeping the
+  device's games, saves and settings. An account that may not upload is told so
+  instead. Its progress shows on the primary action, which offers Stop. Leaving
+  the page leaves the upload running, and signing out stops it. RomM's refusal
+  shows in its words, and when the sign-in's permissions aren't known, as for a
+  pasted token, it offers the same sign-in again. Once uploaded, RomM is asked
+  to scan the platform and the library syncs.
 - **Details**.
 
 Its saves don't sync, since RomM files saves by its own games. Its Saves section
@@ -203,8 +203,7 @@ such as signing out, asks first.
   games.
 - **RomM:** the server and account, whether uploads are allowed, Sync now, and
   Sign out. When the server refuses the sign-in, it says so here, with Sign in
-  again. When the sign-in didn't ask for permission to upload, Allow uploads
-  signs in again with it, after asking.
+  again.
 - **RetroAchievements:** the account and hardcore mode, or the sign-in when
   there's no account.
 - **Emulators:** every platform's default app, each opening Open with for that
@@ -221,7 +220,8 @@ The lower screen pictures the focused section's state:
 
 - **Controls:** a controller, with the confirm button and the A button's
   position marked.
-- **RomM:** the server, the account, the last sync and the library's size.
+- **RomM:** the server, the account, the last sync, the library's size, and
+  whether uploads are allowed.
 - **RetroAchievements:** the account and its points.
 - **Storage:** each volume's fill.
 - **Emulators:** each platform's app.

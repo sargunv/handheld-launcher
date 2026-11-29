@@ -55,7 +55,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.runBlocking
 import org.junit.rules.TemporaryFolder
 
 @OptIn(ExperimentalTestApi::class)
@@ -245,41 +244,8 @@ class SettingsTest {
     awaitFocused("settings:RomM")
     awaitText("Up to your API token")
     onNodeWithTag("settings:romm:uploads")
-      .assertTextEquals("Allow uploads", "Up to your API token")
+      .assertTextEquals("Uploads", "Up to your API token")
       .assertHasNoClickAction()
-  }
-
-  @Test
-  fun aSignInWithoutUploadsOffersToSignInAgainWithThem() = runComposeUiTest {
-    user =
-      User.replace("\"role\": \"user\"", "\"role\": \"user\", \"oauth_scopes\": [\"roms.write\"]")
-    credentials.write(
-      RommCredentials(TestServer, "rmm_token", 1, "player", "d1", listOf("roms.read")),
-    )
-    val downloads = launch(OpenTarget.Settings(SettingsSection.RomM))
-    awaitFocused("settings:RomM")
-    awaitText("Not allowed by this sign-in")
-    // A download waiting for the same server's sign-in stays in the queue.
-    waitUntil(timeoutMillis = 5_000) { runBlocking { library.rom(1) } != null }
-    downloads.enqueue(assertNotNull(runBlocking { library.rom(1) }))
-    waitUntil(timeoutMillis = 5_000) { downloads.queue.value.size == 1 }
-    press(Key.DirectionRight)
-    focusDownTo("settings:romm:uploads")
-    onNodeWithTag("settings:romm:uploads").assert(isToggled(false))
-    // It asks first, as signing out does.
-    press(Key.ButtonA)
-    awaitFocused("allowUploads:cancel")
-    press(Key.ButtonA)
-    awaitFocused("settings:romm:uploads")
-    assertNotNull(credentials.read())
-
-    press(listOf(Key.ButtonA, Key.DirectionRight, Key.ButtonA))
-    awaitFocused("address")
-    assertNull(credentials.read())
-    onNodeWithTag("address").assertContentDescriptionEquals("Server address: $TestServer")
-    onNodeWithTag("allowUploads")
-      .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
-    assertEquals(1, downloads.queue.value.size)
   }
 
   @Test
