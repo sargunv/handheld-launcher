@@ -64,7 +64,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 
-/** Every screen of the app in its main states, in the order of docs/screens.md. */
+/** Every screen of the app in its main states. */
 internal val Shots: List<Shot> =
   listOf(
     // Sign in.
