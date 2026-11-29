@@ -18,6 +18,7 @@ internal val PadButton.label: String
       PadButton.Y -> "Y"
       PadButton.L1 -> "L"
       PadButton.R1 -> "R"
+      PadButton.Select -> "Select"
       PadButton.Start -> "Start"
       PadButton.DpadUp -> "Up"
       PadButton.DpadDown -> "Down"

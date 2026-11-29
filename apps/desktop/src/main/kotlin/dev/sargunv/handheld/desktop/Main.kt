@@ -23,7 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 
 /**
  * Runs the app in one window: the Thor's two screens in a frame, or with `HANDHELD_LAYOUT=folded`
- * the single-screen layout. Its files go in the XDG base directories, and the credentials
+ * one screen, the upper one. Its files go in the XDG base directories, and the credentials
  * unencrypted.
  */
 fun main() {
@@ -71,7 +71,7 @@ fun main() {
         ),
     ) {
       App(
-        layout = if (folded) DualScreenLayout.Folded else DualScreenLayout.Frame,
+        layout = if (folded) DualScreenLayout.Single else DualScreenLayout.Frame,
         heldKeys = heldKeys,
         data = data,
         platform = platform,

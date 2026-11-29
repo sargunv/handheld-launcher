@@ -52,9 +52,12 @@ class SignInTest {
   /** The bodies of the requests to start a device sign-in. */
   private val pairings = Collections.synchronizedList(mutableListOf<String>())
 
-  /** A server that hands out a code, and never approves it. */
-  private val server = fakeRomm { path, request ->
+  /** A server that hands out a code, and never approves it, or refuses to when it [refuses]. */
+  private fun server(refuses: Boolean = false) = fakeRomm { path, request ->
     if (path != "auth/device/init") return@fakeRomm respondError(HttpStatusCode.NotFound)
+    if (refuses) {
+      return@fakeRomm json("""{"detail": "Device sign-in is off"}""", HttpStatusCode.Forbidden)
+    }
     pairings += (request.body as TextContent).text
     json(
       """{"device_code": "secret", "user_code": "ABCD2345", "verification_path": "/pair/device",
@@ -68,10 +71,10 @@ class SignInTest {
   private val homePresses = Channel<Unit>(Channel.UNLIMITED)
 
   /** Shows the app signed out. */
-  private fun ComposeUiTest.launch() {
+  private fun ComposeUiTest.launch(refuses: Boolean = false) {
     launchApp(
       temp,
-      server,
+      server(refuses),
       credentials = Vault.InMemory<RommCredentials>(),
       homePresses = homePresses.receiveAsFlow(),
       layout = DualScreenLayout.Separate,
@@ -157,11 +160,24 @@ class SignInTest {
     onNodeWithTag("hint:Back").assertDoesNotExist()
     press(Key.ButtonA)
     onNode(hasSetTextAction()).performTextReplacement("romm.example.com")
+    onNodeWithTag("continue").performSemanticsAction(SemanticsActions.OnClick)
+    awaitTag("token")
     onNodeWithTag("token").performSemanticsAction(SemanticsActions.OnClick)
     waitForIdle()
     onNodeWithText("Sign in with an API token").assertExists()
     onNodeWithTag("hint:Back").assertTextEquals("B", "Back")
     onNodeWithTag("hint:Confirm").assertExists()
+  }
+
+  @Test
+  fun aRefusedCodeSaysWhatFailedInRommsWords() = runComposeUiTest {
+    launch(refuses = true)
+    press(Key.ButtonA)
+    onNode(hasSetTextAction()).performTextReplacement("romm.example.com")
+    onNodeWithTag("continue").performSemanticsAction(SemanticsActions.OnClick)
+    awaitText("Sign-in refused · Device sign-in is off")
+    // The token is the way in that's left.
+    onNodeWithTag("token").assertExists()
   }
 
   @Test

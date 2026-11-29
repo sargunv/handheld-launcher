@@ -329,7 +329,7 @@ class LibraryTest {
     openLibrary(storage = storage)
     // The list and its lower screen count the games on the device.
     waitUntil(timeoutMillis = 5_000) {
-      onAllNodesWithText("1 on this device").fetchSemanticsNodes().size == 1
+      onAllNodesWithText("3 games · 1 on this device").fetchSemanticsNodes().size == 1
     }
     assertFocused("library:platform:1")
     onNodeWithTag("library:platform:1")

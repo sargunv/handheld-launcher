@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -142,6 +143,17 @@ class RetroAchievementsTest {
     waitUntil(timeoutMillis = 5_000) {
       vault.read() == RetroAchievementsAccount("Player", "ra_token")
     }
+  }
+
+  @Test
+  fun nextOnTheUsernameGoesOnToThePassword() = runComposeUiTest {
+    launch(accepts = true)
+    press(Key.DirectionRight)
+    awaitFocused("settings:ra:username")
+    press(Key.ButtonA)
+    onNode(hasSetTextAction()).performTextInput("player")
+    onNode(hasSetTextAction()).performImeAction()
+    awaitFocused("settings:ra:password")
   }
 
   @Test

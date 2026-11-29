@@ -2,10 +2,7 @@ package dev.sargunv.handheld.ui.dualscreen
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
@@ -27,8 +24,11 @@ enum class DualScreenLayout {
    */
   Separate,
 
-  /** There's one screen: the secondary content folds into a side panel next to the primary. */
-  Folded,
+  /**
+   * There's one screen, and the primary content is all there is: the secondary content doesn't
+   * show, since nothing on it is needed.
+   */
+  Single,
 
   /**
    * A development frame: both screens drawn in one window, stacked at the [ThorScreens]'
@@ -48,6 +48,8 @@ object ThorScreens {
 
 /**
  * Hosts the [primary] (top screen) and [secondary] (bottom screen) content in the given [layout].
+ * With [DualScreenLayout.Separate] the platform shows the secondary content on its own display, and
+ * with [DualScreenLayout.Single] it doesn't show at all.
  *
  * Controller focus lives in the primary content. The secondary content is for context and touch, so
  * it shouldn't hold focusable items.
@@ -60,18 +62,12 @@ fun DualScreen(
   secondary: @Composable () -> Unit,
 ) {
   when (layout) {
-    DualScreenLayout.Separate -> Box(modifier.fillMaxSize()) { primary() }
-    DualScreenLayout.Folded ->
-      Row(modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxHeight()) { primary() }
-        Box(Modifier.fillMaxHeight().fillMaxWidth(FoldedPanelFraction)) { secondary() }
-      }
+    DualScreenLayout.Separate,
+    DualScreenLayout.Single -> Box(modifier.fillMaxSize()) { primary() }
     DualScreenLayout.Frame ->
       DualScreenFrame(modifier, ThorScreens.top, ThorScreens.bottom, primary, secondary)
   }
 }
-
-private const val FoldedPanelFraction = 0.3f
 
 /**
  * Draws [top] over [bottom], centered and scaled together to fit. Each screen lays out at its pixel

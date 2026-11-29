@@ -2,18 +2,16 @@ package dev.sargunv.handheld.ui.saves
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import com.composeunstyled.Text
 import dev.sargunv.handheld.data.saves.StillRunningChoice
-import dev.sargunv.handheld.ui.Palette
 import dev.sargunv.handheld.ui.design.Dialog
-import dev.sargunv.handheld.ui.places.MenuButton
+import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.Text
+import dev.sargunv.handheld.ui.design.TextRole
 
 /**
  * A game whose newer save on RomM can't come to the device yet, because [emulatorName] may still be
@@ -30,30 +28,33 @@ data class StillRunning(val gameName: String, val emulatorName: String, val canC
  */
 @Composable
 fun StillRunningDialog(prompt: StillRunning, onChoose: (StillRunningChoice) -> Unit) {
+  val emulator = prompt.emulatorName
   Dialog(
     onDismissRequest = { onChoose(StillRunningChoice.QuitFirst) },
-    Modifier.widthIn(max = 640.dp),
+    title = "$emulator may still be running",
   ) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-      Text(
-        "${prompt.emulatorName} may still be running",
-        color = Palette.text,
-        modifier = Modifier.semantics { heading() },
-      )
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
       Text(
         "May overwrite RomM's newer save of ${prompt.gameName}",
-        color = Palette.mutedText,
+        Modifier.padding(bottom = Space.s),
+        role = TextRole.Facts,
       )
-      MenuButton("stillRunning:quitFirst", "Quit from ${prompt.emulatorName} first") {
-        onChoose(StillRunningChoice.QuitFirst)
-      }
-      MenuButton("stillRunning:playDevice", "Play with this device's save") {
-        onChoose(StillRunningChoice.PlayDeviceSave)
-      }
+      ListRow(
+        "stillRunning:quitFirst",
+        "Quit from $emulator first",
+        onConfirm = { onChoose(StillRunningChoice.QuitFirst) },
+      )
+      ListRow(
+        "stillRunning:playDevice",
+        "Play with this device's save",
+        onConfirm = { onChoose(StillRunningChoice.PlayDeviceSave) },
+      )
       if (prompt.canClose) {
-        MenuButton("stillRunning:closeNow", "Close ${prompt.emulatorName} now") {
-          onChoose(StillRunningChoice.CloseNow)
-        }
+        ListRow(
+          "stillRunning:closeNow",
+          "Close $emulator now",
+          onConfirm = { onChoose(StillRunningChoice.CloseNow) },
+        )
       }
     }
   }

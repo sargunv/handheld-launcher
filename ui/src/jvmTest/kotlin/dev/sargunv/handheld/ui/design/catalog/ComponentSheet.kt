@@ -1,6 +1,7 @@
 package dev.sargunv.handheld.ui.design.catalog
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,10 +21,13 @@ import androidx.compose.ui.unit.dp
 import dev.sargunv.handheld.domain.platform.PlatformSlug
 import dev.sargunv.handheld.ui.design.Button
 import dev.sargunv.handheld.ui.design.ButtonKind
+import dev.sargunv.handheld.ui.design.ChoiceCard
 import dev.sargunv.handheld.ui.design.CollectionTile
 import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverArt
 import dev.sargunv.handheld.ui.design.CoverMark
+import dev.sargunv.handheld.ui.design.EmptyState
+import dev.sargunv.handheld.ui.design.GameRow
 import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.NeighborHeader
@@ -32,6 +37,7 @@ import dev.sargunv.handheld.ui.design.PlaceholderLine
 import dev.sargunv.handheld.ui.design.PlaceholderTile
 import dev.sargunv.handheld.ui.design.PlatformTile
 import dev.sargunv.handheld.ui.design.ProgressBar
+import dev.sargunv.handheld.ui.design.QrCode
 import dev.sargunv.handheld.ui.design.SettingRow
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Tabs
@@ -112,6 +118,42 @@ internal fun ComponentSheet() {
         ProgressBar(0.42f)
         ProgressBar(null)
       }
+      Section("Game rows") {
+        GameRow(
+          "sheet:game-row",
+          FZeroGx.art,
+          "Nintendo GameCube · 412 MiB of 1.3 GiB",
+          status = "31%",
+          showsProgress = true,
+          progress = 0.31f,
+          onConfirm = {},
+        )
+        GameRow(
+          "sheet:game-row-failed",
+          FinalFantasyX.art,
+          "PlayStation 2 · 3.1 GiB",
+          status = "Download failed · No space",
+          failed = true,
+          onConfirm = {},
+        )
+      }
+      Section("Choices") {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.l)) {
+          ChoiceCard(
+            "sheet:choice-device",
+            "This device",
+            listOf("Saved 2 days ago", "512 KiB"),
+            {},
+          )
+          ChoiceCard(
+            "sheet:choice-server",
+            "RomM",
+            listOf("Saved 1 hour ago", "512 KiB"),
+            {},
+            mark = "Newer",
+          )
+        }
+      }
     }
     Column(Modifier.weight(1f).padding(end = Space.xxl)) {
       Section("Headers") {
@@ -157,6 +199,17 @@ internal fun ComponentSheet() {
         ) {
           for ((title, slug, region) in MadeCovers) {
             Cover(CoverArt(title, PlatformSlug(slug), slug, region = region), 118.dp)
+          }
+        }
+      }
+      Section("QR code and empty state") {
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(Space.xxl),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          QrCode("https://romm.example.com/pair/device?user_code=ABCD2345", 150.dp)
+          Box(Modifier.width(320.dp).height(150.dp)) {
+            EmptyState("Queue empty", detail = "Games download from their page")
           }
         }
       }

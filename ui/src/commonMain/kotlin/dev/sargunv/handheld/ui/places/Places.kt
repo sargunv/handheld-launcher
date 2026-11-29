@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,38 +21,39 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.NavEntry
-import com.composeunstyled.Text
 import dev.sargunv.handheld.data.downloads.RomStatus
-import dev.sargunv.handheld.data.downloads.formatSize
-import dev.sargunv.handheld.data.romm.SyncStatus
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Rom
-import dev.sargunv.handheld.ui.Palette
 import dev.sargunv.handheld.ui.about.AboutScreen
 import dev.sargunv.handheld.ui.about.AboutSecondary
 import dev.sargunv.handheld.ui.about.LicenceScreen
 import dev.sargunv.handheld.ui.design.Button
 import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverArt
-import dev.sargunv.handheld.ui.design.PageHeader
+import dev.sargunv.handheld.ui.design.Design
+import dev.sargunv.handheld.ui.design.LowerPage
+import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.Text
+import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.downloads.DownloadsPlace
-import dev.sargunv.handheld.ui.downloads.StorageSummary
+import dev.sargunv.handheld.ui.downloads.DownloadsSecondary
 import dev.sargunv.handheld.ui.game.GameScreen
 import dev.sargunv.handheld.ui.game.GameSecondary
 import dev.sargunv.handheld.ui.game.OpenWithScope
 import dev.sargunv.handheld.ui.game.OpenWithScreen
 import dev.sargunv.handheld.ui.game.OpenWithSecondary
 import dev.sargunv.handheld.ui.home.HomePlace
+import dev.sargunv.handheld.ui.input.Action
+import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.library.LibraryPlace
 import dev.sargunv.handheld.ui.library.LibrarySecondary
 import dev.sargunv.handheld.ui.library.progress
 import dev.sargunv.handheld.ui.library.statusOf
 import dev.sargunv.handheld.ui.navigation.BackHandler
 import dev.sargunv.handheld.ui.navigation.NavigationHost
+import dev.sargunv.handheld.ui.search.SearchScreen
 import dev.sargunv.handheld.ui.settings.SettingsPage
 import dev.sargunv.handheld.ui.settings.SettingsSecondary
 import kotlinx.coroutines.flow.collect
@@ -83,7 +83,14 @@ fun MainPrimary(state: AppState) {
     }
   }
   LaunchedEffect(state) { state.followAdoptions() }
-  NavigationHost(state.navigator, Modifier.fillMaxSize()) { screen ->
+  NavigationHost(
+    state.navigator,
+    // Y opens search from any screen; a dialog that's open keeps it.
+    Modifier.fillMaxSize().onAction { action ->
+      if (action == Action.Search) state.openSearch()
+      action == Action.Search
+    },
+  ) { screen ->
     when (screen) {
       Screen.Places -> NavEntry(screen) { PlacesScreen(state, places, homeKey(homeStart)) }
       is Screen.Game -> NavEntry(screen) { GameScreen(state, screen) }
@@ -94,6 +101,7 @@ fun MainPrimary(state: AppState) {
         }
       is Screen.Licence ->
         NavEntry(screen) { LicenceScreen(state, screen.componentId, screen.name) }
+      Screen.Search -> NavEntry(screen) { SearchScreen(state) }
     }
   }
 }
@@ -101,19 +109,17 @@ fun MainPrimary(state: AppState) {
 /** The signed-in app's bottom screen: it describes the focused item. */
 @Composable
 fun MainSecondary(state: AppState) {
-  Column(
-    Modifier.fillMaxSize().padding(24.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
-  ) {
+  LowerPage {
     when (val screen = state.navigator.current) {
       is Screen.Game -> GameSecondary(state, screen)
       is Screen.OpenWith -> OpenWithSecondary(state, screen)
       Screen.About -> AboutSecondary(state)
       is Screen.Licence -> AboutSecondary(state, screen.componentId)
+      Screen.Search -> Unit
       Screen.Places -> {
         val focused = state.focused
         when {
-          state.place == Place.Downloads -> StorageSummary(state.data.downloads)
+          state.place == Place.Downloads -> DownloadsSecondary(state)
           state.place == Place.Library -> LibrarySecondary(state)
           state.place == Place.Settings -> SettingsSecondary(state)
           focused is Focused.OnGame -> GameDescription(state, focused.game)
@@ -160,15 +166,12 @@ private suspend fun AppState.followAdoptions() {
  */
 @Composable
 internal fun ShelfDescription(title: String, games: Int, onDevice: Int?, about: String?) {
+  Text(title, Modifier.semantics { heading() }, role = TextRole.LowerTitle)
   Text(
-    title,
-    color = Palette.text,
-    fontSize = 24.sp,
-    modifier = Modifier.semantics { heading() },
+    listOfNotNull(gameCount(games), onDevice?.let(::onDeviceCount)).joinToString(" · "),
+    role = TextRole.Facts,
   )
-  Text(gameCount(games), color = Palette.mutedText)
-  if (onDevice != null) Text(onDeviceCount(onDevice), color = Palette.mutedText)
-  if (!about.isNullOrBlank()) Text(about, color = Palette.mutedText)
+  if (!about.isNullOrBlank()) Text(about, role = TextRole.Body)
 }
 
 /** The lower screen's description of a game. */
@@ -179,7 +182,7 @@ internal fun GameDescription(state: AppState, game: LibraryGame) {
   val statuses by
     remember(state.data.downloads) { state.data.downloads.statuses() }.collectAsState(emptyMap())
   val platform = platforms.find { it.id == game.platformId }?.name ?: game.platformSlug.value
-  Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+  Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
     Cover(
       CoverArt(
         game.title,
@@ -187,24 +190,14 @@ internal fun GameDescription(state: AppState, game: LibraryGame) {
         platform,
         (game as? Rom)?.let { it.coverLargeUrl ?: it.coverSmallUrl },
       ),
-      height = 240.dp,
+      height = Design.metrics.lowerCoverHeight,
     )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text(
-        game.title,
-        color = Palette.text,
-        fontSize = 24.sp,
-        modifier = Modifier.semantics { heading() },
-      )
-      Text(platform, color = Palette.mutedText)
-      Text(statusOf(game, statuses).where, color = Palette.mutedText)
+    Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+      Text(game.title, Modifier.semantics { heading() }, role = TextRole.LowerTitle)
+      Text(platform, role = TextRole.Facts)
+      Text(statusOf(game, statuses).where, role = TextRole.Facts)
       if (game is LocalGame) {
-        Text(
-          NOT_ON_SERVER,
-          color = Palette.mutedText,
-          modifier = Modifier.testTag("game:not-on-server"),
-        )
-        Text("${game.fileName} · ${formatSize(game.sizeBytes)}", color = Palette.mutedText)
+        Text(NOT_ON_SERVER, Modifier.testTag("game:not-on-server"), role = TextRole.Facts)
       }
     }
   }
@@ -252,16 +245,14 @@ private fun PlacesScreen(state: AppState, places: SaveableStateHolder, homeKey: 
     enabled = state.place != Place.Home,
   ) {
     Column(Modifier.fillMaxSize()) {
-      PlaceHeader(state.place, state.data.romm.sync.collectAsState().value)
+      PlaceHeader(state.place, state)
       Box(Modifier.fillMaxWidth().weight(1f)) {
         places.SaveableStateProvider(if (state.place == Place.Home) homeKey else state.place.name) {
           when (state.place) {
             Place.Home -> HomePlace(state)
             Place.Library -> LibraryPlace(state)
             Place.Downloads ->
-              DownloadsPlace(state.data.downloads) {
-                state.navigator.push(Screen.Game(it.romId, it.title))
-              }
+              DownloadsPlace(state) { state.navigator.push(Screen.Game(it.romId, it.title)) }
             Place.Settings -> SettingsPage(state) { state.navigator.push(Screen.About) }
           }
         }
@@ -270,15 +261,10 @@ private fun PlacesScreen(state: AppState, places: SaveableStateHolder, homeKey: 
   }
 }
 
-/** The place's name, and how the [sync] with the server is going when that's worth saying. */
+/** The [place]'s name, with the sync's state as its status. */
 @Composable
-internal fun PlaceHeader(place: Place, sync: SyncStatus? = null) {
-  PageHeader(
-    place.title,
-    status = sync?.takeIf { it != SyncStatus.NotStarted && it != SyncStatus.Synced }?.label,
-    titleModifier = Modifier.testTag("place:${place.name}"),
-    statusModifier = Modifier.testTag("sync:status"),
-  )
+internal fun PlaceHeader(place: Place, state: AppState) {
+  SyncPageHeader(place.title, state, titleModifier = Modifier.testTag("place:${place.name}"))
 }
 
 /**

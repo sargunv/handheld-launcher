@@ -16,6 +16,7 @@ fun padButtonFor(key: Key): PadButton? =
     Key.ButtonY -> PadButton.Y
     Key.ButtonL1 -> PadButton.L1
     Key.ButtonR1 -> PadButton.R1
+    Key.ButtonSelect -> PadButton.Select
     Key.ButtonStart -> PadButton.Start
     Key.DirectionUp -> PadButton.DpadUp
     Key.DirectionDown -> PadButton.DpadDown
@@ -43,6 +44,9 @@ fun keyActionFor(key: Key): Action? =
     Key.PageUp -> Action.PreviousShelf
     Key.PageDown -> Action.NextShelf
     Key.F1 -> Action.MainMenu
+    Key.F2 -> Action.Options
+    Key.F3,
+    Key.Search -> Action.Search
     else -> null
   }
 

@@ -103,7 +103,7 @@ run = 'f="$(mktemp -d)/screen.png" && adb exec-out screencap -p > "$f" && echo "
 
 [tasks."android:action"]
 description = "Send a semantic action to the app on the connected device"
-usage = 'arg "<action>" help="up, down, left, right, confirm, back, menu, previous-shelf, next-shelf or main-menu"'
+usage = 'arg "<action>" help="up, down, left, right, confirm, back, menu, search, options, previous-shelf, next-shelf or main-menu"'
 # Keyboard keys mean the same action whichever button confirms.
 run = """
 case "$usage_action" in
@@ -114,6 +114,8 @@ case "$usage_action" in
   confirm) key=ENTER ;;
   back) key=ESCAPE ;;
   menu) key=TAB ;;
+  search) key=F3 ;;
+  options) key=F2 ;;
   previous-shelf) key=PAGE_UP ;;
   next-shelf) key=PAGE_DOWN ;;
   main-menu) key=F1 ;;

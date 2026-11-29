@@ -67,6 +67,11 @@ class AppState(val data: HandheldData, val platform: AppPlatform) {
     showPlace(next)
   }
 
+  /** Opens search over the current screen, unless it's what shows. */
+  fun openSearch() {
+    if (navigator.current != Screen.Search) navigator.push(Screen.Search)
+  }
+
   /**
    * Starts over on Home, as the system's HOME does for a launcher: the screens over the places
    * close, and Home shows from its top with focus on its first item.

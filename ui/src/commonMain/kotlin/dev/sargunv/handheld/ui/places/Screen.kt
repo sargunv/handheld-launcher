@@ -32,4 +32,7 @@ sealed interface Screen {
 
   /** The licence texts of the component [componentId], from About. */
   data class Licence(val componentId: String, val name: String) : Screen
+
+  /** Search, which Y opens from any screen. */
+  data object Search : Screen
 }

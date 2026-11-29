@@ -1,27 +1,27 @@
 package dev.sargunv.handheld.ui.saves
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.composeunstyled.Text
 import dev.sargunv.handheld.data.downloads.formatSize
 import dev.sargunv.handheld.data.saves.SaveCopy
-import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.ChoiceCard
+import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.HintBar
+import dev.sargunv.handheld.ui.design.PageHeader
+import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.Text
+import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.focus.FocusScope
-import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.input.onAction
@@ -70,39 +70,32 @@ fun SaveConflictScreen(
     initialFocus = conflict.newer.name,
   ) {
     Column(Modifier.fillMaxSize()) {
+      PageHeader("Choose a save · ${conflict.gameName}")
       Column(
-        Modifier.fillMaxWidth().weight(1f).padding(48.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        Modifier.fillMaxWidth()
+          .weight(1f)
+          .padding(horizontal = Design.metrics.pageMargin, vertical = Space.m),
+        verticalArrangement = Arrangement.spacedBy(Space.xl),
       ) {
         Text(
-          "Choose a save · ${conflict.gameName}",
-          color = Palette.text,
-          fontSize = 28.sp,
-          modifier = Modifier.semantics { heading() },
+          "Changed on both since the last sync · Other copy kept in save history",
+          role = TextRole.Facts,
         )
-        Text(
-          "Changed on both since the last sync · The other copy goes to save history",
-          color = Palette.mutedText,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        // The cards take one height, the taller one's.
+        Row(
+          Modifier.height(IntrinsicSize.Max),
+          horizontalArrangement = Arrangement.spacedBy(Space.l),
+        ) {
           for (copy in listOf(SaveCopy.Device, SaveCopy.Server)) {
             val version = if (copy == SaveCopy.Device) conflict.device else conflict.server
-            Column(
-              Modifier.width(280.dp)
-                .focusItem(copy.name, onConfirm = { onChoose(copy) })
-                .background(Palette.tile)
-                .padding(24.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              Text(
-                if (copy == SaveCopy.Device) "This device" else "RomM",
-                color = Palette.text,
-                fontSize = 22.sp,
-              )
-              Text("Saved ${ago(version.changedAt, now)}", color = Palette.text)
-              Text(formatSize(version.sizeBytes), color = Palette.mutedText)
-              if (copy == conflict.newer) Text("Newer", color = Palette.mutedText)
-            }
+            ChoiceCard(
+              copy.name,
+              if (copy == SaveCopy.Device) "This device" else "RomM",
+              listOf("Saved ${ago(version.changedAt, now)}", formatSize(version.sizeBytes)),
+              onConfirm = { onChoose(copy) },
+              modifier = Modifier.fillMaxHeight(),
+              mark = "Newer".takeIf { copy == conflict.newer },
+            )
           }
         }
       }
