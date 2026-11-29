@@ -9,6 +9,7 @@ import io.ktor.client.request.forms.formData
 import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
+import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
@@ -228,6 +229,17 @@ internal constructor(baseUrl: String, private val token: String?, private val ht
   internal suspend fun downloadFirmware(firmwareId: Long, fileName: String, target: File): Long =
     http.download(target, onProgress = { _, _ -> }) {
       endpoint(HttpMethod.Get, listOf("firmware", firmwareId.toString(), "content", fileName))
+    }
+
+  /**
+   * Downloads a file RomM keeps among its resources, such as a manual, from its absolute [url] to
+   * [target], resuming from what [target] already holds. The token goes only to this server.
+   */
+  internal suspend fun downloadResource(url: String, target: File): Long =
+    http.download(target, onProgress = { _, _ -> }) {
+      method = HttpMethod.Get
+      url(Url(url))
+      if (url.startsWith("$baseUrl/")) token?.let { bearerAuth(it) }
     }
 
   /** Downloads a save's file to [target], which must be empty or missing. */

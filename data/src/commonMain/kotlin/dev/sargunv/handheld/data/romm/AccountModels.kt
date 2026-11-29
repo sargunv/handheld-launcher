@@ -30,6 +30,17 @@ internal data class RommRaGameProgression(
   /** How many of them the user has earned, in either mode. */
   @SerialName("num_awarded") val numAwarded: Int? = null,
   @SerialName("num_awarded_hardcore") val numAwardedHardcore: Int? = null,
+  /** The achievements the user has earned, by RetroAchievements' id. */
+  @SerialName("earned_achievements") val earned: List<RommEarnedAchievement> = emptyList(),
+)
+
+/** An achievement a user has earned, as RomM last fetched it. */
+@Serializable
+internal data class RommEarnedAchievement(
+  /** RetroAchievements' id for the achievement, which RomM sends as text. */
+  val id: String? = null,
+  /** When it was earned in hardcore, or null when it wasn't. */
+  @SerialName("date_hardcore") val dateHardcore: String? = null,
 )
 
 /** What a device tells the server about itself when it asks to pair. */

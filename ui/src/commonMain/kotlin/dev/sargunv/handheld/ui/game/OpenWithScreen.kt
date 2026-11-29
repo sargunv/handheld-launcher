@@ -1,15 +1,12 @@
 package dev.sargunv.handheld.ui.game
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -19,10 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.composeunstyled.Text
 import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.Rom
@@ -30,14 +23,20 @@ import dev.sargunv.handheld.domain.launch.LaunchChoice
 import dev.sargunv.handheld.domain.launch.LaunchRules
 import dev.sargunv.handheld.domain.launch.RuleChain
 import dev.sargunv.handheld.domain.platform.PlatformSlug
-import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.Button
+import dev.sargunv.handheld.ui.design.EmptyState
 import dev.sargunv.handheld.ui.design.HintBar
+import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.PageHeader
+import dev.sargunv.handheld.ui.design.RowTextInset
+import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.Text
+import dev.sargunv.handheld.ui.design.TextRole
+import dev.sargunv.handheld.ui.design.TwoPanes
 import dev.sargunv.handheld.ui.focus.FocusLazyColumn
-import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.places.AppState
-import dev.sargunv.handheld.ui.places.MenuButton
 import dev.sargunv.handheld.ui.places.Screen
 import kotlinx.coroutines.flow.first
 
@@ -45,7 +44,7 @@ import kotlinx.coroutines.flow.first
  * What the Open with screens show: the platform the choice is about, the game's collections when
  * it's for a game, and the apps the games can open in.
  */
-private class OpenWithContext(
+internal class OpenWithContext(
   val scope: OpenWithScope,
   val platform: PlatformSlug,
   val platformName: String,
@@ -73,8 +72,9 @@ private class OpenWithContext(
   fun name(choice: LaunchChoice) = appName(choice, apps, platform)
 }
 
+/** The [OpenWithContext] for [scope], once it's read. */
 @Composable
-private fun rememberOpenWithContext(state: AppState, scope: OpenWithScope): OpenWithContext? {
+internal fun rememberOpenWithContext(state: AppState, scope: OpenWithScope): OpenWithContext? {
   val library = state.data.library
   val context by
     produceState<OpenWithContext?>(null, scope) {
@@ -102,8 +102,8 @@ private fun rememberOpenWithContext(state: AppState, scope: OpenWithScope): Open
 /**
  * Picks the app games open in, for what the screen was opened from: one game from its menu, a
  * platform's games from its menu or Settings → Emulators, or a collection's games on one platform
- * from the collection's menu. Any installed app can be picked, known emulators for the platform
- * first. Choosing an app, or clearing the choice, goes back.
+ * from the collection's menu. It lists the built-in session, the known emulators for the platform,
+ * then every other installed app. Choosing one, or clearing the choice, goes back.
  */
 @Composable
 internal fun OpenWithScreen(state: AppState, screen: Screen.OpenWith) {
@@ -111,148 +111,126 @@ internal fun OpenWithScreen(state: AppState, screen: Screen.OpenWith) {
   val context = rememberOpenWithContext(state, scope)
   val launch = state.data.settings.settings.collectAsState().value.launch
   Column(Modifier.fillMaxSize()) {
-    Text(
+    PageHeader(
       when (scope) {
         is OpenWithScope.Game -> "Open ${screen.title} with"
         is OpenWithScope.Platform -> "Open ${screen.title} games with"
         is OpenWithScope.Collection ->
           context?.let { "Open ${it.subject} with" } ?: "Open ${screen.title} games with"
       },
-      color = Palette.text,
-      fontSize = 28.sp,
-      modifier =
-        Modifier.padding(start = 48.dp, end = 48.dp, top = 32.dp, bottom = 16.dp).semantics {
-          heading()
-        },
     )
-    if (context == null) {
-      Spacer(Modifier.weight(1f))
-    } else {
-      val current = launch.choiceAt(scope)
-      val default = context.chain(launch).steps.firstOrNull { it.isDefault }?.choice?.withoutCore()
-      fun choose(choice: LaunchChoice?) {
-        state.data.settings.update { it.copy(launch = it.launch.withChoice(scope, choice)) }
-        state.navigator.back()
-      }
-      Row(
-        Modifier.fillMaxWidth().weight(1f).padding(horizontal = 48.dp),
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
-      ) {
-        val options = appOptions(context.platform, context.apps)
-        if (options.isEmpty()) {
-          Text(
-            "No app can open these games",
-            color = Palette.mutedText,
-            modifier = Modifier.weight(1f),
-          )
-        } else {
-          FocusLazyColumn(
-            Modifier.weight(1f),
-            contentPadding = PaddingValues(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            items(options, key = AppOption::key) { option ->
-              val notes =
-                listOfNotNull(
-                  "${context.platformName} default"
-                    .takeIf { option.known && option.choice.withoutCore() == default },
-                  "current".takeIf { option.choice == current },
-                )
-              OptionRow(
-                key = option.key,
-                label = option.label,
-                note = notes.joinToString(" · ").ifEmpty { null },
-                onConfirm = { choose(option.choice) },
-              )
-            }
-          }
-        }
-        Column(Modifier.width(360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text(
-            "Chosen for ${context.subject}",
-            color = Palette.mutedText,
-            modifier = Modifier.padding(top = 8.dp).semantics { heading() },
-          )
-          Text(
-            current?.let(context::name) ?: "Nothing chosen",
-            color = Palette.text,
-            modifier = Modifier.testTag("openWith:current"),
-          )
-          if ((scope as? OpenWithScope.Game)?.game is GameKey.Local) {
-            Text(
-              "Kept for this file · Moves to its game once on your server",
-              color = Palette.mutedText,
-            )
-          }
-          if (current != null) {
-            Text(
-              "If cleared: ${context.opensIn(launch.withChoice(scope, null)) ?: "no app"}",
-              color = Palette.mutedText,
-            )
-            MenuButton("clear", "Clear this choice") { choose(null) }
-          }
-        }
-      }
+    Box(Modifier.fillMaxWidth().weight(1f).padding(top = Space.m)) {
+      if (context != null) OpenWithPanes(state, context, launch)
     }
-    HintBar(listOf(Hint(Action.Confirm, "Choose"), Hint(Action.Back, "Back")))
+    HintBar(
+      listOf(
+        Hint(Action.Confirm, "Choose"),
+        Hint(Action.Search, "Search"),
+        Hint(Action.Back, "Back"),
+      ),
+    )
   }
 }
 
-/** An app to choose, with [note] saying whether it's the default or the current choice. */
+/** The apps to choose from, and beside them what's chosen now. */
 @Composable
-private fun OptionRow(
-  key: String,
-  label: String,
-  note: String?,
-  onConfirm: () -> Unit,
-) {
+private fun OpenWithPanes(state: AppState, context: OpenWithContext, launch: LaunchRules) {
+  val scope = context.scope
+  val current = launch.choiceAt(scope)
+  val default = context.chain(launch).steps.firstOrNull { it.isDefault }?.choice?.withoutCore()
+  fun choose(choice: LaunchChoice?) {
+    state.data.settings.update { it.copy(launch = it.launch.withChoice(scope, choice)) }
+    state.navigator.back()
+  }
+  val options = appOptions(context.platform, context.apps)
+  TwoPanes(
+    Modifier.fillMaxSize(),
+    startFraction = 0.58f,
+    start = { modifier ->
+      if (options.isEmpty()) {
+        EmptyState("No app for these games", modifier)
+      } else {
+        FocusLazyColumn(
+          modifier,
+          contentPadding = PaddingValues(bottom = Space.xl),
+          verticalArrangement = Arrangement.spacedBy(Space.xxs),
+        ) {
+          items(options, key = AppOption::key) { option ->
+            val notes =
+              listOfNotNull(
+                "${context.platformName} default"
+                  .takeIf { option.known && option.choice.withoutCore() == default },
+                "Current".takeIf { option.choice == current },
+              )
+            ListRow(
+              option.key,
+              option.label,
+              value = notes.joinToString(" · ").ifEmpty { null },
+              selected = option.choice == current,
+              onConfirm = { choose(option.choice) },
+            )
+          }
+        }
+      }
+    },
+    end = { modifier ->
+      Column(
+        modifier.padding(horizontal = RowTextInset),
+        verticalArrangement = Arrangement.spacedBy(Space.m),
+      ) {
+        Choice(
+          "Chosen for ${context.subject}",
+          current?.let(context::name) ?: "Nothing chosen",
+          "openWith:current",
+        )
+        if (current != null) {
+          Choice(
+            "If cleared",
+            context.opensIn(launch.withChoice(scope, null)) ?: "No app",
+            "openWith:cleared",
+          )
+        }
+        if ((scope as? OpenWithScope.Game)?.game is GameKey.Local) {
+          Text("Kept for this file · Moves to its game once on your server", role = TextRole.Detail)
+        }
+        if (current != null) Button("clear", "Clear choice", onConfirm = { choose(null) })
+      }
+    },
+  )
+}
+
+/** One of the facts beside the apps: its [label] over its [value], with the test tag [tag]. */
+@Composable
+private fun Choice(label: String, value: String, tag: String) {
   Column(
-    Modifier.fillMaxWidth()
-      .focusItem(key, onConfirm = onConfirm)
-      .background(Palette.tile)
-      .padding(horizontal = 20.dp, vertical = 10.dp),
+    Modifier.testTag(tag).semantics(mergeDescendants = true) {},
+    verticalArrangement = Arrangement.spacedBy(Space.xxs),
   ) {
-    Text(label, color = Palette.text)
-    note?.let { Text(it, color = Palette.mutedText, fontSize = 14.sp) }
+    Text(label, role = TextRole.Facts)
+    Text(value, role = TextRole.ItemTitle)
   }
 }
 
 /**
- * The lower screen for Open with: the rule chain that decides where the game, or the platform's
- * games, open, and why.
+ * The lower screen for Open with: where the game, or the platform's games, open, and the rule that
+ * decides it. The whole chain is on a game's Details.
  */
 @Composable
 internal fun OpenWithSecondary(state: AppState, screen: Screen.OpenWith) {
   val context = rememberOpenWithContext(state, screen.scope) ?: return
   val launch = state.data.settings.settings.collectAsState().value.launch
-  val steps = context.chain(launch).steps
-  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    val opensIn = context.opensIn(launch)
-    val subject = if (context.forGame) "it" else context.subject
-    Text(
-      when {
-        opensIn == null -> "No app on this device can open $subject"
-        context.forGame -> "Why it opens in $opensIn"
-        else -> "Why $subject open in $opensIn"
-      },
-      color = Palette.text,
-      fontSize = 20.sp,
-      fontWeight = FontWeight.SemiBold,
-      modifier = Modifier.semantics { heading() },
-    )
-    val lines = chainLines(steps, context.collections, context.platformName, context::name)
-    lines.forEachIndexed { index, line ->
-      Text(
-        (if (index > 0) "→ " else "") + line.text,
-        color = if (line.wins) Palette.text else Palette.mutedText,
-        fontWeight = if (line.wins) FontWeight.SemiBold else FontWeight.Normal,
-        modifier = Modifier.testTag("chain"),
-      )
-    }
-    Text(
-      "Game, then collection, then platform",
-      color = Palette.mutedText,
-    )
+  val chain = context.chain(launch)
+  val opensIn = context.opensIn(launch)
+  val subject =
+    if (context.forGame) screen.title else context.subject.replaceFirstChar { it.uppercase() }
+  Text(subject, role = TextRole.Facts, maxLines = 1)
+  Text(
+    opensIn?.let { "Opens in $it" } ?: noEmulator(context.platform),
+    Modifier.testTag("openWith:opensIn").semantics { heading() },
+    role = TextRole.LowerTitle,
+  )
+  decidingRule(chain, context.collections, context.platformName)?.let {
+    Text(it, Modifier.testTag("openWith:rule"), role = TextRole.Facts)
   }
 }
 

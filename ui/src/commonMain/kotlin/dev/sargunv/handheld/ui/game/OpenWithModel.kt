@@ -195,3 +195,27 @@ internal fun chainLines(
     }
   ChainLine("$level: $app$default$note", step.status == RuleStatus.Wins)
 }
+
+/**
+ * The rule that decides where [chain]'s games open, in words, such as "Chosen for this game" or
+ * "Game Boy default", or null when nothing opens them.
+ *
+ * @param collections the collections the rule can name.
+ */
+internal fun decidingRule(
+  chain: RuleChain,
+  collections: List<Collection>,
+  platformName: String,
+): String? {
+  val winner = chain.winner ?: return null
+  return when (val rule = winner.rule) {
+    LaunchRule.GameOverride -> "Chosen for this game"
+    is LaunchRule.CollectionOverride -> {
+      val collection = collections.firstOrNull { it.launchId == rule.collection }
+      "Chosen for ${collection?.name ?: "its collection"}"
+    }
+    LaunchRule.PlatformDefault -> "Chosen for $platformName games"
+    LaunchRule.BuiltInDefault,
+    LaunchRule.FirstInstalled -> "$platformName default"
+  }
+}

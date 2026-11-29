@@ -7,7 +7,7 @@ steps {
   ["shellcheck"] = Builtins.shellcheck
   // Only the design system draws in ui; see the script.
   ["design-system"] {
-    glob = List("ui/src/**/*.kt", "ui/design-allowlist.txt", "ui/scripts/check-design.sh")
+    glob = List("ui/src/**/*.kt", "ui/scripts/check-design.sh")
     check = "ui/scripts/check-design.sh"
   }
   ["cargo-clippy"] {

@@ -223,9 +223,8 @@ class LocalGameTest {
   fun aLocalGamePlaysWithoutARomIdAndItsSavesStayOnTheDevice() = runComposeUiTest {
     val launcher = FakeLauncher()
     openHomebrew(launcher)
-    onNodeWithText("Game Boy · 8 bytes · Not on your server").assertExists()
+    onNodeWithText("Game Boy · Not on your server").assertExists()
     onNodeWithTag("game:saves-local").assert(hasText("Saves kept on this device"))
-    awaitText("Opens in Built-in · Gambatte")
 
     press(Key.ButtonA)
     awaitText("Played")
@@ -239,7 +238,8 @@ class LocalGameTest {
     onNodeWithTag("menu:upload").assertExists()
     onNodeWithTag("menu:open-with").assertExists()
     onNodeWithTag("menu:cancel").assertDoesNotExist()
-    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
+    onNodeWithTag("menu:details").assertExists()
+    press(Key.ButtonA)
     awaitText("Open Homebrew with")
     awaitText("Kept for this file")
   }
@@ -265,14 +265,14 @@ class LocalGameTest {
     press(listOf(Key.DirectionRight, Key.ButtonA))
     awaitText("Play")
     press(Key.ButtonX)
-    assertFocused("menu:remove")
-    press(Key.ButtonA)
+    assertFocused("menu:open-with")
+    press(listOf(Key.DirectionDown, Key.ButtonA))
     awaitText("Can't download it again")
     // Cancel has focus first.
     assertFocused("remove:cancel")
     press(Key.ButtonA)
     assertTrue(homebrew.exists())
-    press(listOf(Key.ButtonX, Key.ButtonA, Key.DirectionRight, Key.ButtonA))
+    press(listOf(Key.ButtonX, Key.DirectionDown, Key.ButtonA, Key.DirectionRight, Key.ButtonA))
     // The game is gone, and so is its page.
     awaitTag("shelf:platform:1")
     waitUntil(timeoutMillis = 5_000) {
@@ -287,10 +287,9 @@ class LocalGameTest {
   @Test
   fun aChoiceMadeAsTheFileBecomesAServerGameIsThatGames() = runComposeUiTest {
     val data = openHomebrew()
-    awaitText("Opens in Built-in · Gambatte")
     press(Key.ButtonX)
-    awaitTag("menu:open-with")
-    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
+    assertFocused("menu:open-with")
+    press(Key.ButtonA)
     awaitText("Kept for this file")
     serverHasHomebrew = true
     data.romm.syncNow()
@@ -312,8 +311,8 @@ class LocalGameTest {
   fun uploadingALocalGameMakesItTheServersGame() = runComposeUiTest {
     openHomebrew()
     press(Key.ButtonX)
-    assertFocused("menu:remove")
-    press(listOf(Key.DirectionDown, Key.ButtonA))
+    assertFocused("menu:open-with")
+    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     awaitText("Upload Homebrew to RomM?")
     // Cancel has focus first, so nothing goes to the server by accident.
     assertFocused("upload:cancel")
@@ -344,15 +343,15 @@ class LocalGameTest {
     assertFocused("game:1")
     press(listOf(Key.DirectionRight, Key.ButtonA))
     awaitText("Play")
-    press(listOf(Key.ButtonX, Key.DirectionDown, Key.ButtonA))
+    press(listOf(Key.ButtonX, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     awaitTag("upload:confirm")
     press(listOf(Key.DirectionRight, Key.ButtonA))
-    awaitText("Uploading")
+    awaitText("Stop upload")
     press(Key.ButtonB)
     assertFocused(homebrewTag)
     press(Key.ButtonA)
-    awaitText("Uploading")
-    onNodeWithTag("primary").assertTextEquals("Uploading")
+    awaitText("Stop upload")
+    onNodeWithTag("primary").assert(hasText("Stop upload"))
     hold.complete(Unit)
     awaitText("Homebrew (World)")
   }
@@ -361,7 +360,7 @@ class LocalGameTest {
   fun aRefusedUploadSaysWhyAndOffersToSignInAgain() = runComposeUiTest {
     refuseUploads = true
     openHomebrew()
-    press(listOf(Key.ButtonX, Key.DirectionDown, Key.ButtonA))
+    press(listOf(Key.ButtonX, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     awaitTag("upload:confirm")
     press(listOf(Key.DirectionRight, Key.ButtonA))
     // A pasted token's permissions aren't known, so its sign-in may be why.
@@ -384,7 +383,7 @@ class LocalGameTest {
       RommCredentials(TestServer, "rmm_token", 1, "player", "d1", listOf("roms.write")),
     )
     openHomebrew()
-    press(listOf(Key.ButtonX, Key.DirectionDown, Key.ButtonA))
+    press(listOf(Key.ButtonX, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     awaitTag("upload:confirm")
     press(listOf(Key.DirectionRight, Key.ButtonA))
     awaitText("Upload refused · No upload permission")
@@ -398,7 +397,7 @@ class LocalGameTest {
       RommCredentials(TestServer, "rmm_token", 1, "player", "d1", listOf("roms.read")),
     )
     openHomebrew()
-    press(listOf(Key.ButtonX, Key.DirectionDown, Key.ButtonA))
+    press(listOf(Key.ButtonX, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     // It asks before anything goes to the server.
     awaitText("Sign in again to allow uploads?")
     onNodeWithText("Uploads not allowed by this sign-in").assertExists()
@@ -422,7 +421,7 @@ class LocalGameTest {
       RommCredentials(TestServer, "rmm_token", 1, "player", "d1", listOf("roms.read")),
     )
     openHomebrew()
-    press(listOf(Key.ButtonX, Key.DirectionDown, Key.ButtonA))
+    press(listOf(Key.ButtonX, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     awaitText("Uploads not allowed for your RomM account")
     onNodeWithTag("allowUploads:cancel").assertDoesNotExist()
     onNodeWithTag("upload:confirm").assertDoesNotExist()

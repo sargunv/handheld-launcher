@@ -37,6 +37,7 @@ import dev.sargunv.handheld.ui.design.PlaceholderCover
 import dev.sargunv.handheld.ui.design.PlatformTone
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.focus.LocalFocusScope
+import dev.sargunv.handheld.ui.game.GameItemMenu
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.input.onAction
@@ -178,7 +179,7 @@ internal fun GameGridPane(
     if (optionsOpen) {
       GridOptions(state, source, title, onDismissRequest = { optionsOpen = false })
     }
-    menuFor?.let { game -> LibraryGameMenu(state, game, onDismissRequest = { menuFor = null }) }
+    menuFor?.let { game -> GameItemMenu(state, game, onDismissRequest = { menuFor = null }) }
   }
 }
 

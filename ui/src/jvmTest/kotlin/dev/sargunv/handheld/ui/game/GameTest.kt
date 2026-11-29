@@ -4,6 +4,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -30,6 +31,7 @@ import dev.sargunv.handheld.ui.fakeRomm
 import dev.sargunv.handheld.ui.json
 import dev.sargunv.handheld.ui.launchApp
 import dev.sargunv.handheld.ui.page
+import dev.sargunv.handheld.ui.places.OpenTarget
 import dev.sargunv.handheld.ui.platform
 import dev.sargunv.handheld.ui.press
 import dev.sargunv.handheld.ui.rom
@@ -292,15 +294,17 @@ class GameTest {
     openGame(FakeLauncher())
 
     press(Key.ButtonX)
-    onNodeWithTag("menu:remove").assertIsFocused()
-    press(Key.ButtonA)
+    onNodeWithTag("menu:open-with").assertIsFocused()
+    press(listOf(Key.DirectionDown, Key.ButtonA))
+    awaitText("Remove Game 1?")
     // Cancel has focus first, so one press too many removes nothing.
     onNodeWithTag("remove:cancel").assertIsFocused()
     press(Key.ButtonA)
     assertTrue(gameFile.exists())
 
-    press(listOf(Key.ButtonX, Key.ButtonA, Key.DirectionRight, Key.ButtonA))
-    awaitText("Download (1 KiB)")
+    press(listOf(Key.ButtonX, Key.DirectionDown, Key.ButtonA, Key.DirectionRight, Key.ButtonA))
+    awaitText("Download")
+    onNode(hasTestTag("primary") and hasText("1 KiB")).assertExists()
     assertFalse(gameFile.exists())
     onNodeWithTag("primary").assertIsFocused()
   }
@@ -313,16 +317,17 @@ class GameTest {
     }
     openGame(launcher, apps)
 
-    press(listOf(Key.ButtonX, Key.DirectionDown, Key.ButtonA))
+    press(listOf(Key.ButtonX, Key.ButtonA))
     awaitText("Open Game 1 with")
     // The built-in session comes first, with the platform's core, and is the platform's default.
     // The known emulator follows, with the same core.
     onNodeWithTag("app:builtin:null").assertIsFocused()
-    onNodeWithText("Built-in · Gambatte").assertExists()
-    onNodeWithText("Game Boy default").assertExists()
+    onNode(hasTestTag("app:builtin:null") and hasText("Built-in · Gambatte")).assertExists()
+    onNode(hasTestTag("app:builtin:null") and hasText("Game Boy default")).assertExists()
     onNodeWithTag("app:com.retroarch:gambatte_libretro").assertExists()
-    awaitText("Why it opens in Built-in · Gambatte")
-    onNodeWithText("→ Platform Game Boy: Built-in · Gambatte (default) · opens here").assertExists()
+    // The lower screen names where the game opens, and the rule that decides it.
+    awaitText("Opens in Built-in · Gambatte")
+    onNodeWithTag("openWith:rule").assertTextEquals("Game Boy default")
 
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     awaitText("Play")
@@ -338,11 +343,11 @@ class GameTest {
     )
 
     // Back on Open with, the game's choice is current, and clearing it goes back to the default.
-    press(listOf(Key.ButtonX, Key.DirectionDown, Key.ButtonA))
-    awaitText("Why it opens in Notes")
-    onNodeWithText("→ Platform Game Boy: Built-in · Gambatte (default) · overridden").assertExists()
-    onNodeWithTag("openWith:current").assertTextEquals("Notes")
-    onNodeWithText("If cleared: Built-in · Gambatte").assertExists()
+    press(listOf(Key.ButtonX, Key.ButtonA))
+    awaitText("Opens in Notes")
+    onNodeWithTag("openWith:rule").assertTextEquals("Chosen for this game")
+    onNodeWithTag("openWith:current").assert(hasText("Notes"))
+    onNodeWithTag("openWith:cleared").assert(hasText("Built-in · Gambatte"))
     press(listOf(Key.DirectionRight, Key.ButtonA))
     awaitText("Play")
     press(Key.ButtonA)
@@ -351,18 +356,16 @@ class GameTest {
   }
 
   @Test
-  fun theLowerScreenShowsTheSaveHistory() = runComposeUiTest {
+  fun thePageShowsTheSaveHistory() = runComposeUiTest {
     val kept = KeptSave("/kept", Clock.System.now() - 3.hours, SaveCopy.Device, "mgba", 2048)
     openGame(FakeLauncher(keptSaves = listOf(kept)))
     awaitText("Steam Deck")
-    onNodeWithText("mgba · 1 day ago · 8 KiB", substring = true).assertExists()
+    onNode(hasText("Steam Deck") and hasText("mgba") and hasText("1 day ago")).assertExists()
     onNodeWithText("This device's copy").assertExists()
-    onNodeWithText("Opens in Built-in · Gambatte").assertExists()
-    onNodeWithTag("game:header").assertDoesNotExist()
   }
 
   @Test
-  fun theLowerScreenShowsWhatTheCopyOnTheDeviceSays() = runComposeUiTest {
+  fun detailsShowTheFileItsHeaderAndTheRulesThatDecideWhereItOpens() = runComposeUiTest {
     val read = mutableListOf<String>()
     val headers = RomHeaders { _, path ->
       read += path
@@ -372,9 +375,50 @@ class GameTest {
       )
     }
     openGame(FakeLauncher(), romHeaders = headers)
-    awaitText("This copy")
-    onNodeWithText("Title TIC-TAC-TOE · ROM 32 KiB").assertExists()
+    // The page itself shows none of it.
+    onNodeWithText("TIC-TAC-TOE").assertDoesNotExist()
+
+    press(Key.ButtonX)
+    awaitTag("menu:details")
+    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
+    awaitTag("details:header")
+    onNode(hasText("Title") and hasText("TIC-TAC-TOE")).assertExists()
+    onNode(hasText("ROM") and hasText("32 KiB")).assertExists()
+    onNodeWithTag("details:path").assert(hasText("ROMs/gb/Game 1.gb"))
+    onNodeWithTag("details:volume").assert(hasText("Test storage"))
+    onNodeWithText("Platform Game Boy: Built-in · Gambatte (default) · opens here").assertExists()
     assertEquals(listOf(gameFile.path), read.distinct())
+  }
+
+  @Test
+  fun thePageListsTheAchievementsAndWhichAreUnlocked() = runComposeUiTest {
+    val achievements =
+      """"ra_id": 9, "merged_ra_metadata": {"achievements": [
+      {"ra_id": 1, "title": "First steps", "points": 5},
+      {"ra_id": 2, "title": "All clear", "description": "Clear every puzzle", "points": 25}]},"""
+    val withSet = rom(1).replace("\"url_cover\": \"\",", "\"url_cover\": \"\", $achievements")
+    val server = fakeRomm { path, _ ->
+      json(
+        when (path) {
+          "platforms" -> "[${platform()}]"
+          "roms" -> page(listOf(withSet))
+          "roms/identifiers" -> "[1]"
+          "roms/1" -> withSet
+          "users/me" ->
+            """{"id": 1, "username": "player", "ra_username": "player", "ra_progression":
+            {"results": [{"rom_ra_id": 9, "earned_achievements": [{"id": "1"}]}]}}"""
+          "collections",
+          "collections/smart" -> "[]"
+          "saves" -> "[]"
+          else -> return@fakeRomm respondError(HttpStatusCode.NotFound)
+        },
+      )
+    }
+    launchApp(temp, server, open = OpenTarget.Game(1))
+    awaitText("1 of 2 unlocked")
+    onNode(hasText("First steps") and hasText("Unlocked")).assertExists()
+    onNode(hasText("All clear") and hasText("Clear every puzzle") and hasText("Locked"))
+      .assertExists()
   }
 
   private companion object {

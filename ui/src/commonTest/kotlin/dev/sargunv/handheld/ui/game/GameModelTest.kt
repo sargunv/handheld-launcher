@@ -32,12 +32,11 @@ class GameModelTest {
   @Test
   fun thePrimaryActionFollowsTheGamesState() {
     assertNull(primaryAction(rom, null, playing = false))
+    val download = primaryAction(rom, RomStatus.NotOnDevice, playing = false)
+    assertEquals("Download", download?.label)
+    assertEquals("4 MiB", download?.detail)
     assertEquals(
-      "Download (4 MiB)",
-      primaryAction(rom, RomStatus.NotOnDevice, playing = false)?.label,
-    )
-    assertEquals(
-      PrimaryAction.Waiting("Downloading 40%"),
+      PrimaryAction.Waiting("Downloading", "40%", showsProgress = true, progress = 0.4f),
       primaryAction(rom, RomStatus.Downloading(1_680_000, 4_200_000), playing = false),
     )
     assertEquals(PrimaryAction.Retry, primaryAction(rom, RomStatus.Failed("x"), playing = false))

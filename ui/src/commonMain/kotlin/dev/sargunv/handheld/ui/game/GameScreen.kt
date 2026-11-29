@@ -1,14 +1,22 @@
 package dev.sargunv.handheld.ui.game
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -19,16 +27,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.composeunstyled.Text
 import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.downloads.LocalGameState
 import dev.sargunv.handheld.data.downloads.RomStatus
@@ -38,11 +44,18 @@ import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Rom
-import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.Button
+import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverArt
+import dev.sargunv.handheld.ui.design.CoverMark
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.HintBar
+import dev.sargunv.handheld.ui.design.PlatformTone
+import dev.sargunv.handheld.ui.design.ProgressBar
+import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.Text
+import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.downloads.downloadFailedLabel
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.input.Action
@@ -50,13 +63,14 @@ import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.navigation.BackHandler
 import dev.sargunv.handheld.ui.places.AppState
-import dev.sargunv.handheld.ui.places.MenuButton
 import dev.sargunv.handheld.ui.places.NOT_ON_SERVER
 import dev.sargunv.handheld.ui.places.Screen
 import dev.sargunv.handheld.ui.saves.SaveConflictScreen
 import dev.sargunv.handheld.ui.saves.StillRunningDialog
-import dev.sargunv.handheld.ui.signin.AllowUploadsDialog
+import dev.sargunv.handheld.ui.saves.recordLine
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 
 /** What the Game screen knows of its game. */
 private sealed interface ShownGame {
@@ -92,14 +106,25 @@ private fun rememberShownGame(state: AppState, key: GameKey): ShownGame {
   return shown
 }
 
+/** The name of [game]'s platform, as the server names it. */
+@Composable
+internal fun rememberPlatformName(state: AppState, game: LibraryGame?): String {
+  val platforms by
+    remember(state.data.library) { state.data.library.platforms() }.collectAsState(emptyList())
+  if (game == null) return ""
+  return platforms.find { it.id == game.platformId }?.name ?: game.platformSlug.value
+}
+
 /**
- * A game: one primary action, focused first, that plays the game when it's on the device and
- * downloads it when it isn't. Everything else is in the menu. When [Screen.Game.play] asks, it
- * plays the game as it opens, if the game is on the device. A local game is always on the device,
- * and isn't on the server, so its saves stay on the device.
+ * A game: its cover, its title and facts, and one primary action, focused first, that plays the
+ * game when it's on the device and downloads it when it isn't, with the player's record with the
+ * game beside it. Below, the page scrolls through About, Saves and Achievements, which Up and Down
+ * scroll while the primary action keeps focus. Everything else is in the menu. When
+ * [Screen.Game.play] asks, it plays the game as it opens, if the game is on the device. A local
+ * game is always on the device, and isn't on the server, so its saves stay on the device.
  *
  * A launch runs while the screen shows, so while one is under way, leaving the screen asks first,
- * and the menu and the main menu wait. An upload goes on when the screen goes away.
+ * and the menu, search and the main menu wait. An upload goes on when the screen goes away.
  */
 @Composable
 internal fun GameScreen(state: AppState, screen: Screen.Game) {
@@ -152,13 +177,16 @@ internal fun GameScreen(state: AppState, screen: Screen.Game) {
       !playing &&
       !actions.checkingUploads &&
       upload?.isRunning != true
+  PlatformTone(current?.platformSlug)
+  val sections = rememberScrollState()
+  val step = with(LocalDensity.current) { (Space.xxl * 2).toPx() }
   BackHandler(onBack = actions::back, Modifier.fillMaxSize(), enabled = gameBusy) {
     FocusScope(
       Modifier.fillMaxSize().onAction { action ->
         when {
           action == Action.Menu && hasMenu -> actions.dialog = GameDialog.Menu
-          // The main menu waits for the launch, as it would leave the screen.
-          action == Action.MainMenu && gameBusy -> Unit
+          // The main menu and search wait for the launch, as they would leave the screen.
+          (action == Action.MainMenu || action == Action.Search) && gameBusy -> Unit
           else -> return@onAction false
         }
         true
@@ -174,143 +202,33 @@ internal fun GameScreen(state: AppState, screen: Screen.Game) {
         return@FocusScope
       }
       Column(Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(48.dp)) {
-          // A wide box, such as a Nintendo 64's, shrinks to leave the details room on a narrow
-          // screen.
-          val coverWidth = maxWidth * 0.4f
-          Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            Cover(
-              CoverArt(
-                screen.title,
-                current?.platformSlug,
-                current?.platformSlug?.value.orEmpty(),
-                (current as? Rom)?.let { it.coverLargeUrl ?: it.coverSmallUrl },
-              ),
-              height = Design.metrics.pageCoverHeight,
-              modifier = Modifier.widthIn(max = coverWidth),
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-              Text(
-                screen.title,
-                color = Palette.text,
-                fontSize = 28.sp,
-                modifier = Modifier.semantics { heading() },
-              )
-              current?.let { GameFacts(state, it) }
-              if (shown == ShownGame.Gone) {
-                Text(
-                  "File no longer on this device",
-                  color = Palette.mutedText,
-                  modifier = Modifier.testTag("note"),
-                )
-              }
-              if (current != null && primary != null) {
-                MenuButton("primary", primary.label, enabled = primary.isAction) {
-                  when (primary) {
-                    is PrimaryAction.Download ->
-                      if (current is Rom) state.data.downloads.enqueue(current)
-                    PrimaryAction.Retry ->
-                      if (current is Rom) state.data.downloads.retry(current.id)
-                    is PrimaryAction.Play -> actions.play(current, primary.path)
-                    is PrimaryAction.StopUpload -> state.data.uploads.stop()
-                    is PrimaryAction.Waiting -> Unit
-                  }
-                }
-              }
-              val lines = statusLines(status)
-              for ((index, line) in (lines + actions.notes).withIndex()) {
-                // A screen reader says how the last thing the player did here went, such as a play,
-                // and a failed download, when they appear. Progress changes too often to announce.
-                val announce = status is RomStatus.Failed || index >= lines.size
-                Text(
-                  line,
-                  color = Palette.mutedText,
-                  modifier =
-                    Modifier.testTag("note").semantics {
-                      if (announce) liveRegion = LiveRegionMode.Polite
-                    },
-                )
-              }
-              (current as? Rom)?.summary?.let {
-                Text(
-                  it,
-                  color = Palette.mutedText,
-                  maxLines = 3,
-                  overflow = TextOverflow.Ellipsis,
-                )
-              }
-            }
-          }
-        }
+        GamePage(
+          state,
+          screen,
+          current,
+          shown == ShownGame.Gone,
+          status,
+          primary,
+          actions,
+          sections,
+          Modifier.fillMaxWidth().weight(1f),
+          // The primary action is the page's one control, so Up and Down on it scroll what's below.
+          onScroll = { down ->
+            scope.launch { sections.animateScrollBy(if (down) step else -step) }
+          },
+        )
         HintBar(
           buildList {
             if (primary?.isAction == true) add(Hint(Action.Confirm, primary.hint))
-            add(Hint(Action.Back, "Back"))
             if (hasMenu) add(Hint(Action.Menu, "Menu"))
+            if (sections.maxValue > 0) add(Hint(Action.Down, "Scroll", axis = true))
+            if (!gameBusy) add(Hint(Action.Search, "Search"))
+            add(Hint(Action.Back, "Back"))
           },
           mainMenu = !gameBusy,
         )
       }
-      val close = { actions.dialog = null }
-      when (val dialog = actions.dialog) {
-        GameDialog.Menu ->
-          if (current != null) {
-            GameMenu(
-              current,
-              status,
-              uploading,
-              onDismissRequest = close,
-              onCancelDownload = {
-                close()
-                if (current is Rom) state.data.downloads.cancel(current.id)
-              },
-              onRemove = { actions.dialog = GameDialog.Remove },
-              onUpload = {
-                close()
-                actions.askToUpload()
-              },
-              onOpenWith = {
-                close()
-                state.navigator.push(
-                  Screen.OpenWith(OpenWithScope.Game(current.key), current.title),
-                )
-              },
-            )
-          }
-        GameDialog.Remove ->
-          if (current != null) {
-            RemoveDialog(current, close) {
-              close()
-              actions.remove(current)
-            }
-          }
-        is GameDialog.Upload ->
-          if (current is LocalGame) {
-            UploadDialog(current, close) {
-              close()
-              actions.upload(current, dialog.access)
-            }
-          }
-        is GameDialog.AllowUploads ->
-          AllowUploadsDialog(
-            dialog.reason,
-            onSignInAgain = {
-              close()
-              state.signOut(allowUploads = true, keepQueue = true)
-            },
-            onDismissRequest = close,
-          )
-        GameDialog.Leave ->
-          LeaveDialog(
-            screen.title,
-            onStay = close,
-            onLeave = {
-              close()
-              state.navigator.back()
-            },
-          )
-        null -> Unit
-      }
+      GameDialogs(state, screen, current, status, uploading, actions)
       actions.stillRunning?.let { asking ->
         StillRunningDialog(asking.question, onChoose = { asking.answer.complete(it) })
       }
@@ -319,27 +237,177 @@ internal fun GameScreen(state: AppState, screen: Screen.Game) {
 }
 
 /**
- * The game's platform, release year and genres, on one line. A local game has its platform, its
- * size, and that it isn't on the server.
+ * The page itself: the cover, then the title, the facts, the primary action with the record line,
+ * what the last thing done here came to, and the sections, which scroll with [sections].
  */
 @Composable
-private fun GameFacts(state: AppState, game: LibraryGame) {
-  val platforms by
-    remember(state.data.library) { state.data.library.platforms() }.collectAsState(emptyList())
-  val platform = platforms.find { it.id == game.platformId }?.name ?: game.platformSlug.value
+private fun GamePage(
+  state: AppState,
+  screen: Screen.Game,
+  game: LibraryGame?,
+  gone: Boolean,
+  status: RomStatus?,
+  primary: PrimaryAction?,
+  actions: GameActions,
+  sections: ScrollState,
+  modifier: Modifier,
+  onScroll: (down: Boolean) -> Unit,
+) {
+  val metrics = Design.metrics
+  val platformName = rememberPlatformName(state, game)
+  BoxWithConstraints(modifier) {
+    // A wide box, such as a Nintendo 64's, shrinks to leave the rest room on a narrow screen.
+    val coverRoom = maxWidth * 0.34f
+    Row(
+      Modifier.fillMaxSize()
+        .padding(start = metrics.pageMargin, end = metrics.pageMargin, top = metrics.pageTop * 2),
+      horizontalArrangement = Arrangement.spacedBy(Space.xxl),
+    ) {
+      Cover(
+        CoverArt(
+          screen.title,
+          game?.platformSlug,
+          platformName,
+          (game as? Rom)?.let { it.coverLargeUrl ?: it.coverSmallUrl },
+        ),
+        height = metrics.pageCoverHeight,
+        modifier = Modifier.widthIn(max = coverRoom),
+        mark = coverMark(game, status),
+      )
+      Column(Modifier.weight(1f).fillMaxHeight()) {
+        Text(
+          screen.title,
+          Modifier.semantics { heading() },
+          role = TextRole.GameTitle,
+          maxLines = 2,
+        )
+        if (game != null) {
+          Spacer(Modifier.height(Space.s))
+          Text(gameFacts(game, platformName), role = TextRole.Facts, maxLines = 1)
+        }
+        if (gone) {
+          Spacer(Modifier.height(Space.s))
+          Text("File no longer on this device", Modifier.testTag("note"), role = TextRole.Facts)
+        }
+        if (game != null && primary != null) {
+          Spacer(Modifier.height(Space.xl))
+          PrimaryRow(state, game, primary, actions, onScroll)
+        }
+        val lines = statusLines(status)
+        val notes = lines + actions.notes
+        if (notes.isNotEmpty()) Spacer(Modifier.height(Space.m))
+        for ((index, line) in notes.withIndex()) {
+          // A screen reader says how the last thing the player did here went, such as a play, and a
+          // failed download, when they appear. Progress changes too often to announce.
+          val failed = status is RomStatus.Failed && index < lines.size
+          Text(
+            line,
+            Modifier.testTag("note").semantics {
+              if (failed || index >= lines.size) liveRegion = LiveRegionMode.Polite
+            },
+            role = TextRole.Facts,
+            color = if (failed) Design.colors.fail else Design.colors.quiet,
+          )
+        }
+        if (game != null) {
+          Spacer(Modifier.height(Space.xl))
+          Column(
+            // The sections keep to a width that reads well.
+            Modifier.widthIn(max = metrics.formWidth).weight(1f).verticalScroll(sections),
+            verticalArrangement = Arrangement.spacedBy(Space.xxl),
+          ) {
+            GameSections(state, game)
+            Spacer(Modifier.height(Space.s))
+          }
+        }
+      }
+    }
+  }
+}
+
+/** The primary action, with how far it's come under it and the player's record beside it. */
+@Composable
+private fun PrimaryRow(
+  state: AppState,
+  game: LibraryGame,
+  primary: PrimaryAction,
+  actions: GameActions,
+  onScroll: (down: Boolean) -> Unit,
+) {
+  val record by remember(game.key) { state.data.record(game.key) }.collectAsState(null)
+  Row(
+    horizontalArrangement = Arrangement.spacedBy(Space.l),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+      Button(
+        "primary",
+        primary.label,
+        onConfirm = {
+          when (primary) {
+            is PrimaryAction.Download -> if (game is Rom) state.data.downloads.enqueue(game)
+            PrimaryAction.Retry -> if (game is Rom) state.data.downloads.retry(game.id)
+            is PrimaryAction.Play -> actions.play(game, primary.path)
+            is PrimaryAction.StopUpload -> state.data.uploads.stop()
+            is PrimaryAction.Waiting -> Unit
+          }
+        },
+        kind = ButtonKind.Primary,
+        detail = primary.detail,
+        enabled = primary.isAction,
+        onAction = { action ->
+          when (action) {
+            Action.Down -> onScroll(true)
+            Action.Up -> onScroll(false)
+            else -> return@Button false
+          }
+          true
+        },
+      )
+      if (primary.showsProgress) ProgressBar(primary.progress)
+    }
+    record?.let {
+      val now = remember(it) { Clock.System.now() }
+      Text(recordLine(it, now), Modifier.weight(1f, fill = false), role = TextRole.Facts)
+    }
+  }
+}
+
+/** The cover's mark for [game] in [status]. */
+private fun coverMark(game: LibraryGame?, status: RomStatus?): CoverMark? =
+  when {
+    game is LocalGame -> CoverMark.NotOnServer
+    else ->
+      when (status) {
+        is RomStatus.OnDevice -> CoverMark.OnDevice
+        RomStatus.Queued -> CoverMark.Queued
+        is RomStatus.Downloading -> CoverMark.Downloading(status.fraction)
+        is RomStatus.Failed -> CoverMark.Failed
+        RomStatus.NotOnDevice,
+        null -> null
+      }
+  }
+
+/**
+ * The game's facts on one line: its platform, release year, genres and maker. A local game has its
+ * platform, and that it isn't on the server.
+ */
+internal fun gameFacts(game: LibraryGame, platformName: String): String {
   val facts =
     when (game) {
       // An ISO instant starts with its year.
-      is Rom -> listOfNotNull(platform, game.releaseDate?.toString()?.take(4)) + game.genres.take(2)
-      is LocalGame ->
-        listOf(
-          platform,
-          formatSize(game.sizeBytes),
-          NOT_ON_SERVER,
-        )
+      is Rom ->
+        listOfNotNull(platformName, game.releaseDate?.toString()?.take(4)) +
+          game.genres.take(2) +
+          listOfNotNull(game.makers.firstOrNull())
+      is LocalGame -> listOf(platformName, NOT_ON_SERVER)
     }
-  Text(facts.joinToString(" · "), color = Palette.mutedText)
+  return facts.joinToString(" · ")
 }
+
+/** Who made the game: its developers when the metadata says, else every company it names. */
+internal val Rom.makers: List<String>
+  get() = developers.ifEmpty { companies }
 
 /** The collections [game] is in, as launch rules name them. A local game is in none. */
 internal suspend fun collectionsOf(data: HandheldData, game: LibraryGame) =
@@ -348,9 +416,17 @@ internal suspend fun collectionsOf(data: HandheldData, game: LibraryGame) =
     is LocalGame -> emptySet()
   }
 
+/** How far a download has come, or null before its size is known. */
+private val RomStatus.Downloading.fraction: Float?
+  get() = if (totalBytes > 0) bytesDownloaded.toFloat() / totalBytes else null
+
 /** What the primary action does, by the game's [RomStatus]. */
 internal sealed interface PrimaryAction {
   val label: String
+
+  /** A fact after the label, such as a download's size or how far it's come. */
+  val detail: String?
+    get() = null
 
   /** What the hint bar calls it. */
   val hint: String
@@ -360,12 +436,22 @@ internal sealed interface PrimaryAction {
   val isAction: Boolean
     get() = true
 
+  /** Whether a bar under it shows how far it's come, which is [progress], when known. */
+  val showsProgress: Boolean
+    get() = false
+
+  val progress: Float?
+    get() = null
+
   data class Download(val sizeBytes: Long) : PrimaryAction {
-    override val label = "Download (${formatSize(sizeBytes)})"
+    override val label = "Download"
+    override val detail = formatSize(sizeBytes)
+    override val hint = "Download"
   }
 
   data object Retry : PrimaryAction {
     override val label = "Retry download"
+    override val hint = "Retry"
   }
 
   data class Play(val path: String) : PrimaryAction {
@@ -374,12 +460,19 @@ internal sealed interface PrimaryAction {
 
   /** The upload is sending the file, [percent] of it once the server says. */
   data class StopUpload(val percent: Int?) : PrimaryAction {
-    override val label = "Uploading${percent?.let { " $it%" }.orEmpty()}"
-    override val hint = "Stop upload"
+    override val label = "Stop upload"
+    override val detail = percent?.let { "$it%" }
+    override val showsProgress = true
+    override val progress = percent?.let { it / 100f }
   }
 
   /** The game is on its way or running, so the action waits. */
-  data class Waiting(override val label: String) : PrimaryAction {
+  data class Waiting(
+    override val label: String,
+    override val detail: String? = null,
+    override val showsProgress: Boolean = false,
+    override val progress: Float? = null,
+  ) : PrimaryAction {
     override val isAction = false
   }
 }
@@ -394,22 +487,24 @@ internal fun primaryAction(
   when (status) {
     null -> null
     RomStatus.NotOnDevice -> PrimaryAction.Download(game.sizeBytes)
-    RomStatus.Queued -> PrimaryAction.Waiting("Queued to download")
+    RomStatus.Queued -> PrimaryAction.Waiting("Queued", showsProgress = true)
     is RomStatus.Downloading -> {
-      val percent =
-        if (status.totalBytes > 0) " ${status.bytesDownloaded * 100 / status.totalBytes}%" else ""
-      PrimaryAction.Waiting("Downloading$percent")
+      val fraction = status.fraction
+      PrimaryAction.Waiting(
+        "Downloading",
+        fraction?.let { "${(it * 100).toInt()}%" },
+        showsProgress = true,
+        progress = fraction,
+      )
     }
     is RomStatus.Failed -> PrimaryAction.Retry
     is RomStatus.OnDevice ->
       if (playing) PrimaryAction.Waiting(progress ?: "Playing") else PrimaryAction.Play(status.path)
   }
 
-/** The lines under the primary action that say how a download is going. */
+/** The lines under the primary action that say how a download went. */
 private fun statusLines(status: RomStatus?): List<String> =
   when (status) {
-    is RomStatus.Downloading ->
-      listOf("${formatSize(status.bytesDownloaded)} of ${formatSize(status.totalBytes)}")
     is RomStatus.Failed -> listOf(downloadFailedLabel(status.error))
     else -> emptyList()
   }

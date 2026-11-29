@@ -27,6 +27,8 @@ kotlin {
       implementation(libs.qrcode.kotlin)
       implementation(libs.kermit)
     }
+    // The desktop draws manuals with PDFBox; Android has its own PDF renderer.
+    jvmMain.dependencies { implementation(libs.pdfbox) }
     commonTest.dependencies {
       implementation(libs.kotlin.test)
       implementation(libs.kotlinx.coroutines.test)

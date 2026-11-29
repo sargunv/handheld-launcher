@@ -21,6 +21,15 @@ sealed interface Screen {
   }
 
   /**
+   * A game's machinery, from its menu: its file and where it is, what its header says, and the rule
+   * chain that decides where it opens.
+   */
+  data class Details(val key: GameKey, val title: String) : Screen
+
+  /** The manual RomM keeps for the ROM [romId], from its game's menu. */
+  data class Manual(val romId: Long, val title: String) : Screen
+
+  /**
    * The app games open in, for [scope]: a game, from its menu, a platform, from its menu or
    * Settings, or a collection's games on one platform, from the collection's menu. [title] names
    * the game, the platform or the collection.

@@ -2,10 +2,9 @@ package dev.sargunv.handheld.ui.places
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.sargunv.handheld.domain.platform.PlatformCatalog
 import dev.sargunv.handheld.ui.awaitFocused
@@ -51,7 +50,7 @@ class OpenRequestTest {
   fun aGameOpensOverHome() = runComposeUiTest {
     launchApp(temp, server, open = OpenTarget.Game(2))
     awaitTag("primary")
-    onNodeWithText("Game 2").assert(isHeading())
+    onNode(hasText("Game 2") and isHeading()).assertExists()
     press(Key.ButtonB)
     awaitTag("RecentlyPlayed:1")
   }

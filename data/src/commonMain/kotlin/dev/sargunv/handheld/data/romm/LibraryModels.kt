@@ -75,7 +75,17 @@ internal data class RommRom(
 internal data class RommRaMetadata(val achievements: List<RommRaAchievement> = emptyList())
 
 /** One of a game's achievements, as RomM keeps it. */
-@Serializable internal data class RommRaAchievement(@SerialName("ra_id") val raId: Long? = null)
+@Serializable
+internal data class RommRaAchievement(
+  @SerialName("ra_id") val raId: Long? = null,
+  val title: String? = null,
+  val description: String? = null,
+  val points: Int? = null,
+  /** Server-relative paths of the badge RomM keeps, unlocked and locked. */
+  @SerialName("badge_path") val badgePath: String? = null,
+  @SerialName("badge_path_lock") val badgePathLock: String? = null,
+  @SerialName("display_order") val displayOrder: Int? = null,
+)
 
 /** What one user keeps about a ROM. */
 @Serializable
