@@ -173,7 +173,7 @@ private fun HomeSample() {
             CoverTile(
               "played:${FinalFantasyX.id}",
               FinalFantasyX.art,
-              metrics.heroCoverHeight,
+              metrics.shelfCoverHeight,
               facts = FinalFantasyX.facts,
               mark = CoverMark.OnDevice,
             )

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -140,7 +139,7 @@ internal fun HomePlace(state: AppState) {
       sync == SyncStatus.FirstSync ||
       (!shelves.hasGames && (sync == SyncStatus.NotStarted || sync == SyncStatus.Syncing))
   val shown = settings.visible.filterNot(shelves::isEmpty)
-  val heroKey = shelves.played.firstOrNull()?.let { gameKey(HomeShelf.RecentlyPlayed, it) }
+  val firstPlayed = shelves.played.firstOrNull()?.let { gameKey(HomeShelf.RecentlyPlayed, it) }
   val focused = state.focused
   val hasItem = !waiting && focused != null && shown.isNotEmpty()
 
@@ -158,20 +157,20 @@ internal fun HomePlace(state: AppState) {
       true
     },
   ) {
-    FocusScope(Modifier.fillMaxSize(), initialFocus = heroKey) {
+    FocusScope(Modifier.fillMaxSize(), initialFocus = firstPlayed) {
       val homeScope = LocalFocusScope.current
       // Home opens on the first game played, and focus rests there until the player moves it.
       // The library's shelves land one by one, Recently played sometimes last, so until the
       // player moves, focus goes to the first game played whenever it lands. Once they move,
       // nothing that lands takes focus.
-      LaunchedEffect(waiting, heroKey, focused) {
+      LaunchedEffect(waiting, firstPlayed, focused) {
         if (opened || waiting) return@LaunchedEffect
         if (landedOn == null) landedOn = focused
         when {
           focused != null && landedOn != null && focused != landedOn -> opened = true
-          heroKey != null -> {
+          firstPlayed != null -> {
             opened = true
-            homeScope?.focus(heroKey)
+            homeScope?.focus(firstPlayed)
           }
         }
       }
@@ -244,15 +243,14 @@ private fun Shelves(
               HomeShelf.RecentlyPlayed,
               HomeShelf.RecentlyAdded -> {
                 val games = if (shelf == HomeShelf.RecentlyPlayed) shelves.played else shelves.added
-                itemsIndexed(games, key = { _, game -> gameKey(shelf, game) }) { index, game ->
+                // Every cover is the same size, so only focus makes one larger.
+                items(games, key = { game -> gameKey(shelf, game) }) { game ->
                   val status = statusOf(game, statuses)
                   val platform = platformName(game, names)
-                  // The first game played is the larger one.
-                  val hero = shelf == HomeShelf.RecentlyPlayed && index == 0
                   CoverTile(
                     gameKey(shelf, game),
-                    coverArt(game, platform, large = hero),
-                    if (hero) metrics.heroCoverHeight else metrics.shelfCoverHeight,
+                    coverArt(game, platform),
+                    metrics.shelfCoverHeight,
                     Modifier.describes(state, Focused.OnGame(game)),
                     facts = gameFacts(game, platform),
                     mark = coverMark(game, status),
@@ -311,11 +309,7 @@ private fun Placeholders(shown: List<HomeShelf>) {
         ShelfRow {
           when (shelf) {
             HomeShelf.RecentlyPlayed,
-            HomeShelf.RecentlyAdded ->
-              items(8) { index ->
-                val hero = shelf == HomeShelf.RecentlyPlayed && index == 0
-                PlaceholderCover(if (hero) metrics.heroCoverHeight else metrics.shelfCoverHeight)
-              }
+            HomeShelf.RecentlyAdded -> items(8) { PlaceholderCover(metrics.shelfCoverHeight) }
             HomeShelf.Platforms -> items(6) { PlaceholderTile(platform = true) }
             HomeShelf.Collections -> items(6) { PlaceholderTile() }
           }
