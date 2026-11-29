@@ -42,6 +42,7 @@ import dev.sargunv.handheld.data.downloads.StorageTarget
 import dev.sargunv.handheld.data.romm.RommAccount
 import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.downloads.rememberStorageSpaces
 import dev.sargunv.handheld.ui.focus.FocusLazyColumn
 import dev.sargunv.handheld.ui.focus.FocusScope
@@ -52,7 +53,6 @@ import dev.sargunv.handheld.ui.focus.help
 import dev.sargunv.handheld.ui.game.InstalledApp
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
-import dev.sargunv.handheld.ui.input.HintBar
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.signedIn
 import dev.sargunv.handheld.ui.signin.AllowUploadsDialog
@@ -303,7 +303,7 @@ private fun SectionRow(
         .focusItem(section.key, onConfirm = onFocus) { action ->
           action == Action.Right && onRight()
         }
-        .background(if (selected) Palette.tile else Palette.background)
+        .then(if (selected) Modifier.background(Palette.tile) else Modifier)
         .padding(horizontal = 20.dp, vertical = 12.dp),
   )
 }

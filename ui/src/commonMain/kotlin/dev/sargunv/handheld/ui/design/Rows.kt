@@ -1,0 +1,179 @@
+package dev.sargunv.handheld.ui.design
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.dp
+import dev.sargunv.handheld.ui.focus.focusItem
+import dev.sargunv.handheld.ui.input.Action
+
+/**
+ * A row in a list, such as a menu's item or a component on About: its [title], with a [value] at
+ * its end and a [detail] under the title when it has them. It rests on the ground, and a raised
+ * surface rises under it when it's focused.
+ *
+ * @param key the row's focus key; see [focusItem].
+ * @param selected marks the row that's current, such as the place showing in the main menu, and
+ *   says whether it is to accessibility services; null for a row that's never current.
+ * @param enabled whether confirming does something now. Accessibility services say when it doesn't;
+ *   it still takes focus.
+ * @param description the row's label for accessibility services, when its text doesn't say.
+ * @param trailing drawn at the row's end, after the value, such as a toggle.
+ */
+@Composable
+fun ListRow(
+  key: String,
+  title: String,
+  modifier: Modifier = Modifier,
+  value: String? = null,
+  detail: String? = null,
+  selected: Boolean? = null,
+  enabled: Boolean = true,
+  role: Role? = null,
+  description: String? = null,
+  stateDescription: String? = null,
+  onConfirm: (() -> Unit)? = null,
+  onAction: (Action) -> Boolean = { false },
+  trailing: (@Composable () -> Unit)? = null,
+) {
+  Row(
+    modifier
+      .fillMaxWidth()
+      .then(if (enabled) Modifier else Modifier.semantics { disabled() })
+      .then(if (selected != null) Modifier.semantics { this.selected = selected } else Modifier)
+      .focusItem(
+        key,
+        onConfirm = onConfirm?.takeIf { enabled },
+        role = role ?: Role.Button.takeIf { onConfirm != null },
+        description = description,
+        stateDescription = stateDescription,
+        onAction = onAction,
+      )
+      .then(if (selected == true) Modifier.selectedMark(Design.colors.ink) else Modifier)
+      .heightIn(min = 48.dp)
+      .padding(horizontal = 16.dp, vertical = 10.dp),
+    horizontalArrangement = Arrangement.spacedBy(Space.xl),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+      Text(
+        title,
+        role = TextRole.ItemTitle,
+        color = if (enabled) Design.colors.ink else Design.colors.quiet,
+      )
+      if (detail != null) Text(detail, role = TextRole.Detail)
+    }
+    if (value != null) Text(value, role = TextRole.Value, maxLines = 1)
+    trailing?.invoke()
+  }
+}
+
+/** The current row's mark: a short ink bar in its start padding, so its text doesn't move. */
+private fun Modifier.selectedMark(color: Color) = drawBehind {
+  val height = 18.dp.toPx()
+  drawRoundRect(
+    color,
+    topLeft = Offset(5.dp.toPx(), (size.height - height) / 2),
+    size = Size(3.dp.toPx(), height),
+    cornerRadius = CornerRadius(1.5.dp.toPx()),
+  )
+}
+
+/**
+ * A setting: its [name] and its [value], and when its effect is one nobody would guess, a
+ * [consequence] in one short line under it, such as "No save states or fast forward".
+ */
+@Composable
+fun SettingRow(
+  key: String,
+  name: String,
+  value: String?,
+  modifier: Modifier = Modifier,
+  consequence: String? = null,
+  enabled: Boolean = true,
+  onConfirm: (() -> Unit)? = null,
+  onAction: (Action) -> Boolean = { false },
+) {
+  ListRow(
+    key,
+    name,
+    modifier,
+    value = value,
+    detail = consequence,
+    enabled = enabled,
+    onConfirm = onConfirm,
+    onAction = onAction,
+  )
+}
+
+/**
+ * An on or off setting: its [name], with a [Toggle] at its end. Confirming flips it. Every on/off
+ * setting is this row.
+ */
+@Composable
+fun ToggleRow(
+  key: String,
+  name: String,
+  checked: Boolean,
+  onToggle: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+  consequence: String? = null,
+  enabled: Boolean = true,
+) {
+  ListRow(
+    key,
+    name,
+    modifier.semantics {
+      toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+    },
+    detail = consequence,
+    enabled = enabled,
+    role = Role.Switch,
+    onConfirm = { onToggle(!checked) },
+    trailing = { Toggle(checked) },
+  )
+}
+
+/** A switch's look: an ink track with the knob at its end when on, a quiet one when off. */
+@Composable
+fun Toggle(checked: Boolean, modifier: Modifier = Modifier) {
+  val colors = Design.colors
+  val on by animateFloatAsState(if (checked) 1f else 0f, tween(140))
+  Box(
+    modifier
+      .size(38.dp, 22.dp)
+      .background(lerp(colors.line, colors.ink, on), Shapes.pill)
+      .padding(3.dp),
+  ) {
+    Box(
+      Modifier.offset(x = 16.dp * on)
+        .size(16.dp)
+        .background(lerp(colors.quiet, colors.ground, on), Shapes.dot),
+    )
+  }
+}

@@ -34,13 +34,13 @@ import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.downloads.StorageSpace
 import dev.sargunv.handheld.data.downloads.formatSize
 import dev.sargunv.handheld.ui.Palette
-import dev.sargunv.handheld.ui.dialog.Dialog
+import dev.sargunv.handheld.ui.design.Dialog
+import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.focus.FocusLazyColumn
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
-import dev.sargunv.handheld.ui.input.HintBar
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.labelled
 import dev.sargunv.handheld.ui.library.progress

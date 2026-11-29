@@ -55,8 +55,8 @@ In priority order, for when they conflict:
 1. **Never lose a save.** Sync is explicit about conflicts, keeps history, and
    says what happened in plain words.
 2. **Controller first.** Every screen uses the same controls: confirm, back, the
-   menu for the focused item, search. Focus is always visible, and comes back
-   where you left it.
+   menu for the focused item, the page's options, search. Focus is always
+   visible, and comes back where you left it.
 3. **The server is the truth for what it has; the device can play what it holds
    too.** Everything you've already seen works offline. A game on the device
    that the server doesn't have still plays, and becomes the server's game once
@@ -67,18 +67,22 @@ In priority order, for when they conflict:
 5. **Fast.** It opens instantly, and the home screen never shows a spinner.
 6. **Settings live where they apply.** The menu for a game holds that game's
    options. There's no settings tree with fifty sections.
-7. **Two screens are a feature, one screen is fine.** The Thor's second screen
-   gives context and touch shortcuts. On one screen, the same content becomes a
-   sheet.
+7. **Two screens are a feature, one screen is fine.** The upper screen holds
+   everything a player needs. The Thor's second screen adds context to look at
+   and touch shortcuts, so a device without one misses nothing.
 
 ## How it looks
 
 The library should feel like a well-kept physical collection. Box art is the
-only strong color. Around it, the interface is quiet: typography, warm neutral
-tones, and generous space. Each platform's shelf takes a faint tone from that
-console's hardware, so you know where you are without reading a label. Focus
-feels physical: the item lifts, with no glowing outline. Motion is spent in one
-place, the moment a game starts. Everything else is instant.
+only strong color, and each cover keeps its box's true shape. A game without art
+gets a cover made for it, in its platform's tone, never a blank tile. Around the
+covers, the interface is quiet: typography, warm neutral tones behind a faint
+dot grille, like a speaker's, and generous space. Each platform's pages take a
+faint tint of that console's hardware tone, so you know where you are without
+reading a label. Focus feels physical: the item lifts, with no glowing outline.
+An idle screen is still. Motion is brief and shows where you went, such as a
+screen arriving from the item that opened it. The one big moment is a game
+starting. It follows light and dark from the system.
 
 Avoid the defaults: neon accents on black, frosted glass, Material components,
 cards with identical shadows, and screens that style the same control in

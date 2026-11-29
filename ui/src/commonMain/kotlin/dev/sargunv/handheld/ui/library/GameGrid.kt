@@ -42,14 +42,16 @@ import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.Palette
-import dev.sargunv.handheld.ui.cover.Cover
+import dev.sargunv.handheld.ui.design.Cover
+import dev.sargunv.handheld.ui.design.CoverArt
+import dev.sargunv.handheld.ui.design.Design
+import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.focus.FocusLazyVerticalGrid
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.focus.LocalFocusScope
 import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
-import dev.sargunv.handheld.ui.input.HintBar
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.navigation.BackHandler
 import dev.sargunv.handheld.ui.places.AppState
@@ -281,17 +283,23 @@ private fun GameGrid(state: AppState, games: GridGames) {
  */
 @Composable
 private fun LibraryCover(game: LibraryGame, status: RomStatus, modifier: Modifier) {
-  Box(modifier) {
-    when (game) {
-      is Rom -> Cover(game.coverSmallUrl, game.title, Modifier.fillMaxSize())
-      is LocalGame ->
-        Cover(
-          null,
-          game.title,
-          Modifier.fillMaxSize(),
-          description = "${game.title}, ${NOT_ON_SERVER.lowercase()}",
-        )
-    }
+  Box(modifier, contentAlignment = Alignment.BottomCenter) {
+    val art =
+      CoverArt(
+        game.title,
+        game.platformSlug,
+        game.platformSlug.value,
+        (game as? Rom)?.coverSmallUrl,
+      )
+    Cover(
+      art,
+      Design.metrics.gridCoverHeight,
+      description =
+        when (game) {
+          is Rom -> game.title
+          is LocalGame -> "${game.title}, ${NOT_ON_SERVER.lowercase()}"
+        },
+    )
     when (status) {
       is RomStatus.OnDevice ->
         Box(

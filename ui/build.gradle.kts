@@ -6,6 +6,8 @@ plugins {
 }
 
 kotlin {
+  // Packages the Compose resources, the typeface, into the Android app.
+  android { androidResources { enable = true } }
   sourceSets {
     commonMain.dependencies {
       api(project(":domain"))
@@ -16,6 +18,7 @@ kotlin {
       api(libs.kotlinx.coroutines.core)
       api(libs.kotlinx.serialization.core)
       implementation(libs.compose.unstyled)
+      implementation(libs.compose.components.resources)
       implementation(libs.navigation3.ui)
       implementation(libs.navigationevent.compose)
       implementation(libs.coil.compose)
@@ -33,4 +36,21 @@ kotlin {
       implementation(compose.desktop.currentOs)
     }
   }
+}
+
+// The design system's typeface.
+compose.resources {
+  packageOfResClass = "dev.sargunv.handheld.ui.design.resources"
+  publicResClass = false
+}
+
+// Renders the design system's catalog to PNGs, in the directory the `catalogDir` property names.
+tasks.register<JavaExec>("catalog") {
+  description = "Renders the design system's components and sample screens to PNGs."
+  val test = kotlin.jvm().compilations["test"]
+  classpath = files(test.output.allOutputs, test.runtimeDependencyFiles)
+  mainClass = "dev.sargunv.handheld.ui.design.catalog.CatalogKt"
+  val dir = providers.gradleProperty("catalogDir")
+  argumentProviders.add(CommandLineArgumentProvider { listOf(dir.get()) })
+  jvmArgs("-Djava.awt.headless=true")
 }

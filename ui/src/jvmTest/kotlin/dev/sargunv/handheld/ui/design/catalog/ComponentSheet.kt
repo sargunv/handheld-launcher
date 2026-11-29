@@ -1,0 +1,233 @@
+package dev.sargunv.handheld.ui.design.catalog
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import dev.sargunv.handheld.domain.platform.PlatformSlug
+import dev.sargunv.handheld.ui.design.Button
+import dev.sargunv.handheld.ui.design.ButtonKind
+import dev.sargunv.handheld.ui.design.CollectionTile
+import dev.sargunv.handheld.ui.design.Cover
+import dev.sargunv.handheld.ui.design.CoverArt
+import dev.sargunv.handheld.ui.design.CoverMark
+import dev.sargunv.handheld.ui.design.HintBar
+import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.NeighborHeader
+import dev.sargunv.handheld.ui.design.PageHeader
+import dev.sargunv.handheld.ui.design.PlaceholderCover
+import dev.sargunv.handheld.ui.design.PlaceholderLine
+import dev.sargunv.handheld.ui.design.PlaceholderTile
+import dev.sargunv.handheld.ui.design.PlatformTile
+import dev.sargunv.handheld.ui.design.ProgressBar
+import dev.sargunv.handheld.ui.design.SettingRow
+import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.Tabs
+import dev.sargunv.handheld.ui.design.Text
+import dev.sargunv.handheld.ui.design.TextField
+import dev.sargunv.handheld.ui.design.TextRole
+import dev.sargunv.handheld.ui.design.ToggleRow
+import dev.sargunv.handheld.ui.design.TouchButton
+import dev.sargunv.handheld.ui.input.Action
+import dev.sargunv.handheld.ui.input.Hint
+
+/** The component sheet's focused item. */
+internal const val ComponentsFocus = "sheet:primary"
+
+/** Every component, in its states, on one tall page. */
+@Composable
+internal fun ComponentSheet() {
+  Row(
+    Modifier.fillMaxSize().padding(vertical = Space.xl),
+    horizontalArrangement = Arrangement.spacedBy(Space.xxl),
+  ) {
+    Column(Modifier.width(520.dp).padding(start = Space.xxl)) {
+      Section("Text") {
+        for (role in TextRole.entries) {
+          Text(
+            if (role == TextRole.Glyph) "A" else "${role.name} · 2001 · 42%",
+            role = role,
+            maxLines = 1,
+          )
+        }
+      }
+      Section("Buttons") {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+          Button(ComponentsFocus, "Play", {}, kind = ButtonKind.Primary)
+          Button("sheet:download", "Download", {}, detail = "1.2 GB")
+          Button("sheet:quiet", "Open with", {}, kind = ButtonKind.Quiet)
+          Button("sheet:disabled", "Stop", {}, enabled = false)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+          TouchButton("Play", {}, primary = true)
+          TouchButton("Game page", {})
+        }
+      }
+      Section("Rows") {
+        ListRow("sheet:row", "Library", value = "3", onConfirm = {})
+        ListRow("sheet:selected", "Home", selected = true, onConfirm = {})
+        SettingRow("sheet:setting", "Confirm button", "A", onConfirm = {})
+        ToggleRow(
+          "sheet:toggle-on",
+          "Hardcore mode",
+          true,
+          {},
+          consequence = "No save states or fast forward",
+        )
+        ToggleRow("sheet:toggle-off", "Allow uploads", false, {})
+        ListRow("sheet:component", "kotlinx-coroutines", detail = "Apache-2.0", value = "1.11.0")
+      }
+      Section("Text fields") {
+        TextField(
+          "sheet:address",
+          rememberTextFieldState(),
+          "Server address",
+          "romm.example.com",
+          KeyboardOptions.Default,
+          {},
+        )
+        TextField(
+          "sheet:token",
+          rememberTextFieldState("rmm_0123456789"),
+          "API token",
+          "API token",
+          KeyboardOptions.Default,
+          {},
+          secure = true,
+        )
+      }
+      Section("Progress") {
+        ProgressBar(0.42f)
+        ProgressBar(null)
+      }
+    }
+    Column(Modifier.weight(1f).padding(end = Space.xxl)) {
+      Section("Headers") {
+        PageHeader("Library", status = "Syncing")
+        NeighborHeader(
+          "PlayStation 2",
+          "Nintendo GameCube",
+          "Game Boy Advance",
+          status = "73 games · 18 on this device",
+        )
+        Tabs(listOf("On device", "Platforms", "Collections", "All games"), 1, {})
+        HintBar(
+          listOf(
+            Hint(Action.Confirm, "Open"),
+            Hint(Action.Menu, "Menu"),
+            Hint(Action.Back, "Back"),
+          ),
+        )
+      }
+      Section("Covers and marks") {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(Space.l),
+          verticalArrangement = Arrangement.spacedBy(Space.l),
+        ) {
+          Cover(FinalFantasyX.art, 150.dp)
+          Cover(FinalFantasyX.art, 150.dp, mark = CoverMark.OnDevice)
+          Cover(FZeroGx.art, 150.dp, mark = CoverMark.Queued)
+          Cover(FZeroGx.art, 150.dp, mark = CoverMark.Downloading(0.42f))
+          Cover(FZeroGx.art, 150.dp, mark = CoverMark.Failed)
+          Cover(
+            CoverArt("Ikaruga", PlatformSlug("ngc"), "Nintendo GameCube", region = "Japan"),
+            150.dp,
+            mark = CoverMark.NotOnServer,
+          )
+        }
+      }
+      Section("Made covers") {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(Space.m),
+          verticalArrangement = Arrangement.spacedBy(Space.m),
+        ) {
+          for ((title, slug, region) in MadeCovers) {
+            Cover(CoverArt(title, PlatformSlug(slug), slug, region = region), 118.dp)
+          }
+        }
+      }
+      Section("Tiles and placeholders") {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.l)) {
+          PlatformTile(
+            "sheet:ps2",
+            "PlayStation 2",
+            PlatformSlug("ps2"),
+            Modifier.width(168.dp),
+            facts = "51 games · 9 on this device",
+          )
+          PlatformTile(
+            "sheet:dc",
+            "Dreamcast",
+            PlatformSlug("dc"),
+            Modifier.width(168.dp),
+            facts = "25 games · 3 on this device",
+          )
+          CollectionTile(
+            "sheet:collection",
+            "Couch co-op",
+            Modifier.width(168.dp),
+            facts = "14 games",
+          )
+        }
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(Space.l),
+          verticalAlignment = Alignment.Bottom,
+        ) {
+          PlaceholderTile()
+          PlaceholderCover(92.dp, platform = PlatformSlug("ps2"))
+          PlaceholderCover(92.dp, platform = PlatformSlug("n64"))
+          Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            PlaceholderLine(140.dp)
+            PlaceholderLine(90.dp)
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+  Column(
+    Modifier.fillMaxWidth().padding(bottom = Space.xl),
+    verticalArrangement = Arrangement.spacedBy(Space.s),
+  ) {
+    Text(title, role = TextRole.ShelfTitle)
+    content()
+  }
+}
+
+private val MadeCovers =
+  listOf(
+    Triple("Gran Turismo 4", "ps2", null),
+    Triple("Ikaruga", "ngc", "Japan"),
+    Triple("Vagrant Story", "psx", null),
+    Triple("Mischief Makers", "n64", null),
+    Triple("Seiken Densetsu 3", "sfam", "Japan"),
+    Triple("Mother 3", "gba", "Japan"),
+    Triple("Hotel Dusk: Room 215", "nds", null),
+    Triple("Skies of Arcadia", "dc", null),
+    Triple("Patapon", "psp", null),
+    Triple("The Legend of Zelda: Four Swords Adventures", "ngc", null),
+    Triple("Earthbound", "snes", null),
+    Triple("Kirby's Dream Land", "gb", null),
+    Triple("Panzer Dragoon Saga", "saturn", null),
+    Triple("Streets of Rage 2", "genesis", null),
+    Triple("Xenoblade Chronicles", "wii", null),
+    Triple("Metroid Dread", "switch", null),
+    Triple("Some Homebrew", "unknown", null),
+  )

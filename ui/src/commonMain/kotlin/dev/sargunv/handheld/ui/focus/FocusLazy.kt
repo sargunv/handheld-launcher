@@ -21,6 +21,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
@@ -37,6 +38,7 @@ fun FocusLazyRow(
   state: LazyListState = rememberLazyListState(),
   contentPadding: PaddingValues = PaddingValues(0.dp),
   horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
+  verticalAlignment: Alignment.Vertical = Alignment.Top,
   content: LazyListScope.() -> Unit,
 ) {
   FocusList(SideWalls) { listModifier ->
@@ -45,6 +47,7 @@ fun FocusLazyRow(
       state = state,
       contentPadding = contentPadding,
       horizontalArrangement = horizontalArrangement,
+      verticalAlignment = verticalAlignment,
       content = content,
     )
   }

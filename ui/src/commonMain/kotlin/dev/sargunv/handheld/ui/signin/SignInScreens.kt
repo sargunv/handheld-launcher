@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -45,12 +46,13 @@ import dev.sargunv.handheld.ui.Palette
 import dev.sargunv.handheld.ui.about.AboutScreen
 import dev.sargunv.handheld.ui.about.AboutSecondary
 import dev.sargunv.handheld.ui.about.LicenceScreen
+import dev.sargunv.handheld.ui.design.HintBar
+import dev.sargunv.handheld.ui.design.TextField
 import dev.sargunv.handheld.ui.focus.HelpHolder
 import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.focus.help
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
-import dev.sargunv.handheld.ui.input.HintBar
 import dev.sargunv.handheld.ui.navigation.NavigationHost
 import dev.sargunv.handheld.ui.navigation.Navigator
 import dev.sargunv.handheld.ui.places.AppState
@@ -58,7 +60,6 @@ import dev.sargunv.handheld.ui.places.Place
 import dev.sargunv.handheld.ui.places.PlaceHeader
 import dev.sargunv.handheld.ui.settings.SettingsPage
 import dev.sargunv.handheld.ui.settings.SettingsSecondary
-import dev.sargunv.handheld.ui.widgets.TextEntry
 import io.ktor.http.URLProtocol
 import io.ktor.http.parseUrl
 import kotlinx.coroutines.launch
@@ -124,7 +125,7 @@ class SignInState(
 fun SignInPrimary(state: AppState) {
   val signIn = state.signIn
   val navigator = signIn.navigator
-  NavigationHost(navigator, Modifier.fillMaxSize().background(Palette.background)) { screen ->
+  NavigationHost(navigator, Modifier.fillMaxSize()) { screen ->
     when (screen) {
       SignInScreen.Address -> NavEntry(screen) { AddressScreen(signIn) }
       is SignInScreen.Code -> NavEntry(screen) { CodeScreen(signIn, screen.baseUrl) }
@@ -145,7 +146,7 @@ fun SignInPrimary(state: AppState) {
 @Composable
 fun SignInSecondary(state: AppState) {
   Column(
-    Modifier.fillMaxSize().background(Palette.secondaryBackground).padding(24.dp),
+    Modifier.fillMaxSize().padding(24.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     when (val screen = state.signIn.navigator.current) {
@@ -185,14 +186,14 @@ private fun AddressScreen(state: SignInState) {
       fontSize = 28.sp,
       modifier = Modifier.semantics { heading() },
     )
-    TextEntry(
-      state.help,
+    TextField(
       key = "address",
       field = state.address,
-      modifier = Modifier.fillMaxWidth(),
+      modifier =
+        Modifier.fillMaxWidth()
+          .help(state.help, "address", "Server address", "The address RomM opens at in a browser"),
       placeholder = "romm.example.com",
       label = "Server address",
-      help = "The address RomM opens at in a browser",
       keyboardOptions =
         KeyboardOptions(
           autoCorrectEnabled = false,
@@ -318,15 +319,15 @@ private fun TokenScreen(state: SignInState, baseUrl: String) {
     )
     Text("Client API token from RomM", color = Palette.mutedText)
     UnencryptedNote(baseUrl)
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-      TextEntry(
-        state.help,
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+      TextField(
         key = "token",
         field = field,
-        modifier = Modifier.weight(1f),
+        modifier =
+          Modifier.weight(1f)
+            .help(state.help, "token", "API token", "A client API token from RomM, for $baseUrl"),
         placeholder = "API token",
         label = "API token",
-        help = "A client API token from RomM, for $baseUrl",
         secure = true,
         keyboardOptions =
           KeyboardOptions(

@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -14,7 +15,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -25,16 +25,15 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
-import com.composeunstyled.FocusRingVisibility
-import com.composeunstyled.focusRing
-import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.Lift
+import dev.sargunv.handheld.ui.design.Shapes
+import dev.sargunv.handheld.ui.design.lift
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.onAction
 
 /**
- * Makes this element a focusable item: it takes focus, shows a focus ring while focused, and
- * handles the actions sent to it.
+ * Makes this element a focusable item: it takes focus, lifts while focused, and handles the actions
+ * sent to it.
  *
  * [key] identifies the item within its [FocusScope], which puts focus back on it when the scope
  * becomes active again, and within its list (such as a [FocusLazyRow]), which puts focus back on it
@@ -44,7 +43,10 @@ import dev.sargunv.handheld.ui.input.onAction
  * Accessibility services see the item as one element, with the text inside it as its label, and the
  * screen reader's focus follows the controller's. A screen reader's activation confirms it.
  *
- * @param shape the item's outline, which the focus ring follows.
+ * @param lift how it shows focus. A component that lifts only a part of itself, such as a cover
+ *   tile's cover, passes [Lift.None] and lifts that part.
+ * @param shape the item's outline, which the lift's shadow follows.
+ * @param interactionSource receives its focus, for a component that shows more while focused.
  * @param onConfirm called on [Action.Confirm] and on a tap.
  * @param role what kind of element accessibility services say it is. Items that confirm are buttons
  *   by default.
@@ -56,7 +58,9 @@ import dev.sargunv.handheld.ui.input.onAction
 @Composable
 fun Modifier.focusItem(
   key: String,
-  shape: Shape = RectangleShape,
+  lift: Lift = Lift.Surface,
+  shape: Shape = Shapes.control,
+  interactionSource: MutableInteractionSource? = null,
   onConfirm: (() -> Unit)? = null,
   role: Role? = if (onConfirm != null) Role.Button else null,
   description: String? = null,
@@ -67,7 +71,8 @@ fun Modifier.focusItem(
   val scope = focusScope?.memory
   val list = LocalFocusMemory.current
   val requester = remember { FocusRequester() }
-  val interactions = remember { MutableInteractionSource() }
+  val interactions = interactionSource ?: remember { MutableInteractionSource() }
+  val focused by interactions.collectIsFocusedAsState()
   val currentOnConfirm by rememberUpdatedState(onConfirm)
   val currentOnAction by rememberUpdatedState(onAction)
 
@@ -93,14 +98,7 @@ fun Modifier.focusItem(
         }
       }
     }
-    .focusRing(
-      interactionSource = interactions,
-      width = 3.dp,
-      color = Palette.text,
-      shape = shape,
-      offset = 3.dp,
-      visibility = FocusRingVisibility.Focused,
-    )
+    .lift(focused, lift, shape)
     .focusRequester(requester)
     .onFocusChanged {
       if (it.isFocused) {

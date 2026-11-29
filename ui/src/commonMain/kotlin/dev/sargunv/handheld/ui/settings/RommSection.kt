@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import dev.sargunv.handheld.data.auth.UploadAccess
 import dev.sargunv.handheld.data.romm.RommAccount
 import dev.sargunv.handheld.data.romm.SyncStatus
-import dev.sargunv.handheld.ui.dialog.ConfirmDialog
+import dev.sargunv.handheld.ui.design.ConfirmDialog
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.label
 import dev.sargunv.handheld.ui.signin.UPLOADS_NOT_FOR_ACCOUNT

@@ -1,13 +1,30 @@
 package dev.sargunv.handheld.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import dev.sargunv.handheld.ui.design.Design
 
-/** The colors the app draws with. */
+/**
+ * The colors the screens drew with before the design system, now its tokens. Screens move to the
+ * design's components and drop this as they do.
+ */
 internal object Palette {
-  val background = Color(0xFF2B2A28)
-  val secondaryBackground = Color(0xFF242321)
-  val tile = Color(0xFF55534F)
-  val dialog = Color(0xFF3A3936)
-  val text = Color(0xFFE8E4DC)
-  val mutedText = Color(0xFFA9A49A)
+  val background: Color
+    @Composable @ReadOnlyComposable get() = Design.colors.ground
+
+  val secondaryBackground: Color
+    @Composable @ReadOnlyComposable get() = Design.colors.ground
+
+  val tile: Color
+    @Composable @ReadOnlyComposable get() = Design.colors.raised
+
+  val dialog: Color
+    @Composable @ReadOnlyComposable get() = Design.colors.raised
+
+  val text: Color
+    @Composable @ReadOnlyComposable get() = Design.colors.ink
+
+  val mutedText: Color
+    @Composable @ReadOnlyComposable get() = Design.colors.quiet
 }

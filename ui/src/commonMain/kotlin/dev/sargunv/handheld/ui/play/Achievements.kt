@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composeunstyled.Text
 import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.DesignScreen
 import dev.sargunv.handheld.ui.focus.focusItem
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -180,17 +181,19 @@ fun ToastHost(state: ToastState, modifier: Modifier = Modifier) {
     delay(state.duration)
     state.dismiss(toast)
   }
-  Box(modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.TopCenter) {
-    Column(
-      Modifier.widthIn(max = 560.dp)
-        .testTag("toast")
-        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-        .background(Palette.dialog)
-        .padding(horizontal = 20.dp, vertical = 12.dp),
-      verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-      Text(toast.title, color = Palette.text)
-      toast.detail?.let { Text(it, color = Palette.mutedText, fontSize = 14.sp) }
+  DesignScreen(backdrop = false) {
+    Box(modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.TopCenter) {
+      Column(
+        Modifier.widthIn(max = 560.dp)
+          .testTag("toast")
+          .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+          .background(Palette.dialog)
+          .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+      ) {
+        Text(toast.title, color = Palette.text)
+        toast.detail?.let { Text(it, color = Palette.mutedText, fontSize = 14.sp) }
+      }
     }
   }
 }

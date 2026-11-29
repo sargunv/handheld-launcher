@@ -1,8 +1,6 @@
 package dev.sargunv.handheld.ui.play
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composeunstyled.Text
 import dev.sargunv.handheld.ui.Palette
-import dev.sargunv.handheld.ui.focus.touchOnly
+import dev.sargunv.handheld.ui.design.DesignScreen
+import dev.sargunv.handheld.ui.design.TouchButton
 import kotlinx.coroutines.flow.StateFlow
 
 /** The companion's Sync: not pressed yet, under way, or done with the line saying how it went. */
@@ -49,43 +48,32 @@ fun PlayCompanionScreen(
   onQuit: (() -> Unit)? = null,
 ) {
   val state by sync.collectAsState()
-  Column(
-    Modifier.fillMaxSize().background(Palette.secondaryBackground).padding(32.dp),
-    verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-    horizontalAlignment = Alignment.CenterHorizontally,
-  ) {
-    Text(
-      title,
-      color = Palette.text,
-      fontSize = 24.sp,
-      modifier = Modifier.semantics { heading() },
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-      TouchButton(
-        "companion:sync",
-        if (state == CompanionSync.Syncing) "Syncing" else "Sync",
-        onSync,
+  DesignScreen {
+    Column(
+      Modifier.fillMaxSize().padding(32.dp),
+      verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Text(
+        title,
+        color = Palette.text,
+        fontSize = 24.sp,
+        modifier = Modifier.semantics { heading() },
       )
-      TouchButton("companion:back", "Back to library", onBackToLibrary)
-      onQuit?.let { TouchButton("companion:quit", "Quit", it) }
+      Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        TouchButton(
+          if (state == CompanionSync.Syncing) "Syncing" else "Sync",
+          onSync,
+          tag = "companion:sync",
+        )
+        TouchButton("Back to library", onBackToLibrary, tag = "companion:back")
+        onQuit?.let { TouchButton("Quit", it, tag = "companion:quit") }
+      }
+      Text(
+        (state as? CompanionSync.Done)?.message.orEmpty(),
+        color = Palette.mutedText,
+        modifier = Modifier.testTag("message").semantics { liveRegion = LiveRegionMode.Polite },
+      )
     }
-    Text(
-      (state as? CompanionSync.Done)?.message.orEmpty(),
-      color = Palette.mutedText,
-      modifier = Modifier.testTag("message").semantics { liveRegion = LiveRegionMode.Polite },
-    )
-  }
-}
-
-/** A button for touch only, which a screen reader can press too. It never takes focus. */
-@Composable
-private fun TouchButton(tag: String, label: String, onTap: () -> Unit) {
-  Box(
-    Modifier.testTag(tag)
-      .touchOnly(onTap = onTap)
-      .background(Palette.tile)
-      .padding(horizontal = 32.dp, vertical = 20.dp),
-  ) {
-    Text(label, color = Palette.text, fontSize = 20.sp)
   }
 }

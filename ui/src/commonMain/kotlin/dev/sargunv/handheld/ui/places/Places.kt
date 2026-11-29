@@ -1,15 +1,12 @@
 package dev.sargunv.handheld.ui.places
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -21,16 +18,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.NavEntry
@@ -45,10 +36,12 @@ import dev.sargunv.handheld.ui.Palette
 import dev.sargunv.handheld.ui.about.AboutScreen
 import dev.sargunv.handheld.ui.about.AboutSecondary
 import dev.sargunv.handheld.ui.about.LicenceScreen
-import dev.sargunv.handheld.ui.cover.Cover
+import dev.sargunv.handheld.ui.design.Button
+import dev.sargunv.handheld.ui.design.Cover
+import dev.sargunv.handheld.ui.design.CoverArt
+import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.downloads.DownloadsPlace
 import dev.sargunv.handheld.ui.downloads.StorageSummary
-import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.game.GameScreen
 import dev.sargunv.handheld.ui.game.GameSecondary
 import dev.sargunv.handheld.ui.game.OpenWithScope
@@ -90,7 +83,7 @@ fun MainPrimary(state: AppState) {
     }
   }
   LaunchedEffect(state) { state.followAdoptions() }
-  NavigationHost(state.navigator, Modifier.fillMaxSize().background(Palette.background)) { screen ->
+  NavigationHost(state.navigator, Modifier.fillMaxSize()) { screen ->
     when (screen) {
       Screen.Places -> NavEntry(screen) { PlacesScreen(state, places, homeKey(homeStart)) }
       is Screen.Game -> NavEntry(screen) { GameScreen(state, screen) }
@@ -109,7 +102,7 @@ fun MainPrimary(state: AppState) {
 @Composable
 fun MainSecondary(state: AppState) {
   Column(
-    Modifier.fillMaxSize().background(Palette.secondaryBackground).padding(24.dp),
+    Modifier.fillMaxSize().padding(24.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     when (val screen = state.navigator.current) {
@@ -185,12 +178,16 @@ internal fun GameDescription(state: AppState, game: LibraryGame) {
   val platforms by remember(library) { library.platforms() }.collectAsState(emptyList())
   val statuses by
     remember(state.data.downloads) { state.data.downloads.statuses() }.collectAsState(emptyMap())
+  val platform = platforms.find { it.id == game.platformId }?.name ?: game.platformSlug.value
   Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
     Cover(
-      (game as? Rom)?.let { it.coverLargeUrl ?: it.coverSmallUrl },
-      game.title,
-      Modifier.size(180.dp, 240.dp),
-      description = null,
+      CoverArt(
+        game.title,
+        game.platformSlug,
+        platform,
+        (game as? Rom)?.let { it.coverLargeUrl ?: it.coverSmallUrl },
+      ),
+      height = 240.dp,
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Text(
@@ -199,10 +196,7 @@ internal fun GameDescription(state: AppState, game: LibraryGame) {
         fontSize = 24.sp,
         modifier = Modifier.semantics { heading() },
       )
-      Text(
-        platforms.find { it.id == game.platformId }?.name ?: game.platformSlug.value,
-        color = Palette.mutedText,
-      )
+      Text(platform, color = Palette.mutedText)
       Text(statusOf(game, statuses).where, color = Palette.mutedText)
       if (game is LocalGame) {
         Text(
@@ -279,27 +273,12 @@ private fun PlacesScreen(state: AppState, places: SaveableStateHolder, homeKey: 
 /** The place's name, and how the [sync] with the server is going when that's worth saying. */
 @Composable
 internal fun PlaceHeader(place: Place, sync: SyncStatus? = null) {
-  Row(
-    Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 16.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(
-      place.title,
-      color = Palette.text,
-      fontSize = 22.sp,
-      fontWeight = FontWeight.SemiBold,
-      modifier = Modifier.testTag("place:${place.name}").semantics { heading() },
-    )
-    Spacer(Modifier.weight(1f))
-    if (sync != null && sync != SyncStatus.NotStarted && sync != SyncStatus.Synced) {
-      Text(
-        sync.label,
-        color = Palette.mutedText,
-        fontSize = 14.sp,
-        modifier = Modifier.testTag("sync:status").semantics { liveRegion = LiveRegionMode.Polite },
-      )
-    }
-  }
+  PageHeader(
+    place.title,
+    status = sync?.takeIf { it != SyncStatus.NotStarted && it != SyncStatus.Synced }?.label,
+    titleModifier = Modifier.testTag("place:${place.name}"),
+    statusModifier = Modifier.testTag("sync:status"),
+  )
 }
 
 /**
@@ -315,12 +294,5 @@ internal fun MenuButton(
   enabled: Boolean = true,
   onConfirm: () -> Unit,
 ) {
-  Box(
-    Modifier.then(if (enabled) Modifier else Modifier.semantics { disabled() })
-      .focusItem(key, onConfirm = onConfirm.takeIf { enabled }, role = Role.Button)
-      .background(Palette.tile)
-      .padding(horizontal = 24.dp, vertical = 12.dp),
-  ) {
-    Text(label, color = Palette.text)
-  }
+  Button(key, label, onConfirm, enabled = enabled)
 }

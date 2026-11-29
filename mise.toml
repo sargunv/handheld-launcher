@@ -53,6 +53,15 @@ run = ["./gradlew check", "cargo test --workspace"]
 description = "Sync the dev RomM server's library read-only, with credentials from fnox"
 run = "fnox exec -- ./gradlew :data:jvmTest --tests '*LiveLibrarySyncTest' --rerun"
 
+[tasks.catalog]
+description = "Render the design system's components and sample screens to PNGs, and print where"
+usage = 'arg "[dir]" help="The directory to write them to, a new temporary one by default"'
+run = '''
+dir="${usage_dir:-$(mktemp -d)}"
+mkdir -p "$dir"
+./gradlew -q :ui:catalog -PcatalogDir="$(cd "$dir" && pwd)"
+'''
+
 [tasks."run:desktop"]
 description = "Run the desktop app"
 run = "./gradlew :apps:desktop:run"

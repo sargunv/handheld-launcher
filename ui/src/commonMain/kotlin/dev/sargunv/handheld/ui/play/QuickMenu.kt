@@ -36,13 +36,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composeunstyled.Text
 import dev.sargunv.handheld.ui.Palette
-import dev.sargunv.handheld.ui.dialog.Dialog
+import dev.sargunv.handheld.ui.design.DesignScreen
+import dev.sargunv.handheld.ui.design.Dialog
+import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.focus.touchOnly
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
-import dev.sargunv.handheld.ui.input.HintBar
 import dev.sargunv.handheld.ui.saves.ago
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
@@ -271,7 +272,7 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
 @Composable
 fun QuickMenu(state: QuickMenuState, modifier: Modifier = Modifier) {
   LaunchedEffect(state, state.showsAchievements) { state.readAchievements() }
-  Box(modifier.fillMaxSize()) {
+  DesignScreen(modifier, backdrop = false) {
     Dialog(
       onDismissRequest = state::back,
       modifier = Modifier.width(420.dp),
@@ -410,29 +411,31 @@ private fun MenuItem(
 @Composable
 fun StateSlotsPanel(state: QuickMenuState, modifier: Modifier = Modifier) {
   val now = Clock.System.now()
-  Column(
-    modifier.fillMaxSize().background(Palette.secondaryBackground).padding(32.dp),
-    verticalArrangement = Arrangement.spacedBy(24.dp),
-  ) {
-    Text(
-      "Save states",
-      color = Palette.text,
-      fontSize = 24.sp,
-      modifier = Modifier.semantics { heading() },
-    )
-    for (row in state.slots.chunked(SlotColumns)) {
-      Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        for (slot in row) {
-          SlotTile(
-            slot,
-            now = now,
-            marked = state.picking != null && state.focusedSlot == slot.number,
-            onTap = if (state.canChoose(slot)) ({ state.choose(slot) }) else null,
-            modifier = Modifier.weight(1f),
-          )
+  DesignScreen(modifier) {
+    Column(
+      Modifier.fillMaxSize().padding(32.dp),
+      verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+      Text(
+        "Save states",
+        color = Palette.text,
+        fontSize = 24.sp,
+        modifier = Modifier.semantics { heading() },
+      )
+      for (row in state.slots.chunked(SlotColumns)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+          for (slot in row) {
+            SlotTile(
+              slot,
+              now = now,
+              marked = state.picking != null && state.focusedSlot == slot.number,
+              onTap = if (state.canChoose(slot)) ({ state.choose(slot) }) else null,
+              modifier = Modifier.weight(1f),
+            )
+          }
+          // Keeps a short last row's tiles the size of the others.
+          repeat(SlotColumns - row.size) { Box(Modifier.weight(1f)) }
         }
-        // Keeps a short last row's tiles the size of the others.
-        repeat(SlotColumns - row.size) { Box(Modifier.weight(1f)) }
       }
     }
   }

@@ -5,6 +5,11 @@ steps {
   ["dprint"] = Builtins.dprint
   ["jactionlint"] = Builtins.jactionlint
   ["shellcheck"] = Builtins.shellcheck
+  // Only the design system draws in ui; see the script.
+  ["design-system"] {
+    glob = List("ui/src/**/*.kt", "ui/design-allowlist.txt", "ui/scripts/check-design.sh")
+    check = "ui/scripts/check-design.sh"
+  }
   ["cargo-clippy"] {
     glob = List("**/*.rs")
     check = "cargo clippy --workspace --all-targets --all-features -- -D warnings"
