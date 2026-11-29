@@ -19,6 +19,9 @@ enum class SaveCopy {
  * @param savedAt when the copy was saved, as far as the history knows: when it last changed on the
  *   device, or reached the server, else when it was kept.
  * @param from the device the copy came from, or null when the history doesn't know.
+ * @param isSave whether the copy is the game's save, as the save it replaced was, so a restore can
+ *   put it back. The history also keeps other files, such as the save states and core files of a
+ *   local game whose ROM had saves already, which aren't.
  */
 data class KeptSave(
   val path: String,
@@ -29,4 +32,5 @@ data class KeptSave(
   val name: String,
   val savedAt: Instant,
   val from: SaveOrigin?,
+  val isSave: Boolean,
 )

@@ -396,30 +396,35 @@ class SaveSync(
 
   /**
    * The earlier versions of the ROM [romId]'s saves, newest first: the server's in [SAVE_SLOT], but
-   * for each emulator's newest, which is its current save, and the copies kept in the history that
-   * the server doesn't hold. It only reads, so it doesn't wait for a sync under way. When the
-   * server is out of reach, it lists the kept copies alone.
+   * for each app's newest, which is its current save, and the saves kept in the history that the
+   * server doesn't hold for the same app. The apps are as [saveApp] names them, so the built-in
+   * session's saves under every core are one app's, as its one save file is. It only reads, so it
+   * doesn't wait for a sync under way. When the server is out of reach, it lists the kept saves
+   * alone.
    */
   suspend fun history(romId: Long): SaveHistory =
     withContext(Dispatchers.IO) {
-      val kept = keptSaves(history, romId)
+      // The history's other files, such as save states, aren't saves to restore.
+      val kept = keptSaves(history, romId).filter { it.isSave }
       val server =
         try {
           client.saves(romId = romId).filter { it.slot == SAVE_SLOT }
         } catch (e: RommException) {
           return@withContext SaveHistory(kept.map(EarlierSave::Kept), emptyList(), e.message)
         }
+      val byApp = server.groupBy { saveApp(it.emulator) }
       val current =
-        server
-          .groupBy { it.emulator }
-          .values
-          .map { saves ->
-            saves.maxWith(compareBy({ it.updatedAt }, { it.id }))
-          }
-      val onServer = server.mapNotNullTo(mutableSetOf()) { it.contentHash?.lowercase() }
+        byApp.values.map { saves -> saves.maxWith(compareBy({ it.updatedAt }, { it.id })) }
+      // A kept copy is only the same version as a server save of its own app: another app's can't
+      // restore in its place.
+      val onServer = byApp.mapValues { (_, saves) ->
+        saves.mapNotNullTo(mutableSetOf()) { it.contentHash?.lowercase() }
+      }
       val earlier =
         (server - current.toSet()).map { EarlierSave.OnRomm(it, originOf(it)) } +
-          kept.filterNot { holds(onServer, File(it.path)) }.map(EarlierSave::Kept)
+          kept
+            .filterNot { holds(onServer[it.emulator].orEmpty(), File(it.path)) }
+            .map(EarlierSave::Kept)
       SaveHistory(
         earlier.sortedByDescending { it.savedAt },
         current.map { EarlierSave.OnRomm(it, originOf(it)) },
@@ -467,6 +472,10 @@ class SaveSync(
     emulatorMayRun: Boolean,
   ): RestoreResult {
     if (!version.belongsTo(game)) return RestoreResult.OtherApp
+    // Read from the history again, so only a copy it kept as a save goes in place of one.
+    if (version is EarlierSave.Kept && !isKeptSave(File(version.kept.path))) {
+      return RestoreResult.NotASave
+    }
     val (name, bytes) =
       when (version) {
         is EarlierSave.OnRomm -> version.save.fileName to download(version.save)
@@ -509,7 +518,8 @@ class SaveSync(
           // The built-in session keeps one file for every core.
           game.owner == BUILT_IN_APP && saveApp(emulator) == BUILT_IN_APP
       }
-      is EarlierSave.Kept -> File(kept.path).parentFile?.name == game.key
+      is EarlierSave.Kept ->
+        File(kept.path).canonicalFile.parentFile == File(history, game.key).canonicalFile
     }
 
   /** The newest save in [SAVE_SLOT] the server has from [game]'s emulator or one it shares with. */
@@ -632,6 +642,7 @@ class SaveSync(
       local.name,
       local.bytes,
       clock.now(),
+      isSave = true,
       savedAt = local.modifiedAt,
       from = deviceOrigin(game, local.hash),
     )
@@ -647,6 +658,7 @@ class SaveSync(
       save.fileName,
       bytes,
       clock.now(),
+      isSave = true,
       savedAt = save.updatedAt,
       from = originOf(save),
     )
@@ -683,10 +695,12 @@ class SaveSync(
 }
 
 /**
- * Keeps [bytes], [origin]'s copy of a save named [name], in the history folder [history] of a
+ * Keeps [bytes], [origin]'s copy of a file named [name], in the history folder [history] of a
  * [SaveSync], among the copies of the game and save owner [key] names, as kept at [now]. Returns
- * the file. It fails rather than return before the copy is complete.
+ * the file. It fails rather than return before the copy and what's known of it are complete.
  *
+ * @param isSave whether the file is the save of [key], so a restore can put it in place of the
+ *   save, rather than another of the game's files, such as a save state.
  * @param savedAt when the copy was saved, when known: when it last changed on the device, or
  *   reached the server.
  * @param from the device the copy came from, when known.
@@ -698,6 +712,7 @@ internal fun keepInHistory(
   name: String,
   bytes: ByteArray,
   now: Instant,
+  isSave: Boolean,
   savedAt: Instant? = null,
   from: SaveOrigin? = null,
 ): File {
@@ -707,10 +722,8 @@ internal fun keepInHistory(
   var n = 1
   while (file.exists()) file = File(folder, "$prefix${n++}-$name")
   Files.write(file.toPath(), bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.SYNC)
-  if (savedAt != null || from != null) {
-    JsonFile(aboutFile(file), KeptAbout.serializer())
-      .write(KeptAbout(savedAt?.toEpochMilliseconds(), from?.let(StoredOrigin::of)))
-  }
+  JsonFile(aboutFile(file), KeptAbout.serializer())
+    .write(KeptAbout(savedAt?.toEpochMilliseconds(), from?.let(StoredOrigin::of), isSave))
   return file
 }
 
@@ -719,13 +732,25 @@ private fun aboutFile(kept: File) = File(kept.parentFile, "$ABOUT_FOLDER/${kept.
 
 private const val ABOUT_FOLDER = "about"
 
-/** What the history knows of a copy it kept, with times in milliseconds since the epoch. */
+/**
+ * What the history knows of a copy it kept, with times in milliseconds since the epoch. A copy
+ * without it, or whose [isSave] is false, isn't a save.
+ */
 @Serializable
-private data class KeptAbout(val savedAt: Long? = null, val from: StoredOrigin? = null)
+private data class KeptAbout(
+  val savedAt: Long? = null,
+  val from: StoredOrigin? = null,
+  val isSave: Boolean = false,
+)
+
+/** Whether the history kept [kept] as a save, as [keepInHistory] noted it. */
+private fun isKeptSave(kept: File): Boolean =
+  kept.isFile && JsonFile(aboutFile(kept), KeptAbout.serializer()).read()?.isSave == true
 
 /**
- * The copies of the ROM [romId]'s saves kept in [history], the history folder of a [SaveSync], for
- * every emulator, newest first.
+ * The copies of the ROM [romId]'s files kept in [history], the history folder of a [SaveSync], for
+ * every emulator, newest first: its saves, and its other files, which [KeptSave.isSave] tells
+ * apart.
  */
 fun keptSaves(history: File, romId: Long): List<KeptSave> =
   history
@@ -754,6 +779,7 @@ fun keptSaves(history: File, romId: Long): List<KeptSave> =
             savedAt = about?.savedAt?.let(Instant::fromEpochMilliseconds) ?: keptAt,
             from =
               about?.from?.toOrigin() ?: SaveOrigin.ThisDevice.takeIf { copy == SaveCopy.Device },
+            isSave = about?.isSave == true,
           )
         }
     }

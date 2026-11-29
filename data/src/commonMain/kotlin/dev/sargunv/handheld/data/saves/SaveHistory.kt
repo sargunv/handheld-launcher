@@ -24,7 +24,7 @@ sealed interface EarlierSave {
       get() = saveApp(save.emulator)
   }
 
-  /** A copy kept in the history on this device, which the server doesn't hold. */
+  /** A save kept in the history on this device, which the server doesn't hold. */
   data class Kept(val kept: KeptSave) : EarlierSave {
     override val savedAt: Instant
       get() = kept.savedAt
@@ -70,6 +70,12 @@ sealed interface RestoreResult {
 
   /** The version is another app's save, not this one's. Nothing changed. */
   data object OtherApp : RestoreResult
+
+  /**
+   * The version is a file the history keeps that isn't a save, such as a save state. Nothing
+   * changed.
+   */
+  data object NotASave : RestoreResult
 
   /** There's no save on the device, and none of [folders] can take one. Nothing changed. */
   data class NoFolder(val folders: List<String>) : RestoreResult

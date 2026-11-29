@@ -7,6 +7,7 @@ import dev.sargunv.handheld.domain.saves.BuiltInSaves
 import java.io.File
 import java.io.IOException
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -14,7 +15,9 @@ import kotlinx.coroutines.withContext
  * The built-in session's save folders, one for each game ([BuiltInSaves]). When a local game
  * becomes a ROM, its folder becomes the ROM's, so its saves sync from then on. When the ROM's
  * folder holds saves already, those stay the ROM's, and the local game's files go to the ROM's save
- * history, as a conflict's other copy does. Neither copy is lost.
+ * history, as a conflict's other copy does. Neither copy is lost. Of those files, only the local
+ * game's save memory is a save, which a restore can put in place of the ROM's: its save states,
+ * their pictures, backups and its core's own files stay in the history, but don't restore.
  *
  * @param history finds the signed-in account's [SaveSync] history, or null when signed out. A local
  *   game's saves stay in its folder until there's a history to keep them in.
@@ -52,6 +55,7 @@ class BuiltInSaveFolders(
     } else {
       val history = history() ?: return false
       val now = clock.now()
+      val saveRam = File(saves.saveRamOf(local.path, adoption.local.path))
       for (file in files) {
         // The history is one folder, so a file in a subfolder is named for its path.
         val name = file.relativeTo(local).invariantSeparatorsPath.replace('/', '_')
@@ -62,6 +66,8 @@ class BuiltInSaveFolders(
           name,
           file.readBytes(),
           now,
+          isSave = file == saveRam,
+          savedAt = Instant.fromEpochMilliseconds(file.lastModified()),
         )
         if (!file.delete()) throw IOException("Couldn't delete $file")
       }

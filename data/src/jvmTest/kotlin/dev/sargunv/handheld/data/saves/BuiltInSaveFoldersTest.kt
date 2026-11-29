@@ -77,6 +77,11 @@ class BuiltInSaveFoldersTest {
       kept.mapTo(mutableSetOf()) { File(it.path).readText() },
     )
     assertEquals(
+      listOf("local save"),
+      kept.filter { it.isSave }.map { File(it.path).readText() },
+      "Only the save memory restores; the core's file doesn't",
+    )
+    assertEquals(
       setOf(
         "${now.toEpochMilliseconds()}-device-uCity.srm",
         "${now.toEpochMilliseconds()}-device-core_extra.sav",

@@ -151,6 +151,7 @@ fun restoreOutcome(result: RestoreResult): RestoreOutcome =
   when (result) {
     is RestoreResult.Restored -> RestoreOutcome.Restored(result.uploadError)
     RestoreResult.OtherApp -> RestoreOutcome.Failed("Saved with another app")
+    RestoreResult.NotASave -> RestoreOutcome.Failed("Not a save")
     is RestoreResult.NoFolder -> RestoreOutcome.Failed("Emulator has no save folder yet")
   }
 

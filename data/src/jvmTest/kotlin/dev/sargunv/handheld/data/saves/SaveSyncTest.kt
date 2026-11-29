@@ -4,8 +4,11 @@ import dev.sargunv.handheld.data.romm.MockServer
 import dev.sargunv.handheld.data.romm.RommException
 import dev.sargunv.handheld.data.romm.apiPath
 import dev.sargunv.handheld.data.romm.json
+import dev.sargunv.handheld.domain.Adoption
+import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.emulator.EmulatorId
 import dev.sargunv.handheld.domain.platform.PlatformCatalog
+import dev.sargunv.handheld.domain.saves.BuiltInSaves
 import dev.sargunv.handheld.domain.saves.SaveFolders
 import dev.sargunv.handheld.domain.saves.SaveLocations
 import io.ktor.client.engine.mock.respond
@@ -311,6 +314,7 @@ class SaveSyncTest {
           "Pokemon Black [2025].sav",
           savedAt = Instant.parse("2025-03-01T00:00:00Z"),
           from = null,
+          isSave = true,
         ),
         KeptSave(
           pulled.previous!!.path,
@@ -321,6 +325,7 @@ class SaveSyncTest {
           "Pokemon Black.sav",
           savedAt = savedAt,
           from = SaveOrigin.ThisDevice,
+          isSave = true,
         ),
       ),
       kept,
@@ -710,6 +715,112 @@ class SaveSyncTest {
       )
     gameFolder.mkdirs()
     assertEquals(SaveSyncResult.NoSave, sync(server).sync(builtIn))
+  }
+
+  /** The bytes of [version], from the server or the history. */
+  private fun FakeRomm.bytesOf(version: EarlierSave): List<Byte> =
+    when (version) {
+      is EarlierSave.OnRomm -> stored.first { it.id == version.save.id }.bytes.toList()
+      is EarlierSave.Kept -> File(version.kept.path).readBytes().toList()
+    }
+
+  @Test
+  fun theBuiltInSessionHasOneCurrentSaveAcrossCores() = runTest {
+    val (server, sync) = builtInSynced()
+    val gpsp = builtInGameSave(romId = 7, "gpsp_libretro", saveRam)
+    saveRam.writeBytes(mine)
+    assertIs<SaveSyncResult.Pushed>(sync.sync(gpsp))
+
+    val history = sync.history(game.romId)
+    assertEquals(
+      listOf(mine.toList()),
+      history.current.map { server.bytesOf(it) },
+      "One current save for the built-in session, the newest of any core's",
+    )
+    val earlier = history.saves.filterIsInstance<EarlierSave.OnRomm>().single()
+    assertEquals("builtin-mgba_libretro", earlier.save.emulator)
+    assertEquals(v1.toList(), server.bytesOf(earlier), "The other core's save restores")
+
+    val restored = assertIs<RestoreResult.Restored>(sync.restore(gpsp, earlier))
+    assertContentEquals(v1, saveRam.readBytes())
+    assertContentEquals(mine, assertNotNull(restored.previous).readBytes())
+    assertEquals("builtin-gpsp_libretro", server.uploads.last().query["emulator"])
+    assertIs<SaveSyncResult.UpToDate>(sync.sync(gpsp))
+  }
+
+  @Test
+  fun aKeptSaveIsOnlyHiddenByTheSameAppsSaveOnRomm() = runTest {
+    val (server, sync) = builtInSynced()
+    server.push(
+      "Pokemon Gaia.srm",
+      v2,
+      Instant.parse("2025-02-01T00:00:00Z"),
+      emulator = "builtin-mgba_libretro",
+    )
+    saveRam.writeBytes(mine)
+    val conflict = assertIs<SaveSyncResult.Conflict>(sync.sync(builtIn))
+    sync.resolve(builtIn, conflict, SaveCopy.Server)
+    // A standalone emulator's save that happens to hold the same bytes as the kept copy.
+    server.push(
+      "Pokemon Gaia.srm",
+      mine,
+      Instant.parse("2025-02-15T00:00:00Z"),
+      emulator = "retroarch",
+    )
+
+    val kept = sync.history(game.romId).saves.filterIsInstance<EarlierSave.Kept>().single()
+    assertContentEquals(mine, File(kept.kept.path).readBytes(), "RetroArch's save doesn't hide it")
+    assertIs<RestoreResult.Restored>(sync.restore(builtIn, kept))
+    assertContentEquals(mine, saveRam.readBytes())
+
+    // The same app's save on RomM does: it's the same version, and it's listed.
+    assertTrue(
+      sync.history(game.romId).saves.none {
+        it is EarlierSave.Kept && File(it.kept.path).readBytes().contentEquals(mine)
+      },
+    )
+  }
+
+  @Test
+  fun theHistorysOtherFilesArentListedAndDontRestore() = runTest {
+    val (server, sync) = builtInSynced()
+    // A local game whose ROM had saves already: its files go to the ROM's history.
+    val builtInSaves = BuiltInSaves(File(root, "files/saves").path)
+    val adoption = Adoption(GameKey.Local("/roms/gba/Pokemon Gaia.gba"), GameKey.Romm(7))
+    val local = File(builtInSaves.folderOf(adoption.local)).apply { mkdirs() }
+    File(local, "Pokemon Gaia.srm").writeText("local save")
+    File(local, "Pokemon Gaia.state1").writeText("a state")
+    File(local, "Pokemon Gaia.state1.png").writeText("a picture")
+    File(local, "Pokemon Gaia.srm.1764130000.bak").writeText("a backup")
+    File(local, "core/extra.sav").apply { parentFile.mkdirs() }.writeText("core file")
+    BuiltInSaveFolders(builtInSaves, clock) { File(root, "history") }.adopt(listOf(adoption))
+    assertEquals(5, kept().size, "The history keeps every file")
+
+    val listed = sync.history(game.romId).saves.filterIsInstance<EarlierSave.Kept>()
+    assertEquals(listOf("Pokemon Gaia.srm"), listed.map { it.kept.name }, "Only the save is listed")
+
+    val uploads = server.uploads.size
+    for (other in kept().filterNot { it.isSave }) {
+      // Even when the caller says it's a save, the history's own note decides.
+      for (version in listOf(other, other.copy(isSave = true)).map(EarlierSave::Kept)) {
+        assertEquals(RestoreResult.NotASave, sync.restore(builtIn, version), other.name)
+      }
+    }
+    assertContentEquals(v1, saveRam.readBytes(), "Nothing changed")
+    assertEquals(uploads, server.uploads.size)
+
+    // A copy outside the history, in a folder that looks like the game's, isn't the game's.
+    val outside =
+      File(root, "elsewhere/${builtIn.key}/1-device-Pokemon Gaia.srm").apply {
+        parentFile.mkdirs()
+        writeText("not kept")
+      }
+    val forged = listed.single().kept.copy(path = outside.path)
+    assertEquals(RestoreResult.OtherApp, sync.restore(builtIn, EarlierSave.Kept(forged)))
+    assertContentEquals(v1, saveRam.readBytes())
+
+    assertIs<RestoreResult.Restored>(sync.restore(builtIn, listed.single()))
+    assertEquals("local save", saveRam.readText())
   }
 
   // The emulator that keeps the save, as LaunchedEmulators would report it.
