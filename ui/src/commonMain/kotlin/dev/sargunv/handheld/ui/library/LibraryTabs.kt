@@ -1,16 +1,9 @@
 package dev.sargunv.handheld.ui.library
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
@@ -21,44 +14,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.composeunstyled.Text
 import dev.sargunv.handheld.data.settings.LibraryTab
-import dev.sargunv.handheld.ui.Palette
+import dev.sargunv.handheld.ui.design.CollectionTile
+import dev.sargunv.handheld.ui.design.EmptyState
 import dev.sargunv.handheld.ui.design.HintBar
-import dev.sargunv.handheld.ui.focus.FocusLazyVerticalGrid
+import dev.sargunv.handheld.ui.design.PlaceholderTile
+import dev.sargunv.handheld.ui.design.PlatformTile
+import dev.sargunv.handheld.ui.design.Tabs
+import dev.sargunv.handheld.ui.design.TileGrid
 import dev.sargunv.handheld.ui.focus.FocusScope
-import dev.sargunv.handheld.ui.focus.focusItem
-import dev.sargunv.handheld.ui.focus.touchOnly
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
-import dev.sargunv.handheld.ui.input.LocalInputSettings
-import dev.sargunv.handheld.ui.input.buttonFor
-import dev.sargunv.handheld.ui.input.label
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.places.AppState
-import dev.sargunv.handheld.ui.places.emptyLabel
-import dev.sargunv.handheld.ui.places.gameCount
-import dev.sargunv.handheld.ui.places.onDeviceCount
 
 /**
  * The tabs, with the player's showing: the grid of games from [source], or without one, the tab's
- * shelves. L and R switch to the neighboring tab, stopping at the ends.
+ * platforms or collections. L and R switch to the neighboring tab, stopping at the ends.
  */
 @Composable
 internal fun LibraryTabs(state: AppState, source: GridSource?, gridStates: SaveableStateHolder) {
   val tab = state.libraryView.tab
-  val sync by state.data.romm.sync.collectAsState()
   fun switchTo(next: LibraryTab?) {
     if (next != null) state.libraryView.tab = next
   }
@@ -72,19 +51,17 @@ internal fun LibraryTabs(state: AppState, source: GridSource?, gridStates: Savea
       true
     },
   ) {
-    TabRow(tab, onSelect = ::switchTo)
+    Tabs(
+      LibraryTab.entries.map { it.title },
+      selected = tab.ordinal,
+      onSelect = { switchTo(LibraryTab.entries[it]) },
+      tabModifier = { Modifier.testTag("library:tab:${LibraryTab.entries[it].name}") },
+    )
     Box(Modifier.fillMaxWidth().weight(1f)) {
       // Each tab is a focus scope of its own, which takes focus as it shows.
       key(tab) {
         if (source != null) {
-          GameGridPane(
-            state = state,
-            gridStates = gridStates,
-            source = source,
-            title = tab.title,
-            empty = if (tab == LibraryTab.OnDevice) "No games" else sync.emptyLabel("No games"),
-            backHint = "Home",
-          )
+          GameGridPane(state, gridStates, source, title = tab.title, backHint = "Home")
         } else {
           ShelfList(state, tab)
         }
@@ -93,93 +70,40 @@ internal fun LibraryTabs(state: AppState, source: GridSource?, gridStates: Savea
   }
 }
 
-/** The names of the tabs, [current] marked, between the buttons that switch them. */
-@Composable
-private fun TabRow(current: LibraryTab, onSelect: (LibraryTab) -> Unit) {
-  Row(
-    Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 8.dp),
-    horizontalArrangement = Arrangement.spacedBy(24.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(
-      buttonLabel(Action.PreviousShelf),
-      color = Palette.mutedText,
-      fontSize = 14.sp,
-      modifier = Modifier.clearAndSetSemantics {},
-    )
-    for (tab in LibraryTab.entries) {
-      val selected = tab == current
-      Text(
-        tab.title,
-        color = if (selected) Palette.text else Palette.mutedText,
-        fontSize = 18.sp,
-        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        modifier =
-          Modifier.testTag("library:tab:${tab.name}")
-            .semantics { this.selected = selected }
-            .touchOnly(Role.Tab) { onSelect(tab) },
-      )
-    }
-    Text(
-      buttonLabel(Action.NextShelf),
-      color = Palette.mutedText,
-      fontSize = 14.sp,
-      modifier = Modifier.clearAndSetSemantics {},
-    )
-  }
-}
-
-/** The label of the button that performs [action] under the player's input settings. */
-@Composable
-internal fun buttonLabel(action: Action): String {
-  return LocalInputSettings.current.buttonFor(action)?.label.orEmpty()
-}
-
 /**
- * The platforms or collections of [tab]. Confirm opens the focused one, and the menu offers Open
- * with for its games.
+ * The platforms or collections of [tab], as tiles with their counts. Confirm opens the focused one,
+ * and its menu offers Open with for its games.
  */
 @Composable
 private fun ShelfList(state: AppState, tab: LibraryTab) {
   val view = state.libraryView
   val sync by state.data.romm.sync.collectAsState()
-  val shelves = view.shelves(tab)
-  val focused = view.shelf
   val summaries = view.summaries(tab)
-  var menuFor by remember { mutableStateOf<String?>(null) }
-  val menuShelf = shelves?.find { it.key == menuFor }
-  val hasShelves = summaries.isNotEmpty()
+  val focused = view.shelf
+  var menuFor by remember { mutableStateOf<LibraryShelf?>(null) }
+  val hasShelves = !summaries.isNullOrEmpty()
   // A new scope each time the tab shows, so focus lands on the shelf that was open, even when L
   // and R moved on from the one that opened.
-  FocusScope(
-    Modifier.fillMaxSize().onAction { action ->
-      if (action == Action.Menu && hasShelves && focused != null) {
-        menuFor = focused.key
-        true
-      } else {
-        false
-      }
-    },
-    initialFocus = focused?.let(::shelfTileKey),
-  ) {
+  FocusScope(Modifier.fillMaxSize(), initialFocus = focused?.let(::shelfTileKey)) {
     Column(Modifier.fillMaxSize()) {
       Box(Modifier.fillMaxWidth().weight(1f)) {
-        if (shelves != null && shelves.isEmpty()) {
-          Text(
-            sync.emptyLabel(
-              if (tab == LibraryTab.Collections) "No collections" else "No platforms",
-            ),
-            color = Palette.mutedText,
-            modifier = Modifier.align(Alignment.Center),
-          )
-        }
-        if (hasShelves) {
-          ShelfTiles(
-            summaries = summaries,
-            focused = focused,
-            onFocus = { view.focusShelf(tab, it.key) },
-            onOpen = { view.open(tab, it.key, OpenedFrom.Tab) },
-          )
+        when {
+          summaries == null -> Unit
+          summaries.isEmpty() && sync.beforeFirstSync -> PlaceholderTiles()
+          summaries.isEmpty() ->
+            if (tab == LibraryTab.Collections) {
+              EmptyState("No collections", detail = "Collections come from your RomM server")
+            } else {
+              EmptyState("No platforms", detail = "Games come from your RomM server")
+            }
+          else ->
+            ShelfTiles(
+              summaries = summaries,
+              focused = focused,
+              onFocus = { view.focusShelf(tab, it.key) },
+              onOpen = { view.open(tab, it.key, OpenedFrom.Tab) },
+              onMenu = { menuFor = it },
+            )
         }
       }
       HintBar(
@@ -187,12 +111,11 @@ private fun ShelfList(state: AppState, tab: LibraryTab) {
           if (hasShelves) add(Hint(Action.Confirm, "Open"))
           add(Hint(Action.Back, "Home"))
           if (hasShelves) add(Hint(Action.Menu, "Menu"))
+          add(Hint(Action.Search, "Search"))
         },
       )
     }
-    if (menuShelf != null) {
-      ShelfMenu(state, menuShelf, onDismissRequest = { menuFor = null })
-    }
+    menuFor?.let { ShelfMenu(state, it, onDismissRequest = { menuFor = null }) }
   }
 }
 
@@ -202,6 +125,7 @@ private fun ShelfTiles(
   focused: LibraryShelf?,
   onFocus: (LibraryShelf) -> Unit,
   onOpen: (LibraryShelf) -> Unit,
+  onMenu: (LibraryShelf) -> Unit,
 ) {
   // The list starts at the focused shelf, so its tile is there for focus to come back to.
   val grid =
@@ -209,40 +133,47 @@ private fun ShelfTiles(
       initialFirstVisibleItemIndex =
         summaries.indexOfFirst { it.shelf == focused }.coerceAtLeast(0),
     )
-  FocusLazyVerticalGrid(
-    columns = GridCells.Adaptive(220.dp),
-    modifier = Modifier.fillMaxSize().testTag("library:shelves"),
-    state = grid,
-    contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 8.dp, bottom = 24.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
-    horizontalArrangement = Arrangement.spacedBy(16.dp),
-  ) {
+  TileGrid(Modifier.fillMaxSize().testTag("library:shelves"), state = grid) {
     items(summaries, key = { it.shelf.key }) { summary ->
-      val key = shelfTileKey(summary.shelf)
-      Box(
-        Modifier.onFocusChanged { if (it.isFocused) onFocus(summary.shelf) }
-          .focusItem(
-            key,
-            onConfirm = { onOpen(summary.shelf) },
+      val shelf = summary.shelf
+      val modifier = Modifier.onFocusChanged { if (it.isFocused) onFocus(shelf) }
+      val onAction = { action: Action ->
+        if (action == Action.Menu) onMenu(shelf)
+        action == Action.Menu
+      }
+      when (shelf) {
+        is LibraryShelf.OfPlatform ->
+          PlatformTile(
+            shelfTileKey(shelf),
+            shelf.title,
+            shelf.platform.slug,
+            modifier,
+            facts = summary.facts,
             description = summary.description,
+            onConfirm = { onOpen(shelf) },
+            onAction = onAction,
           )
-          .height(112.dp)
-          .background(Palette.tile)
-          .padding(16.dp),
-      ) {
-        Column(
-          Modifier.align(Alignment.BottomStart),
-          verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-          Text(summary.shelf.title, color = Palette.text, fontSize = 18.sp)
-          Text(gameCount(summary.games), color = Palette.mutedText, fontSize = 14.sp)
-          if (summary.onDevice > 0) {
-            Text(onDeviceCount(summary.onDevice), color = Palette.mutedText, fontSize = 14.sp)
-          }
-        }
+        is LibraryShelf.OfCollection ->
+          CollectionTile(
+            shelfTileKey(shelf),
+            shelf.title,
+            modifier,
+            facts = summary.facts,
+            description = summary.description,
+            onConfirm = { onOpen(shelf) },
+            onAction = onAction,
+          )
       }
     }
   }
 }
+
+/** Tiles of platforms or collections that aren't known yet, while the first sync runs. */
+@Composable
+private fun PlaceholderTiles() {
+  TileGrid(Modifier.fillMaxSize()) { items(PlaceholderCount) { PlaceholderTile() } }
+}
+
+private const val PlaceholderCount = 8
 
 private fun shelfTileKey(shelf: LibraryShelf) = "library:${shelf.key}"

@@ -37,25 +37,10 @@ class LibraryModelTest {
     )
 
   private val couch = Collection(CollectionKind.Regular, 1, "Couch", "", 3, isFavorite = false)
-  private val emptyCollection =
-    Collection(CollectionKind.Smart, 1, "Nothing", "", 0, isFavorite = false)
-
-  @Test
-  fun listsThePlatformsWithGamesAndEveryCollection() {
-    assertEquals(
-      listOf("platform:1", "platform:2"),
-      platformShelves(listOf(gb, nes, empty), emptyList()).map { it.key },
-    )
-    // Home lists every collection, so the tab has each one Home opens.
-    assertEquals(
-      listOf("collection:Regular:1", "collection:Smart:1"),
-      collectionShelves(listOf(couch, emptyCollection)).map { it.key },
-    )
-  }
 
   @Test
   fun stepsBetweenShelvesAndStopsAtTheEnds() {
-    val shelves = platformShelves(listOf(gb, nes), emptyList())
+    val shelves = listOf(gb, nes).map { LibraryShelf.OfPlatform(it) }
     assertEquals("platform:2", shelves.step("platform:1", 1)?.key)
     assertNull(shelves.step("platform:2", 1))
     assertNull(shelves.step("platform:1", -1))
@@ -63,29 +48,6 @@ class LibraryModelTest {
     assertEquals("platform:1", shelves.shelfAt("platform:9")?.key)
     assertEquals("platform:2", shelves.step("platform:9", 1)?.key)
     assertNull(emptyList<LibraryShelf>().shelfAt(null))
-  }
-
-  @Test
-  fun countsEachShelfsGamesOnTheDevice() {
-    val shelves = platformShelves(listOf(gb, nes), emptyList()) + collectionShelves(listOf(couch))
-    val romPlatforms = mapOf(1L to 1L, 2L to 1L, 3L to 2L, 4L to 2L)
-    val collectionRoms = mapOf((CollectionKind.Regular to 1L) to setOf(1L, 2L, 4L))
-    val statuses =
-      mapOf(
-        1L to RomStatus.OnDevice("/ROMs/gb/a.gb"),
-        3L to RomStatus.OnDevice("/ROMs/nes/c.nes"),
-        4L to RomStatus.Downloading(0, 100),
-      )
-    assertEquals(
-      listOf(
-        Triple("platform:1", 3, 1),
-        Triple("platform:2", 2, 1),
-        Triple("collection:Regular:1", 3, 1),
-      ),
-      shelfSummaries(shelves, romPlatforms, collectionRoms, statuses, emptyList()).map {
-        Triple(it.shelf.key, it.games, it.onDevice)
-      },
-    )
   }
 
   @Test

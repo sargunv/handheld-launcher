@@ -13,7 +13,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.downloads.RomStatus
+import dev.sargunv.handheld.data.settings.GridView
 import dev.sargunv.handheld.data.settings.LibraryFilter
+import dev.sargunv.handheld.data.settings.LibraryGrid
 import dev.sargunv.handheld.data.settings.LibrarySort
 import dev.sargunv.handheld.data.settings.LibraryTab
 import dev.sargunv.handheld.domain.Collection
@@ -45,29 +47,35 @@ internal sealed interface GridSource {
   /** Whether the grid has a filter. */
   val filters: Boolean
 
+  /** The grid in the settings, which keeps the source's sort and filter. */
+  val grid: LibraryGrid
+
   data class OfTab(val tab: LibraryTab) : GridSource {
     override val key = "tab:${tab.name}"
 
     // Every game on the On device tab is on the device, so it has nothing to filter.
     override val filters = tab != LibraryTab.OnDevice
+    override val grid = LibraryGrid.OfTab(tab)
   }
 
   data class OfShelf(val shelf: LibraryShelf) : GridSource {
     override val key = shelf.key
     override val filters = true
+    override val grid = shelf.grid
   }
 }
 
 /**
  * A grid's [games], the ones [filter] keeps in [sort]'s order, and how many are on the device by
- * [statuses].
+ * [statuses]. [platforms] names each game's platform by its id.
  */
 @Immutable
 internal class GridGames(
   val games: List<LibraryGame>,
-  filter: LibraryFilter,
-  sort: LibrarySort,
+  val filter: LibraryFilter,
+  val sort: LibrarySort,
   val statuses: Map<Long, RomStatus>,
+  val platforms: Map<Long, String>,
 ) {
   val shown = games.shown(filter, sort, statuses)
 
@@ -100,8 +108,17 @@ class LibraryState internal constructor(private val data: HandheldData) {
   var openedFrom: OpenedFrom? by mutableStateOf(null)
     private set
 
-  var filter: LibraryFilter by mutableStateOf(LibraryFilter.All)
-  var sort: LibrarySort by mutableStateOf(LibrarySort.Name)
+  // The settings change from here and from elsewhere, so a change shows at once and still follows.
+  private var settings by mutableStateOf(data.settings.settings.value.library)
+
+  /** The sort and filter of [source]'s grid, which each grid keeps across launches. */
+  internal fun viewOf(source: GridSource): GridView = settings.view(source.grid)
+
+  /** Changes the sort and filter of [source]'s grid to [view]. */
+  internal fun setView(source: GridSource, view: GridView) {
+    settings = settings.withView(source.grid, view)
+    data.settings.update { it.copy(library = it.library.withView(source.grid, view)) }
+  }
 
   /** Letters to jump to, which the shown games' grid carries out. */
   internal val jumps = Channel<Char>(Channel.CONFLATED)
@@ -112,22 +129,21 @@ class LibraryState internal constructor(private val data: HandheldData) {
   }
 
   private var platforms: List<Platform>? by mutableStateOf(null)
-  private var collections: List<Collection>? by mutableStateOf(null)
   private var romPlatforms: Map<Long, Long>? by mutableStateOf(null)
   private var collectionRoms: Map<Pair<CollectionKind, Long>, Set<Long>>? by mutableStateOf(null)
   private var statuses: Map<Long, RomStatus>? by mutableStateOf(null)
   private var local: List<LocalGame>? by mutableStateOf(null)
+  private var platformSummaries: List<ShelfSummary>? by mutableStateOf(null)
+  private var collectionSummaries: List<ShelfSummary>? by mutableStateOf(null)
 
   /** The ROMs of the last source to load. */
   private var loaded: LoadedRoms? by mutableStateOf(null)
 
-  private val platformShelves by derivedStateOf {
-    val platforms = platforms ?: return@derivedStateOf null
-    platformShelves(platforms, local ?: return@derivedStateOf null)
+  private val platformShelves by derivedStateOf { platformSummaries?.map { it.shelf } }
+  private val collectionShelves by derivedStateOf { collectionSummaries?.map { it.shelf } }
+  private val platformNames by derivedStateOf {
+    platforms.orEmpty().associate { it.id to it.name }
   }
-  private val collectionShelves by derivedStateOf { collections?.let(::collectionShelves) }
-  private val platformSummaries by derivedStateOf { summariesOf(platformShelves) }
-  private val collectionSummaries by derivedStateOf { summariesOf(collectionShelves) }
 
   /** The key of the shelf focused on [tab], or open, or null for its first. */
   fun shelfKey(tab: LibraryTab): String? = shelfKeys[tab]
@@ -156,14 +172,23 @@ class LibraryState internal constructor(private val data: HandheldData) {
       LibraryTab.AllGames -> emptyList()
     }
 
-  /** The shelves on [tab] with their counts of games, all and on this device. */
-  internal fun summaries(tab: LibraryTab): List<ShelfSummary> =
+  /**
+   * The shelves on [tab] with their counts of games, all and on this device, or null while they
+   * load. Tabs of games have none.
+   */
+  internal fun summaries(tab: LibraryTab): List<ShelfSummary>? =
     when (tab) {
       LibraryTab.Platforms -> platformSummaries
       LibraryTab.Collections -> collectionSummaries
       LibraryTab.OnDevice,
       LibraryTab.AllGames -> emptyList()
     }
+
+  /** The summary of the shelf focused on the tab that shows, or open over it. */
+  internal val shelfSummary: ShelfSummary? by derivedStateOf {
+    val shelf = shelf
+    summaries(tab)?.find { it.shelf == shelf }
+  }
 
   /** The platforms of [collection]'s games, or null while they load. */
   internal fun platformsOf(collection: Collection): List<Platform>? =
@@ -205,14 +230,25 @@ class LibraryState internal constructor(private val data: HandheldData) {
             is LibraryShelf.OfCollection -> roms
           }
       }
-    GridGames(games, if (source.filters) filter else LibraryFilter.All, sort, statuses)
+    val view = viewOf(source)
+    GridGames(
+      games,
+      if (source.filters) view.filter else LibraryFilter.All,
+      view.sort,
+      statuses,
+      platformNames,
+    )
   }
 
   /** Keeps what Library shows up to date with [data]. It runs until cancelled. */
   internal suspend fun load() = coroutineScope {
     val cache = data.library
+    launch { data.settings.settings.collect { settings = it.library } }
     launch { cache.platforms().collect { platforms = it } }
-    launch { cache.collections().collect { collections = it } }
+    launch { data.shelves.platforms().collect { platformSummaries = platformSummaries(it) } }
+    launch {
+      data.shelves.collections().collect { collectionSummaries = collectionSummaries(it) }
+    }
     launch { cache.romPlatforms().collect { romPlatforms = it } }
     launch { cache.collectionRoms().collect { collectionRoms = it } }
     launch { data.downloads.statuses().collect { statuses = it } }
@@ -236,15 +272,6 @@ class LibraryState internal constructor(private val data: HandheldData) {
         }
     }
   }
-
-  private fun summariesOf(shelves: List<LibraryShelf>?): List<ShelfSummary> =
-    shelfSummaries(
-      shelves.orEmpty(),
-      romPlatforms.orEmpty(),
-      collectionRoms.orEmpty(),
-      statuses.orEmpty(),
-      local.orEmpty(),
-    )
 }
 
 /** The [roms] of the grid source with the key [source]. */
