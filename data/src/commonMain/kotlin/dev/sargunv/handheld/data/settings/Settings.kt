@@ -108,11 +108,12 @@ data class InputSettings(
   val aButtonPosition: AButtonPosition = AButtonPosition.South,
 )
 
-/** A shelf on the home screen, below the game the user was last playing. */
+/** A shelf on the home screen, in the order they show by default. */
 enum class HomeShelf(val title: String) {
   RecentlyPlayed("Recently played"),
+  Platforms("Platforms"),
   Collections("Collections"),
-  RecentlyAdded("Recently added to your server"),
+  RecentlyAdded("Recently added"),
 }
 
 /** Which home shelves show, and in what order. Every shelf shows by default. */
@@ -122,9 +123,13 @@ data class HomeSettings(
   val order: List<HomeShelf> = HomeShelf.entries,
   val hidden: Set<HomeShelf> = emptySet(),
 ) {
+  /** Every shelf in the order they show, hidden ones included. A shelf [order] misses goes last. */
+  val shelves: List<HomeShelf>
+    get() = order.distinct() + HomeShelf.entries.filter { it !in order }
+
   /** The shelves that show, in order. */
   val visible: List<HomeShelf>
-    get() = order.filter { it !in hidden }
+    get() = shelves.filter { it !in hidden }
 
   fun hide(shelf: HomeShelf) = copy(hidden = hidden + shelf)
 
@@ -145,7 +150,7 @@ data class HomeSettings(
   private fun swap(shelf: HomeShelf, shown: List<HomeShelf>, step: Int): HomeSettings {
     if (shelf !in shown) return this
     val neighbor = shown.getOrNull(shown.indexOf(shelf) + step) ?: return this
-    val reordered = order.map {
+    val reordered = shelves.map {
       when (it) {
         shelf -> neighbor
         neighbor -> shelf
