@@ -2,7 +2,6 @@ package dev.sargunv.handheld.ui.game
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -364,11 +363,11 @@ class LocalGameTest {
     awaitTag("upload:confirm")
     press(listOf(Key.DirectionRight, Key.ButtonA))
     // A pasted token's permissions aren't known, so its sign-in may be why.
-    awaitText("Sign in again to allow uploads?")
-    assertFocused("allowUploads:cancel")
+    awaitText("Sign in again?")
+    assertFocused("signInAgain:cancel")
     press(Key.ButtonA)
     waitForIdle()
-    onNodeWithTag("allowUploads:cancel").assertDoesNotExist()
+    onNodeWithTag("signInAgain:cancel").assertDoesNotExist()
     onNodeWithText("Upload refused · No upload permission").assertExists()
     assertEquals(listOf("roms/upload/start"), uploadRequests.toList())
     onNodeWithTag("primary").assertTextEquals("Play")
@@ -387,11 +386,11 @@ class LocalGameTest {
     awaitTag("upload:confirm")
     press(listOf(Key.DirectionRight, Key.ButtonA))
     awaitText("Upload refused · No upload permission")
-    onNodeWithTag("allowUploads:cancel").assertDoesNotExist()
+    onNodeWithTag("signInAgain:cancel").assertDoesNotExist()
   }
 
   @Test
-  fun aSignInWithoutUploadsOffersToSignInAgainWithThem() = runComposeUiTest {
+  fun aSignInWithoutUploadPermissionOffersToSignInAgain() = runComposeUiTest {
     accountScopes = """["roms.read", "roms.write", "tasks.run"]"""
     credentials.write(
       RommCredentials(TestServer, "rmm_token", 1, "player", "d1", listOf("roms.read")),
@@ -399,16 +398,14 @@ class LocalGameTest {
     openHomebrew()
     press(listOf(Key.ButtonX, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     // It asks before anything goes to the server.
-    awaitText("Sign in again to allow uploads?")
+    awaitText("Sign in again?")
     onNodeWithText("Uploads not allowed by this sign-in").assertExists()
     onNodeWithTag("upload:confirm").assertDoesNotExist()
-    assertFocused("allowUploads:cancel")
+    assertFocused("signInAgain:cancel")
     press(listOf(Key.DirectionRight, Key.ButtonA))
-    // The sign-in, on the same server, asking for permission to upload this time.
+    // The sign-in, on the same server.
     assertFocused("address")
     onNodeWithTag("address").assertContentDescriptionEquals("Server address: $TestServer")
-    onNodeWithTag("allowUploads")
-      .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
     assertEquals(null, credentials.read())
     assertEquals(emptyList(), uploadRequests.toList())
     assertTrue(homebrew.exists())
@@ -423,7 +420,7 @@ class LocalGameTest {
     openHomebrew()
     press(listOf(Key.ButtonX, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     awaitText("Uploads not allowed for your RomM account")
-    onNodeWithTag("allowUploads:cancel").assertDoesNotExist()
+    onNodeWithTag("signInAgain:cancel").assertDoesNotExist()
     onNodeWithTag("upload:confirm").assertDoesNotExist()
     assertEquals(emptyList(), uploadRequests.toList())
   }

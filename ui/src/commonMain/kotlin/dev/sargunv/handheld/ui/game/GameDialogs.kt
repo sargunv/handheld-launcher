@@ -22,7 +22,7 @@ import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.NOT_ON_SERVER
 import dev.sargunv.handheld.ui.places.Screen
-import dev.sargunv.handheld.ui.signin.AllowUploadsDialog
+import dev.sargunv.handheld.ui.signin.SignInAgainDialog
 import kotlinx.coroutines.flow.flowOf
 
 /** The dialog [actions] has open over the Game screen for [game], if any. */
@@ -153,12 +153,12 @@ private fun GameMenuDialogs(
           actions.upload(game, dialog.access)
         }
       }
-    is GameDialog.AllowUploads ->
-      AllowUploadsDialog(
+    is GameDialog.SignInAgain ->
+      SignInAgainDialog(
         dialog.reason,
         onSignInAgain = {
           onClose()
-          state.signOut(allowUploads = true, keepQueue = true)
+          state.signOut(keepQueue = true)
         },
         onDismissRequest = onClose,
       )

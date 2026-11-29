@@ -2,10 +2,12 @@ package dev.sargunv.handheld.ui.signin
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -47,13 +49,11 @@ import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.LowerPage
-import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.design.QrCode
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextField
 import dev.sargunv.handheld.ui.design.TextRole
-import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.focus.HelpHolder
 import dev.sargunv.handheld.ui.focus.help
 import dev.sargunv.handheld.ui.input.Action
@@ -95,20 +95,15 @@ sealed interface SignInScreen {
  * State the sign-in's two screens share.
  *
  * @param address the server's address to start with, such as the one the device signed out of.
- * @param allowUploads whether the sign-in starts out asking for permission to upload games.
  */
 @Stable
 class SignInState(
   internal val signIn: RommSignIn,
   internal val device: DeviceDescription,
   address: String = "",
-  allowUploads: Boolean = false,
 ) {
   val navigator = Navigator<SignInScreen>(SignInScreen.Address)
   internal val address = TextFieldState(address)
-
-  /** Whether a sign-in with a code asks for permission to upload games to the server too. */
-  internal var allowUploads: Boolean by mutableStateOf(allowUploads)
   internal val help = HelpHolder()
 
   /** Shows Settings: over the sign-in step that shows, or back from the screens over it. */
@@ -200,20 +195,6 @@ private fun AddressScreen(state: SignInState) {
     )
     UnencryptedNote(serverUrl(state.address.text.toString()))
     error?.let { Failure(it) }
-    // The token's permissions are set where it was made, so only the code asks for uploads.
-    ToggleRow(
-      "allowUploads",
-      "Allow uploading games to your server",
-      checked = state.allowUploads,
-      onToggle = { state.allowUploads = it },
-      modifier =
-        Modifier.help(
-          state.help,
-          "allowUploads",
-          "Allow uploading games to your server",
-          "Lets this device upload games that aren't on your server",
-        ),
-    )
     Button(
       "continue",
       "Continue",
@@ -239,7 +220,7 @@ private fun CodeScreen(state: SignInState, baseUrl: String) {
     code = null
     error = null
     try {
-      state.signIn.withDeviceCode(baseUrl, state.device, state.allowUploads) { code = it }
+      state.signIn.withDeviceCode(baseUrl, state.device) { code = it }
     } catch (e: RommException) {
       error = signInErrorMessage(e, baseUrl, SignInMethod.Code)
     } catch (e: IOException) {
@@ -256,8 +237,9 @@ private fun CodeScreen(state: SignInState, baseUrl: String) {
       ) {
         if (shown != null) {
           Labelled("Open") {
-            // The address to type; the QR code's has the code filled in.
-            Text(shown.verificationUrl.substringBefore('?'), role = TextRole.SectionTitle)
+            // The whole address, code and all: RomM's page takes the code only from its address,
+            // with no field to type it into.
+            Text(shown.verificationUrl, role = TextRole.SectionTitle)
           }
           Labelled("Code") {
             Text(
@@ -410,8 +392,8 @@ private fun Labelled(label: String, content: @Composable () -> Unit) {
 }
 
 /**
- * A sign-in step: its [title] in the header, its [content] in a column no wider than a form, or the
- * page's full width when [width] is null, and the button hints.
+ * A sign-in step: its [title] and [content] as one group in the middle of the page, no wider than a
+ * form, or as wide as its content when [width] is null, and the button hints.
  */
 @Composable
 private fun SignInPage(
@@ -421,18 +403,22 @@ private fun SignInPage(
   content: @Composable () -> Unit,
 ) {
   Column(Modifier.fillMaxSize()) {
-    PageHeader(title)
-    Column(
-      Modifier.fillMaxWidth()
-        .weight(1f)
-        .verticalScroll(rememberScrollState())
-        .padding(horizontal = Design.metrics.pageMargin, vertical = Space.l),
-    ) {
-      Column(
-        if (width != null) Modifier.widthIn(max = width) else Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Space.l),
+    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+      // At least the page's height, so a short group sits in the middle and a tall one scrolls.
+      Box(
+        Modifier.fillMaxWidth()
+          .verticalScroll(rememberScrollState())
+          .heightIn(min = maxHeight)
+          .padding(horizontal = Design.metrics.pageMargin, vertical = Space.l),
+        contentAlignment = Alignment.Center,
       ) {
-        content()
+        Column(
+          if (width != null) Modifier.widthIn(max = width) else Modifier,
+          verticalArrangement = Arrangement.spacedBy(Space.l),
+        ) {
+          Text(title, Modifier.semantics { heading() }, role = TextRole.PageTitle, maxLines = 1)
+          content()
+        }
       }
     }
     HintBar(

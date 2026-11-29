@@ -37,8 +37,6 @@ import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.signedIn
-import dev.sargunv.handheld.ui.signin.AllowUploadsDialog
-import dev.sargunv.handheld.ui.signin.UPLOADS_NOT_REQUESTED
 import kotlinx.coroutines.channels.Channel
 
 /** The sections of Settings, in the order the page lists them. */
@@ -208,15 +206,6 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
           },
           onDismissRequest = close,
         )
-      SettingsDialog.AllowUploads ->
-        AllowUploadsDialog(
-          UPLOADS_NOT_REQUESTED,
-          onSignInAgain = {
-            close()
-            state.signOut(allowUploads = true, keepQueue = true)
-          },
-          onDismissRequest = close,
-        )
       SettingsDialog.SignOutOfRetroAchievements ->
         RetroAchievementsSignOutDialog(
           onSignOut = {
@@ -272,8 +261,6 @@ private fun SectionData(state: AppState, section: SettingsSection, signedIn: Boo
 /** The dialog open over Settings. */
 internal sealed interface SettingsDialog {
   data object SignOut : SettingsDialog
-
-  data object AllowUploads : SettingsDialog
 
   data object SignOutOfRetroAchievements : SettingsDialog
 

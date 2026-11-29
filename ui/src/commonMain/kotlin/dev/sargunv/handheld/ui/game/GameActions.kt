@@ -21,7 +21,7 @@ import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.saves.SaveConflict
 import dev.sargunv.handheld.ui.saves.StillRunning
 import dev.sargunv.handheld.ui.signin.UPLOADS_NOT_FOR_ACCOUNT
-import dev.sargunv.handheld.ui.signin.UPLOADS_NOT_REQUESTED
+import dev.sargunv.handheld.ui.signin.UPLOADS_NOT_GRANTED
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -45,8 +45,8 @@ internal sealed interface GameDialog {
 
   data object Leave : GameDialog
 
-  /** Offers to sign in again with uploads allowed, saying [reason]. */
-  data class AllowUploads(val reason: String) : GameDialog
+  /** Offers to sign in again, saying [reason]. */
+  data class SignInAgain(val reason: String) : GameDialog
 }
 
 /**
@@ -173,7 +173,7 @@ internal class GameActions(private val state: AppState, private val scope: Corou
       // A game that started meanwhile comes first.
       if (playing) return@launch
       when (access) {
-        UploadAccess.NotRequested -> dialog = GameDialog.AllowUploads(UPLOADS_NOT_REQUESTED)
+        UploadAccess.NotGranted -> dialog = GameDialog.SignInAgain(UPLOADS_NOT_GRANTED)
         UploadAccess.AccountMayNot -> notes = listOf(UPLOADS_NOT_FOR_ACCOUNT)
         UploadAccess.Allowed,
         UploadAccess.Unknown -> dialog = GameDialog.Upload(access)
@@ -203,7 +203,7 @@ internal class GameActions(private val state: AppState, private val scope: Corou
           outcome.cause is RommException.Forbidden &&
           upload.access != UploadAccess.Allowed
       ) {
-        dialog = GameDialog.AllowUploads(UPLOAD_FORBIDDEN)
+        dialog = GameDialog.SignInAgain(UPLOAD_FORBIDDEN)
       }
       state.data.uploads.seen(upload)
     }

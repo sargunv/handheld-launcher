@@ -8,7 +8,6 @@ import dev.sargunv.handheld.data.romm.SyncStatus
 import dev.sargunv.handheld.ui.design.ConfirmDialog
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.SettingRow
-import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.label
 
@@ -38,7 +37,8 @@ internal fun LazyListScope.romm(
   item(key = "server") { SettingRow("settings:romm:server", "Server", credentials.baseUrl) }
   item(key = "account") { SettingRow("settings:romm:account", "Account", credentials.username) }
   item(key = "uploads") {
-    UploadsRow(uploadAccess, refused = sync == SyncStatus.Unauthorized, open)
+    // RomM doesn't say what a pasted token may do, and nothing's known while it's asked.
+    SettingRow("settings:romm:uploads", "Uploads", uploadAccess?.label)
   }
   item(key = "syncNow") {
     val syncing = sync == SyncStatus.Syncing || sync == SyncStatus.FirstSync
@@ -60,38 +60,15 @@ internal fun LazyListScope.romm(
   }
 }
 
-/**
- * Whether uploads are allowed: on once they are, and off when this sign-in didn't ask, where
- * turning it on signs in again after asking. A [refused] sign-in offers to sign in again already.
- */
-@Composable
-private fun UploadsRow(access: UploadAccess?, refused: Boolean, open: (SettingsDialog) -> Unit) {
-  val key = "settings:romm:uploads"
-  when (access) {
-    // RomM doesn't say what a pasted token may do, and nothing's known while it's asked.
-    null,
-    UploadAccess.Unknown -> SettingRow(key, "Allow uploads", access?.let { "Up to your API token" })
-    UploadAccess.Allowed -> ToggleRow(key, "Allow uploads", checked = true, {}, enabled = false)
-    UploadAccess.AccountMayNot ->
-      ToggleRow(
-        key,
-        "Allow uploads",
-        checked = false,
-        {},
-        consequence = "Not allowed for your account",
-        enabled = false,
-      )
-    UploadAccess.NotRequested ->
-      ToggleRow(
-        key,
-        "Allow uploads",
-        checked = false,
-        { open(SettingsDialog.AllowUploads) },
-        consequence = "Signs in again",
-        enabled = !refused,
-      )
-  }
-}
+/** Whether uploads are allowed, in a word or two. */
+internal val UploadAccess.label: String
+  get() =
+    when (this) {
+      UploadAccess.Allowed -> "Allowed"
+      UploadAccess.NotGranted -> "Not allowed by this sign-in"
+      UploadAccess.AccountMayNot -> "Not allowed for your account"
+      UploadAccess.Unknown -> "Up to your API token"
+    }
 
 /** What signing out leaves alone. */
 internal const val KEPT_ON_DEVICE = "Games and saves stay on this device"

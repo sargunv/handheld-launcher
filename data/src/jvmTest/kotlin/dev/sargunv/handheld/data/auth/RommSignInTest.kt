@@ -4,7 +4,6 @@ import dev.sargunv.handheld.data.Fixtures
 import dev.sargunv.handheld.data.SecretStore
 import dev.sargunv.handheld.data.Vault
 import dev.sargunv.handheld.data.httpClient
-import dev.sargunv.handheld.data.romm.DefaultDeviceScopes
 import dev.sargunv.handheld.data.romm.DeviceCode
 import dev.sargunv.handheld.data.romm.RommException
 import dev.sargunv.handheld.data.romm.TEST_SERVER
@@ -25,7 +24,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
@@ -102,15 +100,9 @@ class RommSignInTest {
   }
 
   @Test
-  fun asksForTheUsualScopesUnlessUploadsAreAllowed() = runTest {
+  fun asksForEveryScopeItUsesIncludingUploads() = runTest {
     signIn.withDeviceCode(TEST_SERVER, device) {}
-    assertEquals(DefaultDeviceScopes, requestedScopes())
-    assertFalse("roms.write" in requestedScopes())
-
-    requests.clear()
-    polls = 0
-    signIn.withDeviceCode(TEST_SERVER, device, allowUploads = true) {}
-    assertEquals(DefaultDeviceScopes + listOf("roms.write", "tasks.run"), requestedScopes())
+    assertTrue(requestedScopes().containsAll(listOf("roms.read", "roms.write", "tasks.run")))
   }
 
   @Test

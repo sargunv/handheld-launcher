@@ -181,7 +181,7 @@ class RommSessionTest {
     // A sign-in that didn't ask, for an account that may upload.
     accountScopes = """["me.read", "roms.read", "roms.write"]"""
     session.signIn(signedIn.copy(deviceId = "d1", scopes = listOf("roms.read")))
-    session.awaitUploads(UploadAccess.NotRequested)
+    session.awaitUploads(UploadAccess.NotGranted)
 
     // The account may not any more, so signing in again wouldn't help.
     accountScopes = """["me.read", "roms.read"]"""

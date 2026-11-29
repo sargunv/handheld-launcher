@@ -81,8 +81,12 @@ internal data class DeviceToken(
   val scopes: List<String> = emptyList(),
 )
 
-/** The scopes a device requests by default: what browsing, downloads and save sync use. */
-internal val DefaultDeviceScopes: List<String> =
+/**
+ * The scopes a device requests: what browsing, downloads and save sync use, and uploading a game,
+ * where `roms.write` sends the file and `tasks.run` scans it into the library. RomM's approval page
+ * lets the person approving leave any of them out.
+ */
+internal val DeviceScopes: List<String> =
   listOf(
     "me.read",
     "platforms.read",
@@ -95,13 +99,9 @@ internal val DefaultDeviceScopes: List<String> =
     "assets.write",
     "devices.read",
     "devices.write",
+    UPLOAD_SCOPE,
+    "tasks.run",
   )
-
-/**
- * The scopes uploading a game needs, which a device requests only when the player allows it:
- * `roms.write` sends the file, and `tasks.run` scans it into the library.
- */
-internal val UploadScopes: List<String> = listOf(UPLOAD_SCOPE, "tasks.run")
 
 /**
  * The scope a token needs to upload a game at all. Without `tasks.run`, the game waits for a scan.
