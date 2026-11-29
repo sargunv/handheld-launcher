@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,9 +34,10 @@ import dev.sargunv.handheld.ui.input.Action
 
 /**
  * A text field for a controller, with its [label] above it: an item that focus moves over like any
- * other, and that opens the system keyboard on [Action.Confirm] or a tap. [Action.Back],
- * [Action.Confirm] or moving focus away stops editing; the keyboard's action key also calls
- * [onSubmit].
+ * other, and that starts editing on [Action.Confirm] or a tap. The system's on-screen keyboard
+ * shows while it's editing, and goes away when editing stops. [Action.Back], [Action.Confirm] or
+ * moving focus away stops editing; the keyboard's action key, such as Done or Search, stops it and
+ * calls [onSubmit].
  *
  * @param key the field's focus key; see [focusItem].
  * @param label names the field, above it and to accessibility services.
@@ -59,6 +61,7 @@ fun TextField(
   var editing by remember { mutableStateOf(false) }
   // Waits for the field to take focus, so the screen putting focus on it doesn't end the editing.
   var startPending by remember { mutableStateOf(editOnStart) }
+  val keyboard = rememberSoftKeyboard()
   val itemRequester = remember { FocusRequester() }
   val fieldRequester = remember { FocusRequester() }
   fun stopEditing() {
@@ -112,9 +115,17 @@ fun TextField(
         var hadFocus by remember { mutableStateOf(false) }
         val fieldModifier =
           Modifier.fillMaxWidth().focusRequester(fieldRequester).onFocusChanged {
-            // Focus that moves on, such as with the D-pad, ends editing too.
-            if (it.isFocused) hadFocus = true else if (hadFocus) editing = false
+            if (it.isFocused) {
+              hadFocus = true
+              // Android shows no keyboard of its own for a field focused from a controller.
+              keyboard.show()
+            } else if (hadFocus) {
+              // Focus that moves on, such as with the D-pad, ends editing too.
+              editing = false
+            }
           }
+        // However editing ends, the keyboard goes with it.
+        DisposableEffect(keyboard) { onDispose { keyboard.hide() } }
         val cursor = SolidColor(colors.ink)
         val submit = {
           stopEditing()
