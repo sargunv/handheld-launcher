@@ -43,6 +43,7 @@ import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.design.PictureRow
 import dev.sargunv.handheld.ui.design.PictureTile
+import dev.sargunv.handheld.ui.design.Picture
 import dev.sargunv.handheld.ui.design.PlaceholderCover
 import dev.sargunv.handheld.ui.design.PlaceholderLine
 import dev.sargunv.handheld.ui.design.PlaceholderTile
@@ -50,6 +51,7 @@ import dev.sargunv.handheld.ui.design.PlatformTile
 import dev.sargunv.handheld.ui.design.ProgressBar
 import dev.sargunv.handheld.ui.design.QrCode
 import dev.sargunv.handheld.ui.design.RestingScreen
+import dev.sargunv.handheld.ui.design.Section as PageSection
 import dev.sargunv.handheld.ui.design.SettingRow
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Tabs
@@ -57,6 +59,7 @@ import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextField
 import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.design.ToastPanel
+import dev.sargunv.handheld.ui.design.Thumbnail
 import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.design.TouchButton
 import dev.sargunv.handheld.ui.input.Action
@@ -168,6 +171,27 @@ internal fun ComponentSheet() {
             {},
             mark = "Newer",
           )
+        }
+      }
+      Section("Page sections, read rows and pictures") {
+        PageSection("Achievements", fact = "12 of 40 unlocked") {
+          InfoRow(
+            "Class Dismissed!",
+            value = "Unlocked",
+            detail = "Complete Field Training",
+            leading = { Thumbnail(FZeroGx.art.url) },
+          )
+          InfoRow(
+            "Good First Impressions",
+            value = "Locked",
+            detail = "Earn A-Ranks on all Field Training missions",
+            muted = true,
+            leading = { Thumbnail(null) },
+          )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.l)) {
+          Picture(checkNotNull(FinalFantasyX.art.url), Modifier.height(120.dp))
+          Picture(checkNotNull(FZeroGx.art.url), Modifier.height(120.dp))
         }
       }
     }

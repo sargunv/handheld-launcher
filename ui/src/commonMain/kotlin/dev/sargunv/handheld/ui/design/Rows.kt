@@ -185,3 +185,37 @@ fun Toggle(checked: Boolean, modifier: Modifier = Modifier) {
     )
   }
 }
+
+/**
+ * A row of a list that's read rather than chosen, such as a save in a game's history: a [ListRow]'s
+ * look at rest, which never takes focus. A [muted] row's title is quiet, such as an achievement
+ * still locked.
+ *
+ * @param leading drawn before the text, such as a [Thumbnail].
+ */
+@Composable
+fun InfoRow(
+  title: String,
+  modifier: Modifier = Modifier,
+  value: String? = null,
+  detail: String? = null,
+  muted: Boolean = false,
+  leading: (@Composable () -> Unit)? = null,
+) {
+  Row(
+    modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = Space.s),
+    horizontalArrangement = Arrangement.spacedBy(Space.m),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    leading?.invoke()
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+      Text(
+        title,
+        role = TextRole.ItemTitle,
+        color = if (muted) Design.colors.quiet else Design.colors.ink,
+      )
+      if (detail != null) Text(detail, role = TextRole.Detail)
+    }
+    if (value != null) Text(value, role = TextRole.Value, maxLines = 1)
+  }
+}
