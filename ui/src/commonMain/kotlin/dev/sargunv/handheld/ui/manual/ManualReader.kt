@@ -30,8 +30,10 @@ import dev.sargunv.handheld.ui.design.EmptyState
 import dev.sargunv.handheld.ui.design.Picture
 import dev.sargunv.handheld.ui.labelled
 import dev.sargunv.handheld.ui.places.AppState
+import java.io.File
 import java.io.IOException
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -126,8 +128,7 @@ fun ManualReader(
       value =
         try {
           val file = state.data.manuals.file(rom)
-          if (file == null) ManualState.Failed("No manual")
-          else ManualState.Open(withContext(Dispatchers.IO) { openManualDocument(file) })
+          if (file == null) ManualState.Failed("No manual") else ManualState.Open(open(file))
         } catch (e: RommException) {
           log.w(e) { "Downloading the manual of ROM ${rom.id} failed" }
           ManualState.Failed(labelled("Manual unavailable", e.message))
@@ -201,3 +202,18 @@ private const val MaxPageWidth = 3000
 @Composable fun rememberManualReaderState(): ManualReaderState = remember { ManualReaderState() }
 
 private val log = Logger.withTag("ManualReader")
+
+/**
+ * Opens the manual at [file], off the main thread. Opening can't be interrupted, so when the reader
+ * leaves while it runs, the document it opened is closed rather than left open.
+ */
+private suspend fun open(file: File): ManualDocument {
+  var opened: ManualDocument? = null
+  try {
+    withContext(Dispatchers.IO) { opened = openManualDocument(file) }
+  } catch (e: CancellationException) {
+    opened?.close()
+    throw e
+  }
+  return checkNotNull(opened)
+}
