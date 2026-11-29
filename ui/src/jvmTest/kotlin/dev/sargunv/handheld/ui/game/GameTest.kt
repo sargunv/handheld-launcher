@@ -111,15 +111,15 @@ class GameTest {
     }
   }
 
-  /** Goes from Home to Settings → Emulators with the main menu, focusing its first setting. */
-  private fun ComposeUiTest.openEmulatorsSettings() {
+  /** Goes from Home to Settings → Open with with the main menu, focusing its first setting. */
+  private fun ComposeUiTest.openOpenWithSettings() {
     press(Key.ButtonStart)
     awaitTag("main:Home")
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     awaitTag("settings:RomM")
-    // RomM, then Emulators: the test has no RetroAchievements.
+    // RomM, then Open with.
     press(Key.DirectionDown)
-    awaitTag("settings:emulators:gb")
+    awaitTag("settings:openWith:gb")
     press(Key.DirectionRight)
   }
 
@@ -257,11 +257,10 @@ class GameTest {
     val launcher = FakeLauncher(stillRunning = "ARMSX2", canCloseEmulators = true)
     openGame(launcher)
 
-    // The setting, in Settings → Emulators, is off by default, and turning it on explains it first.
+    // The setting, in Settings → Open with, is off by default, and turning it on explains it first.
     press(Key.ButtonB)
     awaitTag("RecentlyPlayed:1")
-    openEmulatorsSettings()
-    press(Key.DirectionDown)
+    openOpenWithSettings()
     onNodeWithTag("settings:closeEmulators").assertIsFocused()
     onNodeWithTag("settings:closeEmulators").assertIsOff()
     press(Key.ButtonA)
@@ -287,7 +286,7 @@ class GameTest {
     openGame(FakeLauncher())
     press(Key.ButtonB)
     awaitTag("RecentlyPlayed:1")
-    openEmulatorsSettings()
+    openOpenWithSettings()
     onNodeWithTag("settings:closeEmulators").assertDoesNotExist()
   }
 

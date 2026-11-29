@@ -42,8 +42,8 @@ import kotlinx.coroutines.channels.Channel
 /** The sections of Settings, in the order the page lists them. */
 enum class SettingsSection(val title: String) {
   RomM("RomM"),
-  RetroAchievements("RetroAchievements"),
-  Emulators("Emulators"),
+  OpenWith("Open with"),
+  BuiltInPlayer("Built-in player"),
   Storage("Storage"),
   About("About");
 
@@ -52,17 +52,14 @@ enum class SettingsSection(val title: String) {
     get() = "settings:$name"
 }
 
-/**
- * The sections Settings offers: About, and the rest once [signedIn], with RetroAchievements only on
- * platforms that offer [achievements].
- */
-internal fun settingsSections(signedIn: Boolean, achievements: Boolean): List<SettingsSection> =
+/** The sections Settings offers: Built-in player and About, and the rest once [signedIn]. */
+internal fun settingsSections(signedIn: Boolean): List<SettingsSection> =
   SettingsSection.entries.filter {
     when (it) {
+      SettingsSection.BuiltInPlayer,
       SettingsSection.About -> true
-      SettingsSection.RetroAchievements -> signedIn && achievements
       SettingsSection.RomM,
-      SettingsSection.Emulators,
+      SettingsSection.OpenWith,
       SettingsSection.Storage -> signedIn
     }
   }
@@ -80,10 +77,10 @@ class SettingsView {
   internal fun shown(offered: List<SettingsSection>): SettingsSection =
     section.takeIf { it in offered } ?: offered.first()
 
-  /** The library's platforms, once read, which Emulators lists and RomM counts. */
+  /** The library's platforms, once read, which Open with lists and RomM counts. */
   internal var platforms: List<Platform>? by mutableStateOf(null)
 
-  /** The installed apps, read while Emulators shows. */
+  /** The installed apps, read while Open with shows. */
   internal var apps: List<InstalledApp>? by mutableStateOf(null)
 
   /** The mounted storage and the room each has, read while Storage shows. */
@@ -113,7 +110,7 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
   val raAccount = state.platform.retroAchievements?.account?.collectAsState()?.value
   val raAttempt = state.platform.retroAchievements?.attempt?.collectAsState()?.value
   val signedIn = romm.signedIn == true
-  val sections = settingsSections(signedIn, state.retroAchievements != null)
+  val sections = settingsSections(signedIn)
   val section = view.shown(sections)
   var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
   val open = { it: SettingsDialog -> dialog = it }
@@ -127,11 +124,24 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
   // The section's settings, which Right from the list enters at the top.
   val pane = remember { FocusRequester() }
   var inPane by remember { mutableStateOf(false) }
+  var inList by remember { mutableStateOf(false) }
 
   FocusScope(Modifier.fillMaxSize(), initialFocus = section.key) {
     val focusScope = LocalFocusScope.current
     LaunchedEffect(view, focusScope) {
       for (jump in view.jumps) focusScope?.focus(jump.key)
+    }
+    // Signing in to RetroAchievements or out of it replaces the rows that had focus, so focus goes
+    // to the rows that take their place, below the A button's.
+    val raSignedIn = raAccount != null
+    val raSignedInBefore = remember { mutableStateOf(raSignedIn) }
+    LaunchedEffect(raSignedIn) {
+      val changed = raSignedIn != raSignedInBefore.value
+      raSignedInBefore.value = raSignedIn
+      val focused = section == SettingsSection.BuiltInPlayer && !inList
+      if (changed && focused && focusScope?.isActive == true) {
+        focusScope.focus(if (raSignedIn) "settings:ra:account" else "settings:ra:username")
+      }
     }
     Column(Modifier.fillMaxSize()) {
       TwoPanes(
@@ -140,7 +150,7 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
           // Up and Down stay within each column, so the section on the right doesn't change while
           // moving through its settings.
           FocusLazyColumn(
-            modifier,
+            modifier.onFocusChanged { inList = it.hasFocus },
             contentPadding = PaddingValues(vertical = Space.s),
             verticalArrangement = Arrangement.spacedBy(Space.xxs),
             walls = VerticalWalls,
@@ -171,10 +181,10 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
                       state.signOut(keepQueue = true)
                     }
                   }
-                SettingsSection.RetroAchievements ->
-                  retroAchievements(state, settings.achievements, raAccount, raAttempt, open)
-                SettingsSection.Emulators ->
-                  emulators(state, settings, view.platforms, view.apps, open)
+                SettingsSection.OpenWith ->
+                  openWith(state, settings, view.platforms, view.apps, open)
+                SettingsSection.BuiltInPlayer ->
+                  builtInPlayer(state, settings, raAccount, raAttempt, open)
                 SettingsSection.Storage ->
                   storage(settings.storage, view.spaces, storageRefused, toggleStorage, open)
                 SettingsSection.About -> about(state, onAbout)
@@ -238,7 +248,7 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
 
 /**
  * Reads what the [section] shows into the [AppState.settingsView], for both screens: the library's
- * platforms once [signedIn], the installed apps while Emulators shows, and the storage while
+ * platforms once [signedIn], the installed apps while Open with shows, and the storage while
  * Storage does.
  */
 @Composable
@@ -251,7 +261,7 @@ private fun SectionData(state: AppState, section: SettingsSection, signedIn: Boo
     if (signedIn) state.data.library.platforms().collect { view.platforms = it }
   }
   LaunchedEffect(state.platform.apps, section) {
-    if (section == SettingsSection.Emulators) view.apps = state.platform.apps.apps()
+    if (section == SettingsSection.OpenWith) view.apps = state.platform.apps.apps()
   }
 }
 

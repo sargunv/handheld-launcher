@@ -212,8 +212,8 @@ class SettingsTest {
   fun aSectionOpensWhenActivated() = runComposeUiTest {
     launch(OpenTarget.Settings(SettingsSection.RomM))
     awaitFocused("settings:RomM")
-    onNodeWithTag("settings:Emulators").performSemanticsAction(SemanticsActions.OnClick)
-    awaitTag("settings:emulators:gb")
+    onNodeWithTag("settings:OpenWith").performSemanticsAction(SemanticsActions.OnClick)
+    awaitTag("settings:openWith:gb")
   }
 
   @Test
@@ -271,14 +271,14 @@ class SettingsTest {
     val apps = AppCatalog {
       listOf(InstalledApp("com.example.notes", "Notes"), InstalledApp("com.retroarch", "RetroArch"))
     }
-    launch(OpenTarget.Settings(SettingsSection.Emulators), apps = apps)
-    awaitFocused("settings:Emulators")
-    awaitTag("settings:emulators:gb")
+    launch(OpenTarget.Settings(SettingsSection.OpenWith), apps = apps)
+    awaitFocused("settings:OpenWith")
+    awaitTag("settings:openWith:gb")
     // What the resolver picks for the platform.
-    onNodeWithTag("settings:emulators:gb").assertTextEquals("Game Boy", "Built-in · Gambatte")
+    onNodeWithTag("settings:openWith:gb").assertTextEquals("Game Boy", "Built-in · Gambatte")
 
     press(Key.DirectionRight)
-    focusDownTo("settings:emulators:gb")
+    focusDownTo("settings:openWith:gb")
     press(Key.ButtonA)
     awaitText("Open Game Boy games with")
     awaitText("Opens in Built-in · Gambatte")
@@ -287,8 +287,8 @@ class SettingsTest {
     awaitFocusedApp()
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
 
-    awaitFocused("settings:emulators:gb")
-    onNodeWithTag("settings:emulators:gb").assertTextEquals("Game Boy", "Notes")
+    awaitFocused("settings:openWith:gb")
+    onNodeWithTag("settings:openWith:gb").assertTextEquals("Game Boy", "Notes")
     assertEquals(
       mapOf(GB to LaunchChoice.App("com.example.notes")),
       saved.launch.platformDefaults,
@@ -301,8 +301,8 @@ class SettingsTest {
     onNodeWithTag("openWith:cleared").assert(hasText("Built-in · Gambatte"))
     awaitFocusedApp()
     press(listOf(Key.DirectionRight, Key.ButtonA))
-    awaitFocused("settings:emulators:gb")
-    onNodeWithTag("settings:emulators:gb").assertTextEquals("Game Boy", "Built-in · Gambatte")
+    awaitFocused("settings:openWith:gb")
+    onNodeWithTag("settings:openWith:gb").assertTextEquals("Game Boy", "Built-in · Gambatte")
     assertEquals(emptyMap(), saved.launch.platformDefaults)
   }
 
@@ -314,10 +314,14 @@ class SettingsTest {
     awaitTag("main:Settings")
     onNodeWithTag("main:Home").assertDoesNotExist()
     press(Key.ButtonA)
-    awaitFocused("settings:About")
+    // The built-in player's settings don't need RomM.
+    awaitFocused("settings:BuiltInPlayer")
+    awaitTag("settings:aButton")
     onNodeWithTag("settings:RomM").assertDoesNotExist()
-    onNodeWithTag("settings:Emulators").assertDoesNotExist()
+    onNodeWithTag("settings:OpenWith").assertDoesNotExist()
     // About opens over the sign-in too.
+    press(Key.DirectionDown)
+    awaitFocused("settings:About")
     press(Key.DirectionRight)
     awaitFocused("settings:about:version")
     focusDownTo("settings:about:open")
@@ -389,10 +393,10 @@ class SettingsTest {
   }
 
   @Test
-  fun theAButtonPositionIsInEmulators() = runComposeUiTest {
-    launch(OpenTarget.Settings(SettingsSection.Emulators))
-    awaitFocused("settings:Emulators")
-    awaitTag("settings:emulators:gb")
+  fun theAButtonPositionIsInTheBuiltInPlayer() = runComposeUiTest {
+    launch(OpenTarget.Settings(SettingsSection.BuiltInPlayer))
+    awaitFocused("settings:BuiltInPlayer")
+    awaitTag("settings:aButton")
     press(listOf(Key.DirectionRight, Key.ButtonA))
     onNodeWithTag("settings:aButton").assert(hasText("Right"))
     assertEquals(AButtonPosition.East, saved.input.aButtonPosition)
