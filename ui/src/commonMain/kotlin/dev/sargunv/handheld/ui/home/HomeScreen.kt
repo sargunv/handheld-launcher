@@ -72,9 +72,14 @@ import dev.sargunv.handheld.ui.places.label
 import dev.sargunv.handheld.ui.places.onDeviceCount
 import dev.sargunv.handheld.ui.places.platformName
 import dev.sargunv.handheld.ui.places.rememberPlatformNames
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 
 /** How many games a shelf of games holds. */
 private const val SHELF_SIZE = 20
+
+/** How long Home waits for play history to land before it settles on what has focus. */
+private val HERO_GRACE = 2.seconds
 
 /** What Home shows: the shelves' contents, as the library cache last had them. */
 private class HomeShelves(
@@ -174,6 +179,13 @@ internal fun HomePlace(state: AppState) {
           heroKey != null -> {
             opened = true
             homeScope?.focus(heroKey)
+          }
+          // Nothing played yet. Play history can land a moment after the rest, so Home waits a
+          // little for it; after that, a game played later, such as on another device, doesn't
+          // take focus from where the player is.
+          focused != null -> {
+            delay(HERO_GRACE)
+            opened = true
           }
         }
       }
