@@ -1,0 +1,12 @@
+Categories:
+  - Games
+License: GPL-3.0-or-later
+SourceCode: https://github.com/sargunv/handheld-launcher
+IssueTracker: https://github.com/sargunv/handheld-launcher/issues
+Changelog: https://github.com/sargunv/handheld-launcher/releases
+
+AutoName: Handheld
+Summary: Browse, get, play and keep the games on your RomM server
+Description: |-
+  The software a gaming handheld runs. Browse, get, play and keep the games on
+  your RomM server, with a controller.

@@ -43,8 +43,11 @@ android {
     applicationId = "dev.sargunv.handheld"
     minSdk = libs.versions.android.minSdk.get().toInt()
     targetSdk = libs.versions.android.targetSdk.get().toInt()
-    versionCode = 1
-    versionName = libs.versions.handheld.get()
+    // CI passes the version: the tag's for a release, and as the code the commit count, which grows
+    // with every commit on main, so each build installs over the last.
+    versionCode = providers.environmentVariable("HANDHELD_VERSION_CODE").orNull?.toInt() ?: 1
+    versionName =
+      providers.environmentVariable("HANDHELD_VERSION_NAME").orNull ?: libs.versions.handheld.get()
     ndk { abiFilters += androidAbis.keys }
   }
 
@@ -52,6 +55,23 @@ android {
   // machine's debug build installs over the others'. Without it, the machine's own key signs.
   val sharedDebugKey = file("debug.keystore")
   if (sharedDebugKey.exists()) signingConfigs.getByName("debug") { storeFile = sharedDebugKey }
+
+  // Release builds sign with the release key when the environment has it (HANDHELD_KEYSTORE, a
+  // path, and the passwords from fnox), and with the debug key otherwise, for a dev device.
+  val releaseKeystore = providers.environmentVariable("HANDHELD_KEYSTORE").orNull
+  if (releaseKeystore != null) {
+    signingConfigs.create("release") {
+      storeFile = file(releaseKeystore)
+      storePassword = providers.environmentVariable("HANDHELD_KEYSTORE_PASSWORD").get()
+      keyAlias = providers.environmentVariable("HANDHELD_KEY_ALIAS").get()
+      keyPassword = providers.environmentVariable("HANDHELD_KEY_PASSWORD").get()
+    }
+  }
+  buildTypes {
+    release {
+      signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
+    }
+  }
 }
 
 dependencies {

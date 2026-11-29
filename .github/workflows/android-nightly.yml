@@ -1,0 +1,62 @@
+name: Android Nightly
+
+on:
+  workflow_call:
+    secrets:
+      HANDHELD_KEYSTORE_BASE64:
+        required: true
+      HANDHELD_KEYSTORE_PASSWORD:
+        required: true
+      HANDHELD_KEY_ALIAS:
+        required: true
+      HANDHELD_KEY_PASSWORD:
+        required: true
+  workflow_dispatch: {}
+
+# A newer push waits for the release in progress, so the last one published is
+# the newest.
+concurrency:
+  group: android-nightly-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    uses: ./.github/workflows/android-build.yml
+    with:
+      version: nightly
+    secrets:
+      HANDHELD_KEYSTORE_BASE64: ${{ secrets.HANDHELD_KEYSTORE_BASE64 }}
+      HANDHELD_KEYSTORE_PASSWORD: ${{ secrets.HANDHELD_KEYSTORE_PASSWORD }}
+      HANDHELD_KEY_ALIAS: ${{ secrets.HANDHELD_KEY_ALIAS }}
+      HANDHELD_KEY_PASSWORD: ${{ secrets.HANDHELD_KEY_PASSWORD }}
+
+  # One floating prerelease, replaced by each build, so old nightlies don't pile
+  # up.
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk-release
+      - name: Replace the nightly release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          gh release delete nightly --cleanup-tag --yes || true
+          gh release create nightly Handheld-nightly.apk \
+            --target "$COMMIT" \
+            --prerelease \
+            --title "Nightly" \
+            --notes "The latest build of \`$BRANCH\`, at $COMMIT. It replaces itself with each push."

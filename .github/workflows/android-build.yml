@@ -1,0 +1,84 @@
+name: Android Build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "The release's version, such as 1.2.3, or nightly"
+        required: true
+        type: string
+    outputs:
+      versionName:
+        description: "The app's version name, such as 1.2.3 or nightly-1a2b3c4"
+        value: ${{ jobs.build.outputs.versionName }}
+    secrets:
+      HANDHELD_KEYSTORE_BASE64:
+        required: true
+      HANDHELD_KEYSTORE_PASSWORD:
+        required: true
+      HANDHELD_KEY_ALIAS:
+        required: true
+      HANDHELD_KEY_PASSWORD:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      versionName: ${{ steps.build.outputs.versionName }}
+    steps:
+      # The whole history, for the commit count.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@v5
+      - uses: gradle/actions/setup-gradle@v6
+      - run: mise run android:ndk
+
+      # Without the key, Gradle would sign with the runner's throwaway debug
+      # key.
+      - name: Prepare release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HANDHELD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::The HANDHELD_KEYSTORE_BASE64 secret isn't set"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "HANDHELD_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+
+      # Without the configuration cache, which would keep the passwords.
+      - name: Build
+        id: build
+        env:
+          VERSION: ${{ inputs.version }}
+          HANDHELD_KEYSTORE_PASSWORD: ${{ secrets.HANDHELD_KEYSTORE_PASSWORD }}
+          HANDHELD_KEY_ALIAS: ${{ secrets.HANDHELD_KEY_ALIAS }}
+          HANDHELD_KEY_PASSWORD: ${{ secrets.HANDHELD_KEY_PASSWORD }}
+        run: |
+          if [ "$VERSION" = nightly ]; then VERSION="nightly-$(git rev-parse --short HEAD)"; fi
+          export HANDHELD_VERSION_NAME="$VERSION"
+          HANDHELD_VERSION_CODE="$(git rev-list --count HEAD)"
+          export HANDHELD_VERSION_CODE
+          echo "Version $HANDHELD_VERSION_NAME ($HANDHELD_VERSION_CODE)"
+          echo "versionName=$HANDHELD_VERSION_NAME" >> "$GITHUB_OUTPUT"
+          ./gradlew --no-configuration-cache :apps:android:assembleRelease
+
+      - name: Name APK
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir dist
+          cp apps/android/build/outputs/apk/release/android-release.apk "dist/Handheld-$VERSION.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk-release
+          path: dist/*.apk
+          if-no-files-found: error

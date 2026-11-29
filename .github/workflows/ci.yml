@@ -52,3 +52,16 @@ jobs:
           HANDHELD_REQUIRE_EGL: "1"
           HANDHELD_REQUIRE_VULKAN: "1"
       - run: mise run check:android
+
+  # Replaces the floating nightly release with this commit's build.
+  nightly:
+    if: github.event_name == 'push'
+    needs: [lint, test]
+    uses: ./.github/workflows/android-nightly.yml
+    permissions:
+      contents: write
+    secrets:
+      HANDHELD_KEYSTORE_BASE64: ${{ secrets.HANDHELD_KEYSTORE_BASE64 }}
+      HANDHELD_KEYSTORE_PASSWORD: ${{ secrets.HANDHELD_KEYSTORE_PASSWORD }}
+      HANDHELD_KEY_ALIAS: ${{ secrets.HANDHELD_KEY_ALIAS }}
+      HANDHELD_KEY_PASSWORD: ${{ secrets.HANDHELD_KEY_PASSWORD }}
