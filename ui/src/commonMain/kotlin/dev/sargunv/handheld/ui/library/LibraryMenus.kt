@@ -2,11 +2,8 @@ package dev.sargunv.handheld.ui.library
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import dev.sargunv.handheld.data.settings.LibraryFilter
 import dev.sargunv.handheld.data.settings.LibrarySort
 import dev.sargunv.handheld.ui.design.Dialog
@@ -69,8 +66,7 @@ private fun OpenWithRows(
 internal fun ShelfMenu(state: AppState, shelf: LibraryShelf, onDismissRequest: () -> Unit) {
   val choices = openWithChoices(state, shelf)
   Dialog(onDismissRequest, title = shelf.title) {
-    // It scrolls with focus, so a collection of many platforms still reaches the last.
-    Column(Modifier.verticalScroll(rememberScrollState())) {
+    Column {
       OpenWithRows(state, shelf, choices.orEmpty(), "menu:open-with", onDismissRequest)
     }
   }
@@ -93,11 +89,7 @@ internal fun GridOptions(
   val letters = view.grid?.index?.keys.orEmpty().toList()
   val shelf = (source as? GridSource.OfShelf)?.shelf
   Dialog(onDismissRequest, title = title) {
-    // It scrolls with focus, so a short screen still reaches the last option.
-    Column(
-      Modifier.verticalScroll(rememberScrollState()),
-      verticalArrangement = Arrangement.spacedBy(Space.xxs),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
       SettingRow(
         "options:sort",
         "Sort",

@@ -2,14 +2,11 @@ package dev.sargunv.handheld.ui.places
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.ui.design.Dialog
@@ -113,11 +110,7 @@ private fun OpenWithMenu(
   choices: () -> List<OpenWithChoice>?,
 ) {
   Dialog(onDismissRequest, title = title) {
-    // It scrolls with focus, so a collection of many platforms still reaches the last.
-    Column(
-      Modifier.verticalScroll(rememberScrollState()),
-      verticalArrangement = Arrangement.spacedBy(Space.xxs),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
       val shown = choices()
       if (shown != null && shown.isEmpty()) Text("No games", role = TextRole.Facts)
       for (choice in shown.orEmpty()) {

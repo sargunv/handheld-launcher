@@ -6,6 +6,7 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.io.File
+import java.io.IOException
 
 internal actual fun openManualDocument(file: File): ManualDocument {
   val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -14,6 +15,9 @@ internal actual fun openManualDocument(file: File): ManualDocument {
       PdfRenderer(descriptor)
     } catch (e: Exception) {
       descriptor.close()
+      // A password or a security scheme the renderer can't open makes it unreadable, like a file
+      // that isn't a PDF.
+      if (e is SecurityException) throw IOException("Manual is protected", e)
       throw e
     }
   return AndroidManual(renderer)
