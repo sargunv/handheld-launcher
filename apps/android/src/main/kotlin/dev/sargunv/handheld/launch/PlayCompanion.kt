@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import co.touchlab.kermit.Logger
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.exposeTestTags
+import dev.sargunv.handheld.giveFocusToFirstDisplay
 import dev.sargunv.handheld.handheldApp
 import dev.sargunv.handheld.secondaryDisplay
 import dev.sargunv.handheld.ui.manual.GameManual
@@ -59,6 +60,16 @@ class PlayCompanionActivity : ComponentActivity() {
         }
       }
     }
+  }
+
+  private var topResumed = false
+
+  override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+    super.onTopResumedActivityChanged(isTopResumedActivity)
+    // This window can't take the controller, so it goes back to the emulator. After the changes
+    // already on their way, such as the emulator starting just after this.
+    topResumed = isTopResumedActivity
+    if (isTopResumedActivity) window.decorView.post { if (topResumed) giveFocusToFirstDisplay() }
   }
 
   companion object {

@@ -1,8 +1,6 @@
 package dev.sargunv.handheld
 
-import android.app.ActivityOptions
 import android.os.Bundle
-import android.view.Display
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,16 +25,13 @@ class SecondaryHomeActivity : ComponentActivity() {
     setContent { EmptySecondaryScreen() }
   }
 
+  private var topResumed = false
+
   override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
     super.onTopResumedActivityChanged(isTopResumedActivity)
-    // Android sends the controller to the display it last started an activity on, which is this
-    // one once it starts the display's home, and this window can't take it. The launcher takes it
-    // back when it's what the first display shows; anything else there stays as it is.
-    if (isTopResumedActivity && handheldApp.launcherInFront.value) {
-      startActivity(
-        launcherIntent().putExtra(EXTRA_TAKE_FOCUS, true),
-        ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle(),
-      )
-    }
+    // This window can't take the controller, so it goes back to the first display. After the
+    // changes already on their way, which may have moved the first display back in front.
+    topResumed = isTopResumedActivity
+    if (isTopResumedActivity) window.decorView.post { if (topResumed) giveFocusToFirstDisplay() }
   }
 }
