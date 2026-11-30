@@ -131,7 +131,7 @@ class LowerScreenFramesTest {
   /**
    * A screen to open: [start] shows the screen under it, [prepare] gets ready to open it each time,
    * as by opening a menu, and [open] opens it with the clock stopped. [settle] readies it for Back,
-   * and [then] goes on from it.
+   * and [then] goes on from it. The screen under is [blankUnder] when its lower screen is empty.
    */
   private inner class Opening(
     val name: String,
@@ -140,11 +140,12 @@ class LowerScreenFramesTest {
     val open: Stage.() -> Unit,
     val settle: Stage.() -> Unit = {},
     val then: Stage.() -> Unit = {},
+    val blankUnder: Boolean = false,
   ) {
     fun check(stage: Stage) =
       with(stage) {
         start()
-        val under = settled()
+        val under = settled(blank = blankUnder)
         prepare()
         open()
         val opened = settled()
@@ -157,7 +158,7 @@ class LowerScreenFramesTest {
             fail("Frame ${frame + 1} after Back isn't the screen under:\n${diff(under, page)}")
         }
         // The screen's closing transition ends.
-        settled()
+        settled(blank = blankUnder)
         prepare()
         val shown = step(open) { it == opened }
         for ((frame, page) in shown.withIndex()) {
@@ -195,6 +196,8 @@ class LowerScreenFramesTest {
         },
         open = activating("settings:about:open"),
         then = { assertFramesBetween(Key.DirectionDown) },
+        // Settings has nothing on the lower screen.
+        blankUnder = true,
       ),
       Opening(
         "Search",
@@ -300,8 +303,8 @@ class LowerScreenFramesTest {
     }
   }
 
-  /** The lower screen once it has settled, past the focus's rest. */
-  private fun Stage.settled(): List<String> {
+  /** The lower screen once it has settled, past the focus's rest, and unless [blank], not empty. */
+  private fun Stage.settled(blank: Boolean = false): List<String> {
     var last = lowerScreen()
     // The page settles once nothing changes for a while: no rest left, no read to land.
     var still = 0
@@ -314,7 +317,7 @@ class LowerScreenFramesTest {
       last = now
       check(++steps < MaxFrames / RestFrames) { "The lower screen didn't settle" }
     }
-    check(last.isNotEmpty()) { "The lower screen is blank" }
+    check(blank || last.isNotEmpty()) { "The lower screen is blank" }
     return last
   }
 

@@ -6,8 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.LayoutScopeMarker
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,17 +14,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,14 +36,19 @@ import kotlinx.coroutines.launch
 
 /**
  * The lower screen's page: its [content] in a column inside the screen's margins, and along its
- * bottom, when there are any, the touch [shortcuts] on a plate of their own, as the upper screen's
- * hints are on theirs. The content passes under the plate. It adds to what the upper screen shows,
- * such as the focused item at more length; the controller never needs a shortcut.
+ * bottom the plate with the touch [shortcuts], as the upper screen's hints are on theirs. The plate
+ * is on every page, with or without shortcuts, so it never comes or goes, and each shortcut sits in
+ * its [PlateSlot], at one size, so none moves as focus or the page changes. The content passes
+ * under the plate. It adds to what the upper screen shows, such as the focused item at more length;
+ * the controller never needs a shortcut.
+ *
+ * @param plate false during play, where the page has no shortcuts and can scroll as a whole.
  */
 @Composable
 fun LowerPage(
   modifier: Modifier = Modifier,
-  shortcuts: (@Composable RowScope.() -> Unit)? = null,
+  plate: Boolean = true,
+  shortcuts: @Composable PlateScope.() -> Unit = {},
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val margin = Design.metrics.pageMargin
@@ -56,8 +62,7 @@ fun LowerPage(
       )
     }
   }
-  if (shortcuts == null) {
-    // Without a plate, the page can scroll as a whole, as during play.
+  if (!plate) {
     Content(modifier.fillMaxSize(), Space.xl)
     return
   }
@@ -74,21 +79,59 @@ fun LowerPage(
   }
 }
 
-/** The plate along the lower screen's bottom, with its touch [shortcuts]. */
+/**
+ * Where a touch shortcut sits on the [LowerPage]'s plate: one of three slots of one size, side by
+ * side. A page gives each of its shortcuts a slot of its own, and keeps it there whatever is
+ * focused, leaving a slot empty when its shortcut has nothing to do. The page's main action, such
+ * as Play or Open, takes the first.
+ */
+enum class PlateSlot {
+  First,
+  Second,
+  Third,
+}
+
+/**
+ * The plate's room for its shortcuts, which only a [TouchButton] fills, each in its [PlateSlot].
+ */
+@LayoutScopeMarker @Immutable sealed interface PlateScope
+
+private object Plate : PlateScope
+
+/** The plate along the lower screen's bottom, with its touch [shortcuts] in their slots. */
 @Composable
-private fun LowerPlate(shortcuts: @Composable RowScope.() -> Unit) {
-  Row(
-    Modifier.fillMaxWidth()
-      // Over the content, so its shadow falls on that.
-      .zIndex(1f)
-      .plate(below = true)
-      .height(LowerPlateHeight)
-      .padding(horizontal = Design.metrics.pageMargin),
-    horizontalArrangement = Arrangement.spacedBy(Space.m),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    // The plate is raised, so a shortcut's fill steps away from it as on a panel.
-    CompositionLocalProvider(LocalOnPanel provides true) { shortcuts() }
+private fun LowerPlate(shortcuts: @Composable PlateScope.() -> Unit) {
+  val margin = Design.metrics.pageMargin
+  Layout(
+    content = {
+      // The plate is raised, so a shortcut's fill steps away from it as on a panel.
+      CompositionLocalProvider(LocalOnPanel provides true) { Plate.shortcuts() }
+    },
+    modifier =
+      Modifier.fillMaxWidth()
+        // Over the content, so its shadow falls on that.
+        .zIndex(1f)
+        .plate(below = true)
+        .height(LowerPlateHeight)
+        .padding(horizontal = margin),
+  ) { measurables, constraints ->
+    val gap = Space.m.roundToPx()
+    val slots = PlateSlot.entries.size
+    val width = ((constraints.maxWidth - gap * (slots - 1)) / slots).coerceAtLeast(0)
+    val placeables = measurables.map { measurable ->
+      val slot =
+        measurable.layoutId as? PlateSlot ?: error("A shortcut on the plate needs a PlateSlot")
+      slot to
+        measurable.measure(Constraints.fixedWidth(width).copy(maxHeight = constraints.maxHeight))
+    }
+    layout(constraints.maxWidth, constraints.maxHeight) {
+      for ((slot, placeable) in placeables) {
+        placeable.place(
+          slot.ordinal * (width + gap),
+          (constraints.maxHeight - placeable.height) / 2,
+        )
+      }
+    }
   }
 }
 

@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -88,8 +88,9 @@ fun Button(
 }
 
 /**
- * A button on the lower screen, for touch only, such as a shortcut on its [LowerPage]'s plate: as
- * wide as its label, and it never takes the controller's focus. A screen reader can press it too.
+ * A touch shortcut on the [LowerPage]'s plate, in its [slot], which it fills: every shortcut is one
+ * size, whatever its label, and a label too long for its slot ends in an ellipsis, so keep labels
+ * to a word or two. It never takes the controller's focus. A screen reader can press it too.
  *
  * @param hint the controller's button for the same action, shown beside the label so the player
  *   learns it, when the upper screen has no hint for it. Only on a button that isn't [primary].
@@ -97,7 +98,8 @@ fun Button(
  * @param enabled whether a tap does something now. Accessibility services say when it doesn't.
  */
 @Composable
-fun TouchButton(
+fun PlateScope.TouchButton(
+  slot: PlateSlot,
   label: String,
   onTap: () -> Unit,
   modifier: Modifier = Modifier,
@@ -109,6 +111,7 @@ fun TouchButton(
   val colors = Design.colors
   Row(
     modifier
+      .layoutId(slot)
       .then(if (tag != null) Modifier.testTag(tag) else Modifier)
       .then(if (enabled) Modifier.touchOnly(onTap = onTap) else Modifier.semantics { disabled() })
       .background(
@@ -120,7 +123,7 @@ fun TouchButton(
         Shapes.control,
       )
       .height(TouchButtonHeight)
-      .padding(horizontal = Space.xl),
+      .padding(horizontal = Space.m),
     horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally),
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -132,25 +135,26 @@ fun TouchButton(
     StyledText(
       label,
       Design.type.button,
+      // Takes what room is left, so a long label ends in an ellipsis rather than leaving the slot.
+      Modifier.weight(1f, fill = false),
       color = if (enabled) text else text.copy(alpha = 0.45f),
       maxLines = 1,
     )
   }
 }
 
-/** A quiet stand-in for a [TouchButton] that isn't known yet, at a short label's size. */
+/** A quiet stand-in, filling its [slot], for a [TouchButton] that isn't known yet. */
 @Composable
-fun PlaceholderTouchButton(modifier: Modifier = Modifier) {
+fun PlateScope.PlaceholderTouchButton(slot: PlateSlot, modifier: Modifier = Modifier) {
   Box(
     modifier
+      .layoutId(slot)
       .clearAndSetSemantics {}
-      .size(PlaceholderTouchWidth, TouchButtonHeight)
+      .height(TouchButtonHeight)
       .background(Design.colors.line.copy(alpha = 0.6f), Shapes.control),
   )
 }
 
 private val TouchButtonHeight = 44.dp
-
-private val PlaceholderTouchWidth = 88.dp
 
 internal val ControlHeight = 44.dp

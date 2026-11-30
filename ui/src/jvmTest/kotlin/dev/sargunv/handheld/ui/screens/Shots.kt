@@ -235,13 +235,11 @@ internal val Shots: List<Shot> =
     Shot("settings", "built-in-player") {
       settings(SettingsSection.BuiltInPlayer)
       awaitTag("settings:ra:account")
-      if (hasLower) awaitText("1240 hardcore")
     },
     Shot("settings", "built-in-player-signed-out") {
       app(OpenTarget.Settings(SettingsSection.BuiltInPlayer), retroAchievements = false)
       awaitFocused(SettingsSection.BuiltInPlayer.tag)
       awaitTag("settings:ra:username")
-      if (hasLower) awaitText("Not signed in")
     },
     Shot("settings", "storage") {
       settings(SettingsSection.Storage)

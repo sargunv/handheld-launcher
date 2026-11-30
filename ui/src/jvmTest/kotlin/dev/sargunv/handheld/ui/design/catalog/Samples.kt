@@ -36,6 +36,7 @@ import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.PageHeader
+import dev.sargunv.handheld.ui.design.PlateSlot
 import dev.sargunv.handheld.ui.design.PlatformBand
 import dev.sargunv.handheld.ui.design.PlatformTile
 import dev.sargunv.handheld.ui.design.PlatformTone
@@ -371,8 +372,8 @@ private fun LowerSample() {
   val game = FinalFantasyX
   LowerPage(
     shortcuts = {
-      TouchButton("Play", {}, primary = true)
-      TouchButton("Game page", {})
+      TouchButton(PlateSlot.First, "Play", {}, primary = true)
+      TouchButton(PlateSlot.Second, "Game page", {})
     },
   ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
@@ -399,8 +400,8 @@ private fun PlatformLowerSample() {
   PlatformTone(PlatformSlug("ngc"))
   LowerPage(
     shortcuts = {
-      TouchButton("Open", {}, primary = true)
-      TouchButton("Open with", {})
+      TouchButton(PlateSlot.First, "Open", {}, primary = true)
+      TouchButton(PlateSlot.Second, "Open with", {})
     },
   ) {
     PlatformBand(NGC, PlatformSlug("ngc"), platformArt("ngc"))

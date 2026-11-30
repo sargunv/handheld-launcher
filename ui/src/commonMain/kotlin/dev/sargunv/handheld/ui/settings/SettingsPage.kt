@@ -66,20 +66,18 @@ internal fun settingsSections(signedIn: Boolean): List<SettingsSection> =
     }
   }
 
-/** What the Settings page shows, which both screens follow. */
+/** What the Settings page shows, kept outside it so a link or development tools can jump to it. */
 @Stable
 class SettingsView {
   /** The section last focused in the list or jumped to, which shows while it's offered. */
   var section: SettingsSection by mutableStateOf(SettingsSection.RomM)
     internal set
 
-  /**
-   * The section on the right and on the lower screen: [section], or else the first of [offered].
-   */
+  /** The section on the right: [section], or else the first of [offered]. */
   internal fun shown(offered: List<SettingsSection>): SettingsSection =
     section.takeIf { it in offered } ?: offered.first()
 
-  /** The library's platforms, once read, which Open with lists and RomM counts. */
+  /** The library's platforms, once read, which Open with lists. */
   internal var platforms: List<Platform>? by mutableStateOf(null)
 
   /** The installed apps, read while Open with shows. */
@@ -252,9 +250,8 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
 }
 
 /**
- * Reads what the [section] shows into the [AppState.settingsView], for both screens: the library's
- * platforms once [signedIn], the installed apps while Open with shows, and the storage while
- * Storage does.
+ * Reads what the [section] shows into the [AppState.settingsView]: the library's platforms once
+ * [signedIn], the installed apps while Open with shows, and the storage while Storage does.
  */
 @Composable
 private fun SectionData(state: AppState, section: SettingsSection, signedIn: Boolean) {

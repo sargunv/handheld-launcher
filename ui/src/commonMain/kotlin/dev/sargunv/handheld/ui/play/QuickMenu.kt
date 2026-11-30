@@ -627,7 +627,7 @@ fun StateSlotsPanel(state: QuickMenuState, modifier: Modifier = Modifier) {
 @Composable
 internal fun StateSlotsContent(state: QuickMenuState) {
   val now = Clock.System.now()
-  LowerPage {
+  LowerPage(plate = false) {
     Text(
       when (state.picking) {
         SlotAction.Save -> "Save state"

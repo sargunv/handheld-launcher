@@ -69,7 +69,6 @@ import dev.sargunv.handheld.ui.search.SearchModel
 import dev.sargunv.handheld.ui.search.SearchScreen
 import dev.sargunv.handheld.ui.search.SearchSecondary
 import dev.sargunv.handheld.ui.settings.SettingsPage
-import dev.sargunv.handheld.ui.settings.SettingsSecondary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -210,7 +209,7 @@ private fun LowerScreen(state: AppState, screen: Screen) {
         when (state.place) {
           Place.Downloads -> DownloadsSecondary(state)
           Place.Library -> LibrarySecondary(state)
-          Place.Settings -> LowerPage { SettingsSecondary(state) }
+          Place.Settings -> LowerPage {}
           Place.Home -> HomeSecondary(state)
         }
     }

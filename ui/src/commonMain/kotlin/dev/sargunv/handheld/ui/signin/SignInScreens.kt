@@ -65,7 +65,6 @@ import dev.sargunv.handheld.ui.navigation.Navigator
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.Place
 import dev.sargunv.handheld.ui.settings.SettingsPage
-import dev.sargunv.handheld.ui.settings.SettingsSecondary
 import io.ktor.http.URLProtocol
 import io.ktor.http.parseUrl
 import kotlinx.coroutines.launch
@@ -148,12 +147,15 @@ fun SignInPrimary(state: AppState) {
   }
 }
 
-/** The sign-in's bottom screen: what the focused item is for, or what Settings or About shows. */
+/**
+ * The sign-in's bottom screen: what the focused item is for, or what About shows. On Settings it's
+ * empty, as once signed in.
+ */
 @Composable
 fun SignInSecondary(state: AppState) {
   LowerPage {
     when (val screen = state.signIn.navigator.current) {
-      SignInScreen.Settings -> SettingsSecondary(state)
+      SignInScreen.Settings -> Unit
       SignInScreen.About -> AboutSecondary(state)
       is SignInScreen.Licence -> AboutSecondary(state, screen.componentId)
       else ->

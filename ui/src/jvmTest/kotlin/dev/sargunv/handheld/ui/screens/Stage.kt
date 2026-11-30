@@ -358,8 +358,7 @@ private fun Stage.retroAchievementsSignIn(signedIn: Boolean): RetroAchievementsS
       httpClient(
         MockEngine {
           respond(
-            """{"Success": true, "User": "player", "Token": "ra_token", "Score": 1240,
-            "SoftcoreScore": 385}""",
+            """{"Success": true, "User": "player", "Token": "ra_token"}""",
             headers = headersOf(HttpHeaders.ContentType, "application/json"),
           )
         },

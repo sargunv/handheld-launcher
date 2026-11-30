@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -25,6 +24,8 @@ import dev.sargunv.handheld.ui.design.LowerChange
 import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.PlaceholderText
 import dev.sargunv.handheld.ui.design.PlaceholderTouchButton
+import dev.sargunv.handheld.ui.design.PlateScope
+import dev.sargunv.handheld.ui.design.PlateSlot
 import dev.sargunv.handheld.ui.design.PlatformBand
 import dev.sargunv.handheld.ui.design.PlatformTone
 import dev.sargunv.handheld.ui.design.ScreenSlot
@@ -151,17 +152,21 @@ private fun whereLines(game: LibraryGame, status: RomStatus?): Pair<String?, Str
 /** "3 hours ago" as a field's value: "3 hours ago", and "just now" as "Just now". */
 private fun String.capitalized() = replaceFirstChar { it.uppercase() }
 
-/** A game's shortcuts: play, download or retry it for its [status], and open its Game page. */
+/**
+ * A game's shortcuts: first, play, download or retry it for its [status], and second, open its Game
+ * page, which stays in its slot while the first is empty, as during a download.
+ */
 @Composable
-private fun RowScope.GameShortcuts(state: AppState, game: LibraryGame, status: RomStatus?) {
+private fun PlateScope.GameShortcuts(state: AppState, game: LibraryGame, status: RomStatus?) {
   if (status == null) {
-    PlaceholderTouchButton()
+    PlaceholderTouchButton(PlateSlot.First)
   } else {
     touchPrimary(game, status)?.let { (label, action) ->
-      TouchButton(label, { action(state) }, primary = true, tag = "touch:primary")
+      TouchButton(PlateSlot.First, label, { action(state) }, primary = true, tag = "touch:primary")
     }
   }
   TouchButton(
+    PlateSlot.Second,
     "Game page",
     { state.navigator.push(Screen.Game(game.key, game.title)) },
     tag = "touch:game",
@@ -288,11 +293,11 @@ private fun ShelfCounts(games: Int?, onDevice: Int?) {
 }
 
 /**
- * Open, which opens the shelf with [shelfKey] on [openTab] as the Library does, and Open with for
- * [openWith], when the shelf's games are on one platform.
+ * Open, which opens the shelf with [shelfKey] on [openTab] as the Library does, and second, Open
+ * with for [openWith], when the shelf's games are on one platform.
  */
 @Composable
-private fun ShelfShortcuts(
+private fun PlateScope.ShelfShortcuts(
   state: AppState,
   openTab: LibraryTab,
   shelfKey: String,
@@ -304,9 +309,10 @@ private fun ShelfShortcuts(
     val from = if (state.place == Place.Home) OpenedFrom.Home else OpenedFrom.Tab
     state.openShelf(openTab, shelfKey, from)
   }
-  TouchButton("Open", ::open, primary = true, tag = "touch:open")
+  TouchButton(PlateSlot.First, "Open", ::open, primary = true, tag = "touch:open")
   if (openWith != null) {
     TouchButton(
+      PlateSlot.Second,
       "Open with",
       { state.navigator.push(Screen.OpenWith(openWith.scope, title)) },
       tag = "touch:open-with",
