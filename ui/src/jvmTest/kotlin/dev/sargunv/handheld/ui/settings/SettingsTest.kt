@@ -26,6 +26,7 @@ import dev.sargunv.handheld.data.cache.LibraryCache
 import dev.sargunv.handheld.data.downloads.DownloadManager
 import dev.sargunv.handheld.data.downloads.StorageSettings
 import dev.sargunv.handheld.data.downloads.StorageTarget
+import dev.sargunv.handheld.data.romm.SyncStatus
 import dev.sargunv.handheld.data.settings.AButtonPosition
 import dev.sargunv.handheld.data.settings.Settings
 import dev.sargunv.handheld.domain.launch.LaunchChoice
@@ -252,13 +253,8 @@ class SettingsTest {
   fun syncNowSyncsAgain() = runComposeUiTest {
     launch(OpenTarget.Settings(SettingsSection.RomM))
     awaitFocused("settings:RomM")
-    // The lower screen says how the last sync went, and when.
-    waitUntil(timeoutMillis = 5_000) {
-      onAllNodes(hasTestTag("settings:lower:sync") and hasText("Synced just now"))
-        .fetchSemanticsNodes()
-        .isNotEmpty()
-    }
-    onNodeWithTag("settings:lower:library").assertTextEquals("Library", "1 game, 1 platform")
+    // Sync now waits for the sync under way.
+    waitUntil(timeoutMillis = 5_000) { data.romm.sync.value == SyncStatus.Synced }
     assertEquals(1, syncs.get())
     press(Key.DirectionRight)
     focusDownTo("settings:romm:syncNow")

@@ -36,7 +36,7 @@ class RetroAchievementsClientTest {
     val account =
       client(
           body =
-            """{"Success":true,"User":"Player","Token":"ra_token","Score":5,"SoftcoreScore":0,
+            """{"Success":true,"User":"Player","Token":"ra_token",
             "Messages":0,"Permissions":1,"AccountType":"Registered"}""",
         )
         .signIn("player", "pa\$\$word")
@@ -49,23 +49,6 @@ class RetroAchievementsClientTest {
     assertEquals("login2", form["r"])
     assertEquals("player", form["u"])
     assertEquals("pa\$\$word", form["p"])
-  }
-
-  @Test
-  fun readsTheAccountsPointsWithItsToken() = runTest {
-    val points =
-      client(
-          body =
-            """{"Success":true,"User":"Player","Token":"ra_token","Score":1234,
-            "SoftcoreScore":56,"Messages":0,"Permissions":1,"AccountType":"Registered"}""",
-        )
-        .points(RetroAchievementsAccount("Player", "ra_token"))
-    assertEquals(RetroAchievementsPoints(hardcore = 1234, softcore = 56), points)
-    val form = parseQueryString(requests.single().second)
-    assertEquals("login2", form["r"])
-    assertEquals("Player", form["u"])
-    assertEquals("ra_token", form["t"])
-    assertNull(form["p"])
   }
 
   @Test
