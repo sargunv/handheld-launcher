@@ -10,6 +10,7 @@ import dev.sargunv.handheld.data.romm.RommAccount
 import dev.sargunv.handheld.data.romm.RommState
 import dev.sargunv.handheld.data.settings.LibraryTab
 import dev.sargunv.handheld.domain.GameKey
+import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.ui.AppPlatform
 import dev.sargunv.handheld.ui.achievements.RetroAchievementsState
 import dev.sargunv.handheld.ui.home.HomeModel
@@ -25,6 +26,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
@@ -90,6 +93,16 @@ class AppState(
 
   private val homeStartRequests = Channel<Unit>(Channel.CONFLATED)
 
+  private val playRequests = MutableSharedFlow<GameKey>(extraBufferCapacity = 1)
+
+  /** The games a touch on the lower screen asked to play, which the game's page starts. */
+  internal val plays: Flow<GameKey> = playRequests.asSharedFlow()
+
+  /** Asks the page of [game], which shows on the upper screen, to play it. */
+  fun requestPlay(game: GameKey) {
+    playRequests.tryEmit(game)
+  }
+
   /** The requests to start over on Home, which [MainPrimary] carries out. */
   internal val homeStarts: Flow<Unit> = homeStartRequests.receiveAsFlow()
 
@@ -145,6 +158,26 @@ class AppState(
     navigator.backToStart()
     place = Place.Home
   }
+}
+
+/**
+ * The game [key] names, when a screen's state has it in memory now: the focused item's description,
+ * or the recent games. A screen shows it on its first frame while it reads the game.
+ */
+internal fun AppState.gameInMemory(key: GameKey): LibraryGame? {
+  val described =
+    listOfNotNull(
+        home.description.value,
+        if (place == Place.Library) libraryView.description.value else null,
+      )
+      .filterIsInstance<Description.OfGame>()
+      .map { it.game }
+  val focusedGame = (focused as? Focused.OnGame)?.game
+  return (described +
+      listOfNotNull(focusedGame) +
+      data.recentlyPlayed.value.orEmpty() +
+      data.recentlyAdded.value.orEmpty())
+    .find { it.key == key }
 }
 
 /** Whether this is signed in, or null when it isn't known yet. */

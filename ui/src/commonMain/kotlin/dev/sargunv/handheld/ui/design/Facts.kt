@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -111,20 +112,45 @@ fun FactCard(facts: List<Fact>, modifier: Modifier = Modifier) {
 /**
  * A named field, as on a catalogue card: its [name], small and quiet, over its [value], with a
  * quiet [detail] under that, such as "Built-in" over "Synced" over "Saved on Thor, 2 hours ago".
- * Without a name, the value leads. The field is one element for accessibility services.
+ * Without a name, the value leads. A null value isn't known yet, and a quiet line holds its place.
+ * The field is one element for accessibility services.
+ *
+ * @param maxLines how many lines the value takes at most, so a field in a fixed slot stays in it.
+ * @param valueTag the value's own test tag.
+ * @param holdsDetail whether the field keeps a line for its [detail] while it has none, so one that
+ *   arrives later moves nothing.
  */
 @Composable
 fun Field(
-  value: String,
+  value: String?,
   modifier: Modifier = Modifier,
   name: String? = null,
   detail: String? = null,
+  maxLines: Int = Int.MAX_VALUE,
+  valueTag: String? = null,
+  holdsDetail: Boolean = false,
 ) {
   Column(modifier.semantics(mergeDescendants = true) {}) {
     if (name != null) {
       Text(name, Modifier.padding(bottom = Space.xxs), role = TextRole.Small, quiet = true)
     }
-    Text(value, role = TextRole.Body)
-    if (detail != null) Text(detail, role = TextRole.Body, quiet = true)
+    if (value != null) {
+      Text(
+        value,
+        if (valueTag != null) Modifier.testTag(valueTag) else Modifier,
+        role = TextRole.Body,
+        maxLines = maxLines,
+      )
+    } else {
+      PlaceholderText(TextRole.Body, width = PlaceholderValueWidth)
+    }
+    if (detail != null) {
+      Text(detail, role = TextRole.Body, quiet = true, maxLines = maxLines)
+    } else if (holdsDetail) {
+      // An empty line, for its height.
+      Text(" ", Modifier.clearAndSetSemantics {}, role = TextRole.Body, maxLines = 1)
+    }
   }
 }
+
+private val PlaceholderValueWidth = 96.dp

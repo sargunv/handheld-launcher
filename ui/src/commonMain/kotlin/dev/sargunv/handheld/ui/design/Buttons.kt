@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,12 +88,13 @@ fun Button(
 }
 
 /**
- * A button on the lower screen, for touch only: it never takes the controller's focus. A screen
- * reader can press it too.
+ * A button on the lower screen, for touch only, such as a shortcut on its [LowerPage]'s plate: as
+ * wide as its label, and it never takes the controller's focus. A screen reader can press it too.
  *
  * @param hint the controller's button for the same action, shown beside the label so the player
  *   learns it, when the upper screen has no hint for it. Only on a button that isn't [primary].
  * @param tag its test tag.
+ * @param enabled whether a tap does something now. Accessibility services say when it doesn't.
  */
 @Composable
 fun TouchButton(
@@ -102,13 +104,21 @@ fun TouchButton(
   primary: Boolean = false,
   hint: Action? = null,
   tag: String? = null,
+  enabled: Boolean = true,
 ) {
   val colors = Design.colors
   Row(
     modifier
       .then(if (tag != null) Modifier.testTag(tag) else Modifier)
-      .touchOnly(onTap = onTap)
-      .background(if (primary) colors.ink else colors.raised, Shapes.control)
+      .then(if (enabled) Modifier.touchOnly(onTap = onTap) else Modifier.semantics { disabled() })
+      .background(
+        when {
+          primary -> colors.ink
+          LocalOnPanel.current -> colors.raisedOnPanel
+          else -> colors.raised
+        },
+        Shapes.control,
+      )
       .height(TouchButtonHeight)
       .padding(horizontal = Space.xl),
     horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally),
@@ -118,26 +128,29 @@ fun TouchButton(
       ?.takeUnless { primary }
       ?.let(::buttonFor)
       ?.let { ButtonGlyph(it, Modifier.clearAndSetSemantics {}) }
+    val text = if (primary) colors.onInk else colors.ink
     StyledText(
       label,
       Design.type.button,
-      color = if (primary) colors.onInk else colors.ink,
+      color = if (enabled) text else text.copy(alpha = 0.45f),
       maxLines = 1,
     )
   }
 }
 
-/** A quiet stand-in for a [TouchButton] that isn't known yet, at its size. */
+/** A quiet stand-in for a [TouchButton] that isn't known yet, at a short label's size. */
 @Composable
 fun PlaceholderTouchButton(modifier: Modifier = Modifier) {
   Box(
     modifier
       .clearAndSetSemantics {}
-      .height(TouchButtonHeight)
+      .size(PlaceholderTouchWidth, TouchButtonHeight)
       .background(Design.colors.line.copy(alpha = 0.6f), Shapes.control),
   )
 }
 
-private val TouchButtonHeight = 46.dp
+private val TouchButtonHeight = 44.dp
+
+private val PlaceholderTouchWidth = 88.dp
 
 internal val ControlHeight = 44.dp

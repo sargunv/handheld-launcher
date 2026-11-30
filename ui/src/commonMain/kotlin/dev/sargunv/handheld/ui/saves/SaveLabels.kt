@@ -25,6 +25,23 @@ internal fun playedLines(record: GameRecord, now: Instant): List<String> =
     SAVES_ON_DEVICE_ONLY.takeUnless { record.savesSync },
   )
 
+/**
+ * Where a game's latest save stands, from its [record] alone, in a word or two as a save's status
+ * line starts, such as "Synced" or "Newer save on RomM". It's what the device knows without asking
+ * RomM, so it's as of the last sync.
+ */
+internal fun latestSaveState(record: GameRecord): String {
+  if (!record.savesSync) return ON_THIS_DEVICE_ONLY
+  return when (val latest = record.saves.firstOrNull()?.state) {
+    null -> NO_SAVE_YET
+    SaveState.Synced -> "Synced"
+    SaveState.ServerNewer -> "Newer save on RomM"
+    SaveState.Conflict -> "Conflict"
+    SaveState.NoFolder -> "Save on RomM"
+    is SaveState.NotSynced -> "Not synced"
+  }
+}
+
 /** What a local game's record says of its saves, which stay on the device. */
 internal const val SAVES_ON_DEVICE_ONLY = "Saves kept on this device"
 

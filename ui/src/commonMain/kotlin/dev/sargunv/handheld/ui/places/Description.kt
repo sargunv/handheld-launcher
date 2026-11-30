@@ -15,10 +15,16 @@ import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Platform
+import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.design.CoverArt
+import dev.sargunv.handheld.ui.game.AppCatalog
+import dev.sargunv.handheld.ui.game.OpenWithScope
+import dev.sargunv.handheld.ui.game.chainFor
+import dev.sargunv.handheld.ui.game.opensIn
 import dev.sargunv.handheld.ui.library.statusOf
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -51,20 +57,33 @@ sealed interface Description {
     val record: GameRecord?,
   ) : Description
 
-  /** A [platform] with its counts ([shelf]) and its newest [covers]. */
+  /**
+   * A [platform] with its counts ([shelf]), its newest [covers], the covers of the games on it
+   * [played] most recently, and the app its games open in ([opensIn]), or null when no app on the
+   * device opens them.
+   */
   data class OfPlatform(
     val platform: Platform,
     val shelf: PlatformShelf?,
     val covers: List<CoverArt>,
+    val played: List<CoverArt> = emptyList(),
+    val opensIn: String? = null,
   ) : Description
 
-  /** A [collection] with its counts and platforms ([shelf]), and its newest [covers]. */
+  /**
+   * A [collection] with its counts and platforms ([shelf]), its newest [covers], and the game in it
+   * the player [lastPlayed], or null when they've played none.
+   */
   data class OfCollection(
     val collection: Collection,
     val shelf: CollectionShelf?,
     val covers: List<CoverArt>,
+    val lastPlayed: PlayedGame? = null,
   ) : Description
 }
+
+/** A [game] and when it was last played ([at]). */
+@Immutable data class PlayedGame(val game: LibraryGame, val at: Instant)
 
 /**
  * How long focus rests on an item before the lower screen describes it, so holding a direction
@@ -97,12 +116,19 @@ internal fun <T> Flow<T>.rested(rest: Duration = FocusRest, keyOf: (T) -> Any? =
 /** How many covers a platform's strip or a collection's mosaic draws from. */
 private const val DESCRIPTION_COVERS = 18
 
+/** How many of a platform's games played most recently its description shows. */
+private const val PLAYED_COVERS = 8
+
 /**
  * [focused]'s description, kept up to date with the data layer's hot state. A game's comes from
- * memory at once. A platform's or a collection's newest covers are read for it, and its first
+ * memory at once. A platform's or a collection's covers and recent plays are read for it, and a
+ * platform's asks [apps] which apps are installed, for the one its games open in; its first
  * description waits for them, so it shows whole.
  */
-internal fun HandheldData.descriptionOf(focused: Focused?): Flow<Description> {
+internal fun HandheldData.descriptionOf(
+  focused: Focused?,
+  apps: AppCatalog = AppCatalog.None,
+): Flow<Description> {
   val description: Flow<Description> =
     when (focused) {
       is Focused.OnGame ->
@@ -115,21 +141,60 @@ internal fun HandheldData.descriptionOf(focused: Focused?): Flow<Description> {
           library.recentlyAddedOnPlatform(platform.id, DESCRIPTION_COVERS).map { roms ->
             roms.map { coverArt(it, platform.name) }
           }
-        combine(shelves.platforms, covers) { shelves, covers ->
-          Description.OfPlatform(platform, shelves?.find { it.platform.id == platform.id }, covers)
+        // The server's plays, and every play on this device, which it may not have heard of.
+        val played =
+          combine(
+            library.recentlyPlayedOnPlatform(platform.id, PLAYED_COVERS),
+            playedHere,
+            records,
+          ) { server, here, records ->
+            latestPlayed(server + here.orEmpty().filter { it.platformId == platform.id }, records)
+              .take(PLAYED_COVERS)
+              .map { coverArt(it.game, platform.name) }
+          }
+        val scope = OpenWithScope.Platform(platform.slug)
+        val opensIn =
+          combine(flow { emit(apps.apps()) }, settings.settings) { apps, settings ->
+            opensIn(chainFor(scope, platform.slug, emptySet(), settings.launch, apps), apps)
+          }
+        combine(shelves.platforms, covers, played, opensIn) { shelves, covers, played, opensIn ->
+          Description.OfPlatform(
+            platform,
+            shelves?.find { it.platform.id == platform.id },
+            covers,
+            played,
+            opensIn,
+          )
         }
       }
       is Focused.OnCollection -> {
         val collection = focused.collection
         val roms =
           library.recentlyAddedInCollection(collection.kind, collection.id, DESCRIPTION_COVERS)
-        combine(shelves.collections, platformNames, roms) { shelves, names, roms ->
+        val members =
+          library.collectionRoms().map { it[collection.kind to collection.id].orEmpty() }
+        val lastPlayed =
+          combine(
+            library.recentlyPlayedInCollection(collection.kind, collection.id, 1),
+            playedHere,
+            members,
+            records,
+          ) { server, here, members, records ->
+            val playedHere = here.orEmpty().filter { it is Rom && it.id in members }
+            latestPlayed(server + playedHere, records).firstOrNull()
+          }
+        combine(shelves.collections, platformNames, roms, lastPlayed) {
+          shelves,
+          names,
+          roms,
+          lastPlayed ->
           Description.OfCollection(
             collection,
             shelves?.find {
               it.collection.kind == collection.kind && it.collection.id == collection.id
             },
             roms.map { coverArt(it, platformName(it, names.orEmpty())) },
+            lastPlayed,
           )
         }
       }
@@ -138,6 +203,13 @@ internal fun HandheldData.descriptionOf(focused: Focused?): Flow<Description> {
     }
   return description.distinctUntilChanged()
 }
+
+/** [games] that have been played, each once, by when they were last played as [records] say. */
+private fun latestPlayed(games: List<LibraryGame>, records: GameRecords?): List<PlayedGame> =
+  games
+    .distinctBy { it.key }
+    .mapNotNull { game -> records?.get(game.key)?.lastPlayed?.let { PlayedGame(game, it) } }
+    .sortedByDescending { it.at }
 
 /**
  * [game]'s description from the platforms' [names], the [statuses] and the [records], each null

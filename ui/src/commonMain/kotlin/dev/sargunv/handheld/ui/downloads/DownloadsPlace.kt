@@ -36,6 +36,7 @@ import dev.sargunv.handheld.ui.design.Dialog
 import dev.sargunv.handheld.ui.design.EmptyState
 import dev.sargunv.handheld.ui.design.GameRow
 import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
@@ -258,8 +259,10 @@ internal fun DownloadsSecondary(state: AppState) {
       }
     }
   } else {
-    Text("Storage", Modifier.semantics { heading() }, role = TextRole.Display)
-    for (space in spaces) StorageLine(space)
+    LowerPage {
+      Text("Storage", Modifier.semantics { heading() }, role = TextRole.Display)
+      for (space in spaces) StorageLine(space)
+    }
   }
 }
 

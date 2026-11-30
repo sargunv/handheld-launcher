@@ -17,6 +17,7 @@ import dev.sargunv.handheld.data.settings.HomeShelf
 import dev.sargunv.handheld.domain.CollectionKind
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LibraryGame
+import dev.sargunv.handheld.ui.game.AppCatalog
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.Description
 import dev.sargunv.handheld.ui.places.FocusRest
@@ -117,7 +118,8 @@ internal class HomeShelves(
  * screen that reads them draws its final layout on its first frame.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class HomeModel(data: HandheldData, scope: CoroutineScope) : ViewModel(scope) {
+internal class HomeModel(data: HandheldData, apps: AppCatalog, scope: CoroutineScope) :
+  ViewModel(scope) {
   /** The shelves, or null until the library cache has been read. */
   val shelves: StateFlow<HomeShelves?> =
     combine(
@@ -159,7 +161,7 @@ internal class HomeModel(data: HandheldData, scope: CoroutineScope) : ViewModel(
   val description: StateFlow<Description> =
     focused
       .rested(keyOf = { it?.key })
-      .flatMapLatest { data.descriptionOf(it) }
+      .flatMapLatest { data.descriptionOf(it, apps) }
       .stateIn(viewModelScope, SharingStarted.Eagerly, Description.None)
 
   /** Notes that [item] has focus. */
@@ -175,7 +177,7 @@ internal class HomeModel(data: HandheldData, scope: CoroutineScope) : ViewModel(
   companion object {
     /** Makes the [state]'s Home holder. */
     fun factory(state: AppState) = viewModelFactory {
-      initializer { HomeModel(state.data, state.holderScope()) }
+      initializer { HomeModel(state.data, state.platform.apps, state.holderScope()) }
     }
   }
 }

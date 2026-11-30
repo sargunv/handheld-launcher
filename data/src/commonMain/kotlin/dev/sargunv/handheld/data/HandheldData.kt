@@ -192,6 +192,20 @@ class HandheldData(
       .distinctUntilChanged()
       .stateIn(scope, SharingStarted.Eagerly, null)
 
+  /**
+   * Every game played on this device, server games and local ones, in no order: plays the server
+   * may not have heard of, which a platform's or a collection's own recent plays add to the
+   * server's.
+   */
+  val playedHere: StateFlow<List<LibraryGame>?> =
+    combine(plays.lastPlayed, games.localGames().onStart { emit(emptyList()) }) { device, local ->
+        val localByKey = local.associateBy { it.key }
+        library.roms(device.keys.mapNotNull { (it as? GameKey.Romm)?.romId }) +
+          device.keys.mapNotNull { localByKey[it] }
+      }
+      .distinctUntilChanged()
+      .stateIn(scope, SharingStarted.Eagerly, null)
+
   /** The [RECENT_GAMES] games the server added most recently, the latest first. */
   val recentlyAdded: StateFlow<List<Rom>?> =
     library.recentlyAdded(RECENT_GAMES).stateIn(scope, SharingStarted.Eagerly, null)
