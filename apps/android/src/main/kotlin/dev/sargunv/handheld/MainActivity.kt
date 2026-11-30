@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
   override fun onResume() {
     super.onResume()
     handheldApp.launcherInFront.value = true
+    SecondaryHomeActivity.restore(this)
     // The user may be back from granting all-files access, which queued downloads wait for.
     handheldApp.refreshAllFilesAccess()
     // Games may have been copied onto the device, or deleted, while the app was away.
