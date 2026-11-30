@@ -19,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.key as identity
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -157,7 +158,9 @@ fun <T> ShelfGrid(
   val ledge = ShelfLedge(GridFront, if (labels) GridRoom else Space.xl)
   BoxWithConstraints(modifier) {
     val room = maxWidth - metrics.pageMargin * 2
-    val rows = remember(items, room, fill) { packRows(items.map(width), room, Space.l, fill) }
+    // The widths can change with the screen's height as well as the items, so they key the rows.
+    val widths = items.map(width)
+    val rows = remember(widths, room, fill) { packRows(widths, room, Space.l, fill) }
     state.rows = rows
     SideEffect {
       val first = state.initialItem ?: return@SideEffect
@@ -186,7 +189,10 @@ fun <T> ShelfGrid(
             horizontalArrangement = Arrangement.spacedBy(row.gap),
           ) {
             for (i in row.items) {
-              Box(Modifier.width(width(items[i]) + row.grows)) { item(items[i]) }
+              // Each item keeps its own state and focus as others join or leave its row.
+              identity(key(items[i])) {
+                Box(Modifier.width(widths[i] + row.grows)) { item(items[i]) }
+              }
             }
           }
         }

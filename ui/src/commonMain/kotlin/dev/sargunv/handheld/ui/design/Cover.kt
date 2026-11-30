@@ -189,7 +189,8 @@ fun Cover(
 /**
  * A [Cover] standing on its own, as on a game's page, with its contact shadow on the ground under
  * it, and its [card] under it, such as the game's catalogue card, as wide as the cover or
- * [CardWidth] if that's wider, within the room.
+ * [CardWidth] if that's wider, within the room. On a short screen the cover shrinks so the card
+ * still fits under it.
  */
 @Composable
 fun StandingCover(
@@ -211,9 +212,20 @@ fun StandingCover(
     },
     modifier = modifier,
   ) { measurables, constraints ->
-    val cover = measurables[0].measure(constraints.copy(minWidth = 0, minHeight = 0))
-    val cardWidth = max(cover.width, CardWidth.roundToPx()).coerceAtMost(constraints.maxWidth)
     val gap = Space.xl.roundToPx()
+    // The card keeps its room under the cover, which shrinks to leave it: the card is at least
+    // [CardWidth] wide, and no taller wider.
+    val narrowest = CardWidth.roundToPx().coerceAtMost(constraints.maxWidth)
+    val cardHeight = measurables[1].maxIntrinsicHeight(narrowest)
+    val coverRoom =
+      if (constraints.hasBoundedHeight && cardHeight > 0) {
+        (constraints.maxHeight - gap - cardHeight).coerceAtLeast(0)
+      } else {
+        constraints.maxHeight
+      }
+    val cover =
+      measurables[0].measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = coverRoom))
+    val cardWidth = max(cover.width, narrowest).coerceAtMost(constraints.maxWidth)
     val under = measurables[1].measure(Constraints(maxWidth = cardWidth))
     val height = cover.height + if (under.height > 0) gap + under.height else 0
     layout(max(cover.width, under.width), height) {
