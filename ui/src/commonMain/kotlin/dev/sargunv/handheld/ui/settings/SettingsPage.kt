@@ -155,7 +155,7 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
           // moving through its settings.
           FocusLazyColumn(
             modifier.onFocusChanged { inList = it.hasFocus },
-            contentPadding = PaddingValues(vertical = Space.s),
+            contentPadding = PaddingValues(top = Space.l, bottom = Space.s),
             verticalArrangement = Arrangement.spacedBy(Space.xxs),
             walls = VerticalWalls,
           ) {
@@ -174,7 +174,7 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
           key(section) {
             FocusLazyColumn(
               modifier.focusRequester(pane).onFocusChanged { inPane = it.hasFocus },
-              contentPadding = PaddingValues(vertical = Space.s),
+              contentPadding = PaddingValues(top = Space.l, bottom = Space.s),
               verticalArrangement = Arrangement.spacedBy(Space.xxs),
               walls = VerticalWalls,
             ) {

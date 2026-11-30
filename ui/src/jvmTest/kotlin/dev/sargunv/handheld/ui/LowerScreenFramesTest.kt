@@ -217,11 +217,7 @@ class LowerScreenFramesTest {
           queueDownloads(app())
           home()
         },
-        prepare = {
-          press(listOf(Key.ButtonStart, Key.DirectionDown, Key.DirectionDown))
-          awaitFocused("main:${Place.Downloads.name}")
-        },
-        open = pressing(Key.ButtonA),
+        open = activating("places:tab:${Place.Downloads.name}"),
         then = {
           awaitFocusedPrefix("download:")
           assertFramesBetween(Key.DirectionDown)

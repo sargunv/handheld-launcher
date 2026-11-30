@@ -114,11 +114,9 @@ class GameTest {
     }
   }
 
-  /** Goes from Home to Settings → Open with with the main menu, focusing its first setting. */
+  /** Goes from Home to Settings → Open with with R2, focusing its first setting. */
   private fun ComposeUiTest.openOpenWithSettings() {
-    press(Key.ButtonStart)
-    awaitTag("main:Home")
-    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
+    press(List(3) { Key.ButtonR2 })
     awaitTag("settings:RomM")
     // RomM, then Open with.
     press(Key.DirectionDown)

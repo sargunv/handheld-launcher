@@ -157,7 +157,7 @@ class LocalGameTest {
   private fun ComposeUiTest.openLibrary(tab: LibraryTab = LibraryTab.Platforms) {
     launch(settings = Settings(library = LibrarySettings(tab = tab)))
     awaitTag("shelf:RecentlyAdded")
-    press(listOf(Key.ButtonStart, Key.DirectionDown, Key.ButtonA))
+    press(Key.ButtonR2)
     awaitTag("place:Library")
   }
 

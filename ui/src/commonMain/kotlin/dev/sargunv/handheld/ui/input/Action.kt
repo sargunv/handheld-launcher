@@ -20,8 +20,15 @@ enum class Action {
   PreviousShelf,
   /** Switches to the page's next tab, or steps to the next platform or collection. */
   NextShelf,
-  /** Opens the main menu (the Start button), which goes to the top-level pages. */
-  MainMenu;
+  /** Switches to the previous top-level place, such as Library to Home. */
+  PreviousPlace,
+  /** Switches to the next top-level place, such as Home to Library. */
+  NextPlace,
+  /**
+   * Starts over on Home (the Start button), as the system's HOME does. Before sign-in, it shows
+   * Settings over the sign-in, and closes it again.
+   */
+  Home;
 
   /** Whether holding the input repeats this action. Only movement repeats. */
   val repeats: Boolean
@@ -57,6 +64,8 @@ enum class PadButton {
   Y,
   L1,
   R1,
+  L2,
+  R2,
   Select,
   Start,
   DpadUp,
@@ -75,7 +84,9 @@ fun actionFor(button: PadButton): Action? =
     PadButton.Select -> Action.Options
     PadButton.L1 -> Action.PreviousShelf
     PadButton.R1 -> Action.NextShelf
-    PadButton.Start -> Action.MainMenu
+    PadButton.L2 -> Action.PreviousPlace
+    PadButton.R2 -> Action.NextPlace
+    PadButton.Start -> Action.Home
     PadButton.DpadUp -> Action.Up
     PadButton.DpadDown -> Action.Down
     PadButton.DpadLeft -> Action.Left

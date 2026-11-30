@@ -206,7 +206,7 @@ internal fun DownloadsPlace(state: AppState, onOpen: (Download) -> Unit) {
               PaddingValues(
                 start = metrics.listMargin,
                 end = metrics.listMargin,
-                top = Space.s,
+                top = Space.l,
                 bottom = Space.xl,
               ),
             verticalArrangement = Arrangement.spacedBy(Space.xs),
