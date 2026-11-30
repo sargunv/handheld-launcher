@@ -116,7 +116,6 @@ internal fun HomePlace(state: AppState) {
   Box(
     Modifier.fillMaxSize().onAction { action ->
       when {
-        action == Action.Menu && hasItem -> menuFor = focused
         action == Action.Options && !waiting -> optionsOpen = true
         else -> return@onAction false
       }
@@ -152,7 +151,16 @@ internal fun HomePlace(state: AppState) {
               }
             shown.isEmpty() -> EmptyState("All shelves off", detail = "Home options")
             else ->
-              Shelves(data, home, shown, shelves, statuses, names, ::openGame) { tab, shelfKey ->
+              Shelves(
+                data,
+                home,
+                shown,
+                shelves,
+                statuses,
+                names,
+                ::openGame,
+                onMenu = { menuFor = it },
+              ) { tab, shelfKey ->
                 state.openShelf(tab, shelfKey, OpenedFrom.Home)
               }
           }
@@ -199,8 +207,14 @@ private fun Shelves(
   statuses: Map<Long, RomStatus>,
   names: Map<Long, String>,
   onOpenGame: (LibraryGame) -> Unit,
+  onMenu: (Focused) -> Unit,
   onOpenShelf: (LibraryTab, String) -> Unit,
 ) {
+  // Each item opens its own menu, so it's that item's however focus came to it, as by a press.
+  fun menuOf(item: Focused): (Action) -> Boolean = { action ->
+    if (action == Action.Menu) onMenu(item)
+    action == Action.Menu
+  }
   val metrics = Design.metrics
   FocusLazyColumn(
     modifier = Modifier.fillMaxSize(),
@@ -229,6 +243,7 @@ private fun Shelves(
                   mark = coverMark(game, status),
                   description = coverDescription(game, status),
                   onConfirm = { onOpenGame(game) },
+                  onAction = menuOf(Focused.OnGame(game)),
                 )
               }
             }
@@ -247,6 +262,7 @@ private fun Shelves(
                   facts = shelfFacts(shelf.games, shelf.onDevice),
                   art = platform.artUrl,
                   onConfirm = { onOpenShelf(LibraryTab.Platforms, key) },
+                  onAction = menuOf(Focused.OnPlatform(platform)),
                 )
               }
             }
@@ -266,6 +282,7 @@ private fun Shelves(
                   },
                   facts = shelfFacts(shelf.games, shelf.onDevice),
                   onConfirm = { onOpenShelf(LibraryTab.Collections, key) },
+                  onAction = menuOf(Focused.OnCollection(collection)),
                 )
               }
             }

@@ -187,9 +187,12 @@ class HomeTest {
   fun aLongPressFocusesACoverAndOpensItsMenu() = runComposeUiTest {
     launch()
     awaitFocused("RecentlyPlayed:2")
-    // Home handles the menu around the shelf, not on the cover.
     onNodeWithTag("RecentlyPlayed:1").performTouchInput { longClick() }
     awaitTag("menu:open-with")
+    // The menu is the pressed game's, not the one focused before.
+    waitForIdle()
+    onAllNodes(hasText("Game 2") and isHeading()).assertCountEquals(0)
+    onNode(hasText("Game 1") and isHeading()).assertExists()
     press(Key.ButtonB)
     awaitFocused("RecentlyPlayed:1")
   }
