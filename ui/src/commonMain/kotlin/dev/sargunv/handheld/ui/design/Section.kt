@@ -29,8 +29,8 @@ fun Section(
       horizontalArrangement = Arrangement.spacedBy(Space.m),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Text(title, Modifier.weight(1f).semantics { heading() }, role = TextRole.SectionTitle)
-      if (fact != null) Text(fact, role = TextRole.Facts, maxLines = 1)
+      Text(title, Modifier.weight(1f).semantics { heading() }, role = TextRole.Item)
+      if (fact != null) Text(fact, role = TextRole.Body, quiet = true, maxLines = 1)
     }
     content()
   }

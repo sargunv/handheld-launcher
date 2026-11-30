@@ -75,7 +75,13 @@ fun Shelf(
         .padding(horizontal = metrics.pageMargin),
       contentAlignment = Alignment.CenterStart,
     ) {
-      Text(name, Modifier.semantics { heading() }, role = TextRole.ShelfTitle, maxLines = 1)
+      Text(
+        name,
+        Modifier.semantics { heading() },
+        role = TextRole.Small,
+        quiet = true,
+        maxLines = 1,
+      )
     }
     CompositionLocalProvider(LocalShelfLedge provides ledge) {
       FocusLazyRow(

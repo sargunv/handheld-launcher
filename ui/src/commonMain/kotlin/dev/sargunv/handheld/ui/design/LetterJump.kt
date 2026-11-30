@@ -33,7 +33,13 @@ fun LetterJump(
   label: String = "Jump to",
 ) {
   Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-    Text(label, Modifier.padding(horizontal = RowInset), role = TextRole.Detail, maxLines = 1)
+    Text(
+      label,
+      Modifier.padding(horizontal = RowInset),
+      role = TextRole.Body,
+      quiet = true,
+      maxLines = 1,
+    )
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = RowInset - LetterInset)) {
       val gap = Space.xxs
       val fits = floor((maxWidth + gap) / (ControlHeight + gap)).toInt().coerceAtLeast(1)
@@ -54,7 +60,7 @@ fun LetterJump(
               .size(ControlHeight),
             contentAlignment = Alignment.Center,
           ) {
-            Text(letter.toString(), role = TextRole.ItemTitle, maxLines = 1)
+            Text(letter.toString(), role = TextRole.Item, maxLines = 1)
           }
         }
       }

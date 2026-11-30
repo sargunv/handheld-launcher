@@ -331,11 +331,11 @@ class GameTest {
     // The built-in session comes first, with the platform's core, and is the platform's default.
     // The known emulator follows, with the same core.
     onNodeWithTag("app:builtin:null").assertIsFocused()
-    onNode(hasTestTag("app:builtin:null") and hasText("Built-in · Gambatte")).assertExists()
+    onNode(hasTestTag("app:builtin:null") and hasText("Built-in, Gambatte")).assertExists()
     onNode(hasTestTag("app:builtin:null") and hasText("Game Boy default")).assertExists()
     onNodeWithTag("app:com.retroarch:gambatte_libretro").assertExists()
     // The lower screen names where the game opens, and the rule that decides it.
-    awaitText("Opens in Built-in · Gambatte")
+    awaitText("Opens in Built-in, Gambatte")
     onNodeWithTag("openWith:rule").assertTextEquals("Game Boy default")
 
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
@@ -356,7 +356,7 @@ class GameTest {
     awaitText("Opens in Notes")
     onNodeWithTag("openWith:rule").assertTextEquals("Chosen for this game")
     onNodeWithTag("openWith:current").assert(hasText("Notes"))
-    onNodeWithTag("openWith:cleared").assert(hasText("Built-in · Gambatte"))
+    onNodeWithTag("openWith:cleared").assert(hasText("Built-in, Gambatte"))
     press(listOf(Key.DirectionRight, Key.ButtonA))
     awaitText("Play")
     press(Key.ButtonA)
@@ -367,7 +367,7 @@ class GameTest {
   @Test
   fun thePageSaysWhereTheSavesStand() = runComposeUiTest {
     openGame(FakeLauncher())
-    awaitText("Save on RomM · from Steam Deck")
+    onNodeWithTag("game:saves:line").assertTextEquals("Save on RomM", "From Steam Deck")
     // RomM's emulator tag is machinery, and with one emulator there's nothing to tell apart.
     onNodeWithText("mgba", substring = true).assertDoesNotExist()
   }
@@ -390,7 +390,7 @@ class GameTest {
     onNodeWithText("Saved on Steam Deck, 3 days ago").assertExists()
     // Cancel has the focus first.
     press(listOf(Key.DirectionRight, Key.ButtonA))
-    awaitText("Restored · Saved on Steam Deck, 3 days ago")
+    awaitText("Restored\nSaved on Steam Deck, 3 days ago")
     assertEquals(4L, (launcher.restored.single() as EarlierSave.OnRomm).save.id)
   }
 
@@ -416,7 +416,7 @@ class GameTest {
     onNode(hasText("ROM") and hasText("32 KiB")).assertExists()
     onNodeWithTag("details:path").assert(hasText("ROMs/gb/Game 1.gb"))
     onNodeWithTag("details:volume").assert(hasText("Test storage"))
-    onNodeWithText("Platform Game Boy: Built-in · Gambatte (default) · opens here").assertExists()
+    onNodeWithText("Platform Game Boy: Built-in, Gambatte (default)").assertExists()
     assertEquals(listOf(gameFile.path), read.distinct())
   }
 

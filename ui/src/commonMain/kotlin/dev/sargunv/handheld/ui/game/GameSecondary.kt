@@ -73,16 +73,22 @@ internal fun ColumnScope.GameSecondary(state: AppState, screen: Screen.Game) {
     Text(
       current.title,
       Modifier.weight(1f),
-      role = TextRole.ItemTitle,
+      role = TextRole.Item,
       maxLines = 1,
     )
     when {
       current is LocalGame ->
-        Text(NOT_ON_SERVER, Modifier.testTag("game:not-on-server"), role = TextRole.Facts)
+        Text(
+          NOT_ON_SERVER,
+          Modifier.testTag("game:not-on-server"),
+          role = TextRole.Body,
+          quiet = true,
+        )
       screenshots.size > 1 ->
         Text(
           "${index.coerceIn(screenshots.indices) + 1} of ${screenshots.size}",
-          role = TextRole.Facts,
+          role = TextRole.Body,
+          quiet = true,
         )
     }
   }

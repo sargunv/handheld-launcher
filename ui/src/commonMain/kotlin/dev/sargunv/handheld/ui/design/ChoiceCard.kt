@@ -35,8 +35,8 @@ fun ChoiceCard(
       .padding(Space.l),
     verticalArrangement = Arrangement.spacedBy(Space.xs),
   ) {
-    Text(title, Modifier.padding(bottom = Space.xs), role = TextRole.SectionTitle, maxLines = 1)
-    for (fact in facts) Text(fact, role = TextRole.Facts, maxLines = 1)
-    if (mark != null) Text(mark, role = TextRole.ItemTitle, maxLines = 1)
+    Text(title, Modifier.padding(bottom = Space.xs), role = TextRole.Item, maxLines = 1)
+    for (fact in facts) Text(fact, role = TextRole.Body, quiet = true, maxLines = 1)
+    if (mark != null) Text(mark, role = TextRole.Item, maxLines = 1)
   }
 }

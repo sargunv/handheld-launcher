@@ -13,8 +13,7 @@ import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.domain.Rom
-import dev.sargunv.handheld.ui.places.gameCount
-import dev.sargunv.handheld.ui.places.onDeviceCount
+import dev.sargunv.handheld.ui.places.shelfFacts
 
 /**
  * [game]'s status, by [statuses] for a ROM. A local game is only on the device, so it's always
@@ -88,12 +87,8 @@ data class ShelfSummary(val shelf: LibraryShelf, val games: Int, val onDevice: I
 
   /** What a screen reader says for the shelf. */
   val description: String
-    get() = "${shelf.title}, ${gameCount(games)}, ${onDeviceCount(onDevice)}"
+    get() = "${shelf.title}, ${shelfFacts(games, onDevice)}"
 }
-
-/** How many [games] a shelf holds and how many are [onDevice], joined as facts are. */
-fun shelfFacts(games: Int, onDevice: Int): String =
-  "${gameCount(games)} · ${onDeviceCount(onDevice)}"
 
 /** The Platforms tab's shelves, from data's [shelves]: those with games, local ones included. */
 fun platformSummaries(shelves: List<PlatformShelf>): List<ShelfSummary> = shelves.map {

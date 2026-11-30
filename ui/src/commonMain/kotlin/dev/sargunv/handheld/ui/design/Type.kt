@@ -15,42 +15,21 @@ import dev.sargunv.handheld.ui.design.resources.familjen_grotesk
 import org.jetbrains.compose.resources.Font
 
 /**
- * What a piece of text is, which sets its size, weight and color. Screens pick a role, never a
- * size. The sizes are at the reference screen; [DesignScreen] scales them with the screen.
+ * How big a piece of text is, from five sizes, which also set its weight, tracking and line height.
+ * Screens pick a role, never a size, and [Text]'s `quiet` for what's secondary. The sizes are at
+ * the reference screen; [DesignScreen] scales them with the screen.
  */
 enum class TextRole {
-  /** A page's name in its header. */
-  PageTitle,
-  /** A shelf's name on its front, or a section's over its items, quiet. */
-  ShelfTitle,
-  /** Running text, such as a summary. */
+  /** 34: a game's title on its page, the lower screen's title. */
+  Display,
+  /** 22: the current platform in the header, a game's name on the lower screen, a page's title. */
+  Title,
+  /** 16: items, tabs, focused labels, tile names and section headings. */
+  Item,
+  /** 14: running text, facts and values. */
   Body,
-  /** Facts about something, joined with " · ", quiet. */
-  Facts,
-  /** A game's name on its page. */
-  GameTitle,
-  /** A section's heading within a page, such as About. */
-  SectionTitle,
-  /** What a button hint does. */
-  Hint,
-  /** The focused cover's title under it. */
-  LabelTitle,
-  /** The focused cover's facts under its title, quiet. */
-  LabelFacts,
-  /** The title of what the lower screen describes. */
-  LowerTitle,
-  /** A button's label. */
-  Button,
-  /** A row's or a tile's name. */
-  ItemTitle,
-  /** A setting's value or a row's detail at its end, quiet. */
-  Value,
-  /** One short line under a setting, or a tile's facts, quiet. */
-  Detail,
-  /** A controller button's name, inside its outline. */
-  Glyph,
-  /** A tab's name, the same whether or not it's selected. */
-  Tab,
+  /** 12: shelf names, hints, glyphs and the names of fields. */
+  Small,
 }
 
 /** The type styles, one per [TextRole], set in Familjen Grotesk with tabular numbers. */
@@ -65,53 +44,37 @@ class DesignType internal constructor(family: FontFamily) {
         LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     )
 
-  private fun style(size: TextUnit, weight: Int = 400, lineHeight: Float = 1.25f) =
+  private fun style(size: TextUnit, weight: Int, lineHeight: Float, tracking: Float = 0f) =
     base.copy(
       fontSize = size,
       fontWeight = FontWeight(weight),
       lineHeight = lineHeight.em,
+      letterSpacing = tracking.em,
     )
 
   private val styles: Map<TextRole, TextStyle> =
     mapOf(
-      TextRole.PageTitle to style(20.sp, 500, 1.2f),
-      TextRole.ShelfTitle to style(14.sp, 500),
-      TextRole.Body to style(15.sp, lineHeight = 1.5f),
-      TextRole.Facts to style(14.sp),
-      TextRole.GameTitle to style(36.sp, 500, 1.1f),
-      TextRole.SectionTitle to style(15.sp, 500),
-      TextRole.Hint to style(13.sp),
-      TextRole.LabelTitle to style(15.sp, 500),
-      TextRole.LabelFacts to style(12.5.sp),
-      TextRole.LowerTitle to style(26.sp, 500, 1.15f),
-      TextRole.Button to style(16.sp, 600, 1.2f),
-      TextRole.ItemTitle to style(15.sp, 500),
-      TextRole.Value to style(15.sp),
-      TextRole.Detail to style(12.5.sp),
-      TextRole.Glyph to style(12.sp, 600, 1f),
-      TextRole.Tab to style(18.sp, 500, 1.2f),
+      TextRole.Display to style(34.sp, 500, 1.08f, -0.012f),
+      TextRole.Title to style(22.sp, 500, 1.15f, -0.005f),
+      TextRole.Item to style(16.sp, 500, 1.25f),
+      TextRole.Body to style(14.sp, 400, 1.45f),
+      TextRole.Small to style(12.sp, 500, 1.25f, 0.005f),
     )
 
   /** The style of [role]. */
   operator fun get(role: TextRole): TextStyle = styles.getValue(role)
 
+  /** A button's label: an [TextRole.Item], heavier. */
+  internal val button: TextStyle = get(TextRole.Item).copy(fontWeight = FontWeight.SemiBold)
+
+  /** A controller button's name inside its outline: a [TextRole.Small], heavier and set solid. */
+  internal val glyph: TextStyle =
+    get(TextRole.Small).copy(fontWeight = FontWeight.SemiBold, lineHeight = 1.em)
+
   /** The text a screen gets when it doesn't pick a role. */
   val default: TextStyle
     get() = get(TextRole.Body)
 }
-
-/** Whether [role] shows in the quiet color by default. */
-internal val TextRole.isQuiet: Boolean
-  get() =
-    when (this) {
-      TextRole.ShelfTitle,
-      TextRole.Facts,
-      TextRole.Hint,
-      TextRole.LabelFacts,
-      TextRole.Value,
-      TextRole.Detail -> true
-      else -> false
-    }
 
 @Composable
 internal fun rememberDesignType(): DesignType {

@@ -37,7 +37,8 @@ fun StillRunningDialog(prompt: StillRunning, onChoose: (StillRunningChoice) -> U
       Text(
         "May overwrite RomM's newer save of ${prompt.gameName}",
         Modifier.padding(bottom = Space.s),
-        role = TextRole.Facts,
+        role = TextRole.Body,
+        quiet = true,
       )
       ListRow(
         "stillRunning:quitFirst",

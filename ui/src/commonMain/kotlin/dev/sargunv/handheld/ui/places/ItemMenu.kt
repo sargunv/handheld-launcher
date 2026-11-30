@@ -114,7 +114,7 @@ private fun OpenWithMenu(
   Dialog(onDismissRequest, title = title) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
       val shown = choices()
-      if (shown != null && shown.isEmpty()) Text("No games", role = TextRole.Facts)
+      if (shown != null && shown.isEmpty()) Text("No games", role = TextRole.Body, quiet = true)
       for (choice in shown.orEmpty()) {
         ListRow(
           choice.tag,

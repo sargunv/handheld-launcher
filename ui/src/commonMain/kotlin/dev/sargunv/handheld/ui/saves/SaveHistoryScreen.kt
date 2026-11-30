@@ -27,6 +27,7 @@ import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.design.ConfirmDialog
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.EmptyState
+import dev.sargunv.handheld.ui.design.Field
 import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.PageHeader
@@ -127,23 +128,29 @@ private fun SaveHistoryPanes(state: AppState, rom: Rom, modifier: Modifier) {
         paneModifier.padding(horizontal = RowTextInset, vertical = Space.s),
         verticalArrangement = Arrangement.spacedBy(Space.s),
       ) {
-        Text("Current save", Modifier.semantics { heading() }, role = TextRole.SectionTitle)
+        Text("Current save", Modifier.semantics { heading() }, role = TextRole.Item)
         for (line in saveStatusLines(saves.statuses, history, now)) {
-          Text(line, Modifier.testTag("save-history:status"), role = TextRole.Facts)
+          Field(
+            line.state,
+            Modifier.testTag("save-history:status"),
+            name = line.app,
+            detail = line.detail,
+          )
         }
         val shown = note
         when {
-          restoring -> Text("Restoring", Modifier.testTag("note"), role = TextRole.Facts)
+          restoring ->
+            Text("Restoring", Modifier.testTag("note"), role = TextRole.Body, quiet = true)
           shown != null ->
             Text(
               shown.text,
               Modifier.testTag("note").semantics { liveRegion = LiveRegionMode.Polite },
-              role = TextRole.Facts,
+              role = TextRole.Body,
               color = if (shown.failed) Design.colors.fail else Design.colors.ink,
             )
         }
         history?.rommError?.let {
-          Text(labelled("RomM's saves not listed", it), role = TextRole.Facts)
+          Text(labelled("RomM's saves not listed", it), role = TextRole.Body, quiet = true)
         }
       }
     },
@@ -152,7 +159,8 @@ private fun SaveHistoryPanes(state: AppState, rom: Rom, modifier: Modifier) {
         Text(
           "Earlier saves",
           Modifier.padding(horizontal = RowTextInset, vertical = Space.s).semantics { heading() },
-          role = TextRole.ShelfTitle,
+          role = TextRole.Small,
+          quiet = true,
         )
         val versions = history?.saves
         when {
@@ -221,7 +229,7 @@ private fun versionDetail(version: EarlierSave, severalApps: Boolean, rommListed
       appName(version.app).takeIf { severalApps },
       ONLY_ON_THIS_DEVICE.takeIf { version is EarlierSave.Kept && rommListed },
     )
-    .joinToString(" · ")
+    .joinToString("\n")
     .ifEmpty { null }
 
 /** A kept copy that RomM doesn't hold, which restores without the connection. */

@@ -185,7 +185,7 @@ private fun DownloadRow(
       platformName,
       shown?.coverSmallUrl,
     ),
-    facts = labelled(platformName, sizeText(download, status)),
+    facts = "$platformName, ${sizeText(download, status)}",
     modifier = if (shown != null) modifier.describes(state, Focused.OnGame(shown)) else modifier,
     status = if (installing) "Installing" else statusText(status),
     failed = status is RomStatus.Failed,
@@ -252,13 +252,13 @@ internal fun DownloadsSecondary(state: AppState) {
     GameDescription(state, rememberGameDescription(state, game)) {
       destination(download, spaces, settings.storage)?.let { space ->
         Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-          Text("Going to", role = TextRole.ShelfTitle)
+          Text("Going to", role = TextRole.Small, quiet = true)
           StorageLine(space)
         }
       }
     }
   } else {
-    Text("Storage", Modifier.semantics { heading() }, role = TextRole.LowerTitle)
+    Text("Storage", Modifier.semantics { heading() }, role = TextRole.Display)
     for (space in spaces) StorageLine(space)
   }
 }
@@ -270,8 +270,8 @@ private fun StorageLine(space: StorageSpace) {
     Modifier.semantics(mergeDescendants = true) {},
     verticalArrangement = Arrangement.spacedBy(Space.xxs),
   ) {
-    Text(space.target.label, role = TextRole.ItemTitle)
-    Text("${formatSize(space.freeBytes)} free", role = TextRole.Facts)
+    Text(space.target.label, role = TextRole.Item)
+    Text("${formatSize(space.freeBytes)} free", role = TextRole.Body, quiet = true)
   }
 }
 

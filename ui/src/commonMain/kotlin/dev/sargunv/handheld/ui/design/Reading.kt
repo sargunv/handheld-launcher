@@ -106,7 +106,7 @@ fun PageNote(
     Text(
       position,
       positionModifier.semantics { liveRegion = LiveRegionMode.Polite },
-      role = TextRole.ItemTitle,
+      role = TextRole.Item,
       maxLines = 1,
     )
     for (hint in hints) {
@@ -118,7 +118,7 @@ fun PageNote(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         if (button != null) ButtonGlyph(button, axis = hint.axis)
-        Text(hint.label, role = TextRole.Hint, maxLines = 1)
+        Text(hint.label, role = TextRole.Small, quiet = true, maxLines = 1)
       }
     }
   }

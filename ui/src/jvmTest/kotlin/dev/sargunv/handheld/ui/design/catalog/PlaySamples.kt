@@ -56,7 +56,7 @@ internal val PlaySamples: List<Sample>
       Sample("playing", null) {
         GameFrame()
         val toasts = remember {
-          ToastState().also { it.show(Toast("Achievement unlocked · Town Founder", "1 point")) }
+          ToastState().also { it.show(Toast("Achievement unlocked", "Town Founder\n1 point")) }
         }
         GameOverlay(toasts, fastForward = true)
       },

@@ -363,7 +363,7 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
               message = failure
             } else {
               lastSlot = slot.number
-              message = "Saved · Slot ${slot.number}"
+              message = "Saved to slot ${slot.number}"
               picking = null
               focusedSlot = null
             }
@@ -513,7 +513,8 @@ private fun Menu(state: QuickMenuState, manual: GameManual?) {
           Modifier.padding(horizontal = RowTextInset, vertical = Space.m)
             .testTag("quick:message")
             .semantics { liveRegion = LiveRegionMode.Polite },
-          role = TextRole.Facts,
+          role = TextRole.Body,
+          quiet = true,
         )
       }
     }
@@ -525,7 +526,8 @@ private fun Heading(text: String) {
   Text(
     text,
     Modifier.padding(start = RowTextInset, bottom = Space.s),
-    role = TextRole.ShelfTitle,
+    role = TextRole.Small,
+    quiet = true,
   )
 }
 
@@ -621,7 +623,7 @@ internal fun StateSlotsContent(state: QuickMenuState) {
         SlotAction.Load -> "Load state"
         null -> "Save states"
       },
-      role = TextRole.LowerTitle,
+      role = TextRole.Display,
     )
     Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
       for (row in state.slots.chunked(SLOT_COLUMNS)) {

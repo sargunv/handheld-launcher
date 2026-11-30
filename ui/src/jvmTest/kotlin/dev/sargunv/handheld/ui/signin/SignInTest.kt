@@ -147,7 +147,7 @@ class SignInTest {
     press(Key.ButtonA)
     onNode(hasSetTextAction()).performTextReplacement("romm.example.com")
     onNodeWithTag("continue").performSemanticsAction(SemanticsActions.OnClick)
-    awaitText("Sign-in refused · Device sign-in is off")
+    awaitText("Sign-in refused\nDevice sign-in is off")
     // The token is the way in that's left.
     onNodeWithTag("token").assertExists()
   }

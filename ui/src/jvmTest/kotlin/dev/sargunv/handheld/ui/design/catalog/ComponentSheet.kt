@@ -80,11 +80,7 @@ internal fun ComponentSheet() {
     Column(Modifier.width(520.dp).padding(start = Space.xxl)) {
       Section("Text") {
         for (role in TextRole.entries) {
-          Text(
-            if (role == TextRole.Glyph) "A" else "${role.name} · 2001 · 42%",
-            role = role,
-            maxLines = 1,
-          )
+          Text("${role.name}, 2001, 42%", role = role, maxLines = 1)
         }
       }
       Section("Buttons") {
@@ -143,7 +139,7 @@ internal fun ComponentSheet() {
         GameRow(
           "sheet:game-row",
           FZeroGx.art,
-          "Nintendo GameCube · 412 MiB of 1.3 GiB",
+          "Nintendo GameCube, 412 MiB of 1.3 GiB",
           status = "31%",
           showsProgress = true,
           progress = 0.31f,
@@ -152,8 +148,8 @@ internal fun ComponentSheet() {
         GameRow(
           "sheet:game-row-failed",
           FinalFantasyX.art,
-          "PlayStation 2 · 3.1 GiB",
-          status = "Download failed · No space",
+          "PlayStation 2, 3.1 GiB",
+          status = "Download failed\nNo space",
           failed = true,
           onConfirm = {},
         )
@@ -204,7 +200,7 @@ internal fun ComponentSheet() {
           "PlayStation 2",
           "Nintendo GameCube",
           "Game Boy Advance",
-          status = "73 games · 18 on this device",
+          status = "73 games, 18 on device",
         )
         Tabs(listOf("On device", "Platforms", "Collections", "All games"), 1, {})
         HintBar(
@@ -269,7 +265,7 @@ internal fun ComponentSheet() {
           listOf(
             Fact("Server", "romm.example.com"),
             Fact("Last sync", "Synced"),
-            Fact("Library", "1,204 games · 31 platforms"),
+            Fact("Library", "1,204 games, 31 platforms"),
           ),
         )
       }
@@ -280,7 +276,7 @@ internal fun ComponentSheet() {
             "PlayStation 2",
             PlatformSlug("ps2"),
             Modifier.width(168.dp),
-            facts = "51 games · 9 on this device",
+            facts = "51 games, 9 on device",
             art = platformArt("ps2"),
           )
           PlatformTile(
@@ -288,7 +284,7 @@ internal fun ComponentSheet() {
             "Family Computer Disk System",
             PlatformSlug("fds"),
             Modifier.width(168.dp),
-            facts = "25 games · 3 on this device",
+            facts = "25 games, 3 on device",
           )
           CollectionStack(
             "sheet:collection",
@@ -323,7 +319,7 @@ internal fun ComponentSheet() {
             PictureRow("sheet:slot-empty", "Slot 4", null, detail = "Empty")
             InfoRow(
               "Village",
-              detail = "Reach 500 people · 10 points",
+              detail = "Reach 500 people\n10 points",
               value = "312/500",
               quiet = true,
             )
@@ -340,7 +336,7 @@ internal fun ComponentSheet() {
           horizontalArrangement = Arrangement.spacedBy(Space.l),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          ToastPanel("Achievement unlocked · Town Founder", detail = "1 point")
+          ToastPanel("Achievement unlocked", detail = "Town Founder\n1 point")
           FastForwardMark()
           RestingScreen(Modifier.width(220.dp).height(70.dp), label = "Tap for manual and saves")
         }
@@ -372,7 +368,7 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
     Modifier.fillMaxWidth().padding(bottom = Space.xl),
     verticalArrangement = Arrangement.spacedBy(Space.s),
   ) {
-    Text(title, role = TextRole.ShelfTitle)
+    Text(title, role = TextRole.Small, quiet = true)
     content()
   }
 }

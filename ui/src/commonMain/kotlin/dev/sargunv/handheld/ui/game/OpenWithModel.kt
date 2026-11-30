@@ -63,7 +63,7 @@ internal fun chainFor(
   )
 
 /**
- * The app [chain]'s winner opens games in, by name, such as "Built-in · mGBA" or "PPSSPP", or null
+ * The app [chain]'s winner opens games in, by name, such as "Built-in, mGBA" or "PPSSPP", or null
  * when no app on the device can open them.
  */
 internal fun opensIn(chain: RuleChain, apps: List<InstalledApp>): String? =
@@ -73,7 +73,7 @@ internal fun opensIn(chain: RuleChain, apps: List<InstalledApp>): String? =
 fun noEmulator(platform: PlatformSlug): String {
   val suggestions = EmulatorRegistry.forPlatform(platform).take(2).map { it.displayName }
   return if (suggestions.isEmpty()) "No emulator"
-  else "No emulator · Install ${suggestions.joinToString(" or ")}"
+  else "No emulator\nInstall ${suggestions.joinToString(" or ")}"
 }
 
 /** An app the Open with screen offers. [known] marks a known emulator for the game's platform. */
@@ -154,10 +154,17 @@ internal fun appName(
     }
   }
 
-private fun withCore(name: String, core: LibretroCore) = "$name · ${core.retroArchFolder}"
+private fun withCore(name: String, core: LibretroCore) = "$name, ${core.retroArchFolder}"
 
-/** A line of the rule chain on the lower screen. [wins] marks the rule that opens the game. */
-internal data class ChainLine(val text: String, val wins: Boolean = false)
+/**
+ * A line of the rule chain on the lower screen: its level and app, and under it what became of it,
+ * when anything did. [wins] marks the rule that opens the game.
+ */
+internal data class ChainLine(
+  val text: String,
+  val status: String? = null,
+  val wins: Boolean = false,
+)
 
 /**
  * The rule chain's lines, one for each step, each naming its level and app and saying what became
@@ -185,15 +192,15 @@ internal fun chainLines(
     }
   val app = step.choice?.let(name) ?: "none"
   val default = if (step.isDefault) " (default)" else ""
-  val note =
+  val status =
     when (step.status) {
-      RuleStatus.Unset -> ""
-      RuleStatus.Wins -> " · opens here"
-      RuleStatus.NotInstalled -> " · not installed, skipped"
-      RuleStatus.NoCore -> " · no core for $platformName, skipped"
-      RuleStatus.Outranked -> " · overridden"
+      RuleStatus.Unset -> null
+      RuleStatus.Wins -> "Opens here"
+      RuleStatus.NotInstalled -> "Not installed, skipped"
+      RuleStatus.NoCore -> "No core for $platformName, skipped"
+      RuleStatus.Outranked -> "Overridden"
     }
-  ChainLine("$level: $app$default$note", step.status == RuleStatus.Wins)
+  ChainLine("$level: $app$default", status, step.status == RuleStatus.Wins)
 }
 
 /**

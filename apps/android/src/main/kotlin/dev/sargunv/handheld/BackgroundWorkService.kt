@@ -92,7 +92,7 @@ class BackgroundWorkService : Service() {
           .setContentTitle(current.title)
           .setContentText(
             "${formatSize(bytes)} of ${formatSize(total)}" +
-              if (waiting > 1) " · ${waiting - 1} more queued" else "",
+              if (waiting > 1) ", ${waiting - 1} more queued" else "",
           )
           .setProgress(1000, (bytes * 1000 / total.coerceAtLeast(1)).toInt(), false)
       }

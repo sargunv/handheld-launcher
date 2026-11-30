@@ -106,7 +106,7 @@ internal data class FakeGame(
     get() = CoverArt(title, PlatformSlug(platform), platformName, cover?.let(::resource), region)
 
   val facts: String
-    get() = listOfNotNull(platformName, year?.toString(), genre).joinToString(" · ")
+    get() = listOfNotNull(platformName, year?.toString()).joinToString(", ")
 }
 
 private fun resource(name: String): File =
@@ -193,7 +193,7 @@ private fun HomeSample() {
             "platform:${platform.slug}",
             platform.name,
             PlatformSlug(platform.slug),
-            facts = "${platform.games} games · ${platform.onDevice} on this device",
+            facts = "${platform.games} games, ${platform.onDevice} on device",
             art = platformArt(platform.slug),
           )
         }
@@ -228,7 +228,7 @@ private fun GridSample() {
   PlatformTone(PlatformSlug("ngc"))
   val metrics = Design.metrics
   Column(Modifier.fillMaxSize()) {
-    NeighborHeader(PS2, NGC, "Game Boy Advance", status = "73 games · 18 on this device")
+    NeighborHeader(PS2, NGC, "Game Boy Advance", status = "73 games, 18 on device")
     CoverGrid(
       GridGames,
       key = { "grid:${it.first.id}" },
@@ -280,19 +280,23 @@ private fun GameSample() {
         )
       }
       Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-        Text(game.title, role = TextRole.GameTitle)
+        Text(game.title, role = TextRole.Display)
         Spacer(Modifier.height(Space.m))
-        Text("$NGC · 2003 · Adventure · Ubisoft", role = TextRole.Facts)
+        Text("Ubisoft, 2003", role = TextRole.Body, quiet = true)
+        Text("$NGC, 1 player", role = TextRole.Body, quiet = true)
         Spacer(Modifier.height(Space.xl))
         Row(
           horizontalArrangement = Arrangement.spacedBy(Space.l),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Button("game:play", "Play", onConfirm = {}, kind = ButtonKind.Primary)
-          Text("Last played 3 days ago · Saved on Thor · Synced", role = TextRole.Facts)
+          Column {
+            Text("On this device", role = TextRole.Small)
+            Text("Played 3 days ago", role = TextRole.Small, quiet = true)
+          }
         }
         Spacer(Modifier.height(Space.xxl))
-        Text("About", role = TextRole.SectionTitle)
+        Text("About", role = TextRole.Item)
         Spacer(Modifier.height(Space.xs))
         Text(Summary, Modifier.widthIn(max = 560.dp), role = TextRole.Body)
       }
@@ -357,8 +361,8 @@ private fun LowerSample() {
           Modifier.weight(1f),
           verticalArrangement = Arrangement.spacedBy(Space.s),
         ) {
-          Text(game.title, role = TextRole.LowerTitle)
-          Text(game.facts, role = TextRole.Facts)
+          Text(game.title, role = TextRole.Title)
+          Text(game.facts, role = TextRole.Body, quiet = true)
         }
       }
       Text(
@@ -367,7 +371,7 @@ private fun LowerSample() {
         role = TextRole.Body,
         maxLines = 3,
       )
-      Text("Last played 2 days ago\nSaved on Thor 2 days ago · Synced", role = TextRole.Facts)
+      Text("Played 2 days ago\nSaves synced", role = TextRole.Body, quiet = true)
       Spacer(Modifier.weight(1f))
       Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
         TouchButton("Play", {}, Modifier.weight(1f), primary = true)
@@ -383,12 +387,12 @@ private fun SettingsLowerSample() {
     Modifier.fillMaxSize().padding(horizontal = Space.xxl, vertical = Space.xl),
     verticalArrangement = Arrangement.spacedBy(Space.l),
   ) {
-    Text("Emulators", role = TextRole.LowerTitle)
+    Text("Emulators", role = TextRole.Display)
     FactList(
       listOf(
         Fact("A button position", "Right"),
         Fact("PlayStation 2", "ARMSX2"),
-        Fact("Game Boy Advance", "Built-in · mGBA"),
+        Fact("Game Boy Advance", "Built-in, mGBA"),
       ),
     )
   }

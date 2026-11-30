@@ -69,7 +69,7 @@ class PlaySaves(private val saveSync: StateFlow<SaveSync?>) {
           if (outcome.result is SaveSyncResult.Conflict) {
             chooseLater("Played this device's save")
           } else {
-            "Played this device's save · RomM's newer save comes at the next play"
+            "Played this device's save\nRomM's newer save comes at the next play"
           },
         )
         true
@@ -81,16 +81,16 @@ class PlaySaves(private val saveSync: StateFlow<SaveSync?>) {
       BeforeLaunch.QuitFirst -> {
         note(
           if (emulator?.close != null) {
-            "Launch canceled · Quit the game to get RomM's newer save"
+            "Launch canceled\nQuit the game to get RomM's newer save"
           } else {
             // Without the root service, only a stopped app or a restart shows it quit.
-            "Launch canceled · Force stop the emulator to get RomM's newer save"
+            "Launch canceled\nForce stop the emulator to get RomM's newer save"
           },
         )
         false
       }
       BeforeLaunch.CloseFailed -> {
-        note("Launch canceled · Emulator didn't close")
+        note("Launch canceled\nEmulator didn't close")
         false
       }
     }
@@ -133,7 +133,7 @@ class PlaySaves(private val saveSync: StateFlow<SaveSync?>) {
       if (conflict.reverted) "Emulator restored the old save" else "Save changed on RomM too",
     )
 
-  private fun chooseLater(label: String) = "$label · Choose at the next play"
+  private fun chooseLater(label: String) = "$label\nChoose at the next play"
 
   /**
    * Logs the sync failure [e] and returns the note that says so. A failed sync writes nothing, and
@@ -148,15 +148,15 @@ class PlaySaves(private val saveSync: StateFlow<SaveSync?>) {
     when (result) {
       is SaveSyncResult.Pulled ->
         note(
-          if (result.previous != null) "Got RomM's newer save · Old save in the save history"
+          if (result.previous != null) "Got RomM's newer save\nOld save in the save history"
           else "Got RomM's newer save",
         )
-      is SaveSyncResult.NoFolder -> note("RomM's save not placed · Emulator has no save folder yet")
+      is SaveSyncResult.NoFolder -> note("RomM's save not placed\nEmulator has no save folder yet")
       is SaveSyncResult.Resolved -> {
         val kept = if (result.kept == SaveCopy.Device) "this device's" else "RomM's"
         log.i { "Kept $kept save; the other is in the save history" }
         result.uploadError?.let {
-          note("Kept $kept save · Other copy not sent: $it")
+          note("Kept $kept save\nOther copy not sent: $it")
         }
       }
       SaveSyncResult.NoSave,
@@ -168,7 +168,7 @@ class PlaySaves(private val saveSync: StateFlow<SaveSync?>) {
   }
 
   private companion object {
-    const val SERVER_NEWER = "Save not sent · RomM's copy is newer"
+    const val SERVER_NEWER = "Save not sent\nRomM's copy is newer"
   }
 }
 

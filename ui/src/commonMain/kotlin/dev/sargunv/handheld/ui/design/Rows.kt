@@ -83,12 +83,12 @@ fun ListRow(
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
       Text(
         title,
-        role = TextRole.ItemTitle,
+        role = TextRole.Item,
         color = if (enabled) Design.colors.ink else Design.colors.quiet,
       )
-      if (detail != null) Text(detail, role = TextRole.Detail)
+      if (detail != null) Text(detail, role = TextRole.Body, quiet = true)
     }
-    if (value != null) Text(value, role = TextRole.Value, maxLines = 1)
+    if (value != null) Text(value, role = TextRole.Body, quiet = true, maxLines = 1)
     trailing?.invoke()
   }
 }
@@ -211,11 +211,11 @@ fun InfoRow(
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
       Text(
         title,
-        role = TextRole.ItemTitle,
+        role = TextRole.Item,
         color = if (quiet) Design.colors.quiet else Design.colors.ink,
       )
-      if (detail != null) Text(detail, role = TextRole.Detail)
+      if (detail != null) Text(detail, role = TextRole.Body, quiet = true)
     }
-    if (value != null) Text(value, role = TextRole.Value, maxLines = 1)
+    if (value != null) Text(value, role = TextRole.Body, quiet = true, maxLines = 1)
   }
 }

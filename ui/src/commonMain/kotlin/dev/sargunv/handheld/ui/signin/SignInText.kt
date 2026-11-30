@@ -35,7 +35,7 @@ internal fun signInErrorMessage(
   method: SignInMethod,
 ): String =
   when (error) {
-    is RommException.Unreachable -> "Unreachable · $baseUrl"
+    is RommException.Unreachable -> "Unreachable\n$baseUrl"
     is RommException.Unauthorized,
     is RommException.Forbidden ->
       labelled(
@@ -50,8 +50,8 @@ internal fun signInErrorMessage(
     is RommException.NotFound,
     is RommException.InvalidResponse ->
       when (method) {
-        SignInMethod.Code -> "No code sign-in · $baseUrl"
-        SignInMethod.Token -> "Not a RomM server · $baseUrl"
+        SignInMethod.Code -> "No code sign-in\n$baseUrl"
+        SignInMethod.Token -> "Not a RomM server\n$baseUrl"
       }
     is RommException.RateLimited -> labelled("Server busy", error.detail)
     is RommException.ServerError -> labelled("Server error ${error.status}", error.detail)

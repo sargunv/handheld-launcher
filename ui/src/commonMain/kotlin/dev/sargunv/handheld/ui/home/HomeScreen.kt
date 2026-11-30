@@ -63,12 +63,11 @@ import dev.sargunv.handheld.ui.places.SyncHintBar
 import dev.sargunv.handheld.ui.places.coverArt
 import dev.sargunv.handheld.ui.places.coverDescription
 import dev.sargunv.handheld.ui.places.coverMark
-import dev.sargunv.handheld.ui.places.gameCount
 import dev.sargunv.handheld.ui.places.gameFacts
 import dev.sargunv.handheld.ui.places.label
-import dev.sargunv.handheld.ui.places.onDeviceCount
 import dev.sargunv.handheld.ui.places.platformName
 import dev.sargunv.handheld.ui.places.rememberStackCovers
+import dev.sargunv.handheld.ui.places.shelfFacts
 
 /**
  * Home: the shelves in the order the player set, Recently played first by default, its first game
@@ -278,9 +277,6 @@ private fun Shelves(
 private fun Modifier.onFocused(action: () -> Unit) = onFocusChanged {
   if (it.isFocused) action()
 }
-
-private fun shelfFacts(games: Int, onDevice: Int) =
-  "${gameCount(games)} · ${onDeviceCount(onDevice)}"
 
 /** Quiet stand-ins for the [shown] shelves before the first sync, so Home never waits blank. */
 @Composable

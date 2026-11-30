@@ -48,10 +48,10 @@ class OpenWithModelTest {
     // The built-in session runs the Game Boy Advance, and so does RetroArch, with its known core.
     assertEquals(
       listOf(
-        AppOption(LaunchChoice.BuiltIn(), "Built-in · mGBA", known = true),
+        AppOption(LaunchChoice.BuiltIn(), "Built-in, mGBA", known = true),
         AppOption(
           LaunchChoice.App("com.retroarch", "mgba_libretro"),
-          "RetroArch · mGBA",
+          "RetroArch, mGBA",
           known = true,
         ),
       ),
@@ -69,9 +69,9 @@ class OpenWithModelTest {
     assertEquals(
       listOf(
         ChainLine("Game: none"),
-        ChainLine("Collection 'Jak and Daxter': PocketGOAL · opens here", wins = true),
-        ChainLine("Platform PS2: Built-in · no core for PS2, skipped"),
-        ChainLine("Platform PS2: NetherSX2 (default) · overridden"),
+        ChainLine("Collection 'Jak and Daxter': PocketGOAL", "Opens here", wins = true),
+        ChainLine("Platform PS2: Built-in", "No core for PS2, skipped"),
+        ChainLine("Platform PS2: NetherSX2 (default)", "Overridden"),
       ),
       lines(rules),
     )
@@ -87,11 +87,11 @@ class OpenWithModelTest {
     val withoutPocketGoal = apps.filter { it.packageName != "dev.sargunv.pocketgoal" }
     assertEquals(
       listOf(
-        ChainLine("Game: PocketGOAL · not installed, skipped"),
+        ChainLine("Game: PocketGOAL", "Not installed, skipped"),
         ChainLine("Collection 'Jak and Daxter': none"),
-        ChainLine("Platform PS2: ARMSX2 · opens here", wins = true),
-        ChainLine("Platform PS2: Built-in · no core for PS2, skipped"),
-        ChainLine("Platform PS2: NetherSX2 (default) · overridden"),
+        ChainLine("Platform PS2: ARMSX2", "Opens here", wins = true),
+        ChainLine("Platform PS2: Built-in", "No core for PS2, skipped"),
+        ChainLine("Platform PS2: NetherSX2 (default)", "Overridden"),
       ),
       lines(rules, withoutPocketGoal),
     )
@@ -104,9 +104,9 @@ class OpenWithModelTest {
       listOf(
         ChainLine("Game: none"),
         ChainLine("Collection 'Jak and Daxter': none"),
-        ChainLine("Platform PS2: com.example.gone · not installed, skipped"),
-        ChainLine("Platform PS2: Built-in · no core for PS2, skipped"),
-        ChainLine("Platform PS2: NetherSX2 (default) · opens here", wins = true),
+        ChainLine("Platform PS2: com.example.gone", "Not installed, skipped"),
+        ChainLine("Platform PS2: Built-in", "No core for PS2, skipped"),
+        ChainLine("Platform PS2: NetherSX2 (default)", "Opens here", wins = true),
       ),
       lines(rules),
     )
@@ -117,7 +117,7 @@ class OpenWithModelTest {
     // A choice of the built-in session, where no core runs the platform, is skipped too.
     val builtIn = LaunchRules(gameOverrides = mapOf(GameKey.Romm(1) to LaunchChoice.BuiltIn()))
     assertEquals(
-      ChainLine("Game: Built-in · no core for PS2, skipped"),
+      ChainLine("Game: Built-in", "No core for PS2, skipped"),
       lines(builtIn).first(),
     )
   }
@@ -129,7 +129,7 @@ class OpenWithModelTest {
       listOf(
         ChainLine("Game: none"),
         ChainLine("Collection: none"),
-        ChainLine("Platform GBA: Built-in · mGBA (default) · opens here", wins = true),
+        ChainLine("Platform GBA: Built-in, mGBA (default)", "Opens here", wins = true),
       ),
       lines(LaunchRules(), subject = gaia, platformName = "GBA"),
     )
@@ -137,15 +137,15 @@ class OpenWithModelTest {
       LaunchRules(gameOverrides = mapOf(GameKey.Romm(2) to LaunchChoice.App("com.retroarch")))
     assertEquals(
       listOf(
-        ChainLine("Game: RetroArch · opens here", wins = true),
+        ChainLine("Game: RetroArch", "Opens here", wins = true),
         ChainLine("Collection: none"),
-        ChainLine("Platform GBA: Built-in · mGBA (default) · overridden"),
+        ChainLine("Platform GBA: Built-in, mGBA (default)", "Overridden"),
       ),
       lines(retroArch, subject = gaia, platformName = "GBA"),
     )
     val builtIn = LaunchRules(gameOverrides = mapOf(GameKey.Romm(2) to LaunchChoice.BuiltIn()))
     assertEquals(
-      ChainLine("Game: Built-in · mGBA · opens here", wins = true),
+      ChainLine("Game: Built-in, mGBA", "Opens here", wins = true),
       lines(builtIn, subject = gaia, platformName = "GBA").first(),
     )
   }

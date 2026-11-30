@@ -218,7 +218,7 @@ private fun RemoveDialog(game: LibraryGame, onDismissRequest: () -> Unit, onRemo
     fact =
       when (game) {
         is Rom -> "Saves stay here and on RomM"
-        is LocalGame -> "$NOT_ON_SERVER · Can't download it again"
+        is LocalGame -> "$NOT_ON_SERVER\nCan't download it again"
       },
   )
 }
@@ -232,7 +232,7 @@ private fun UploadDialog(game: LocalGame, onDismissRequest: () -> Unit, onUpload
     "Upload",
     onConfirm = onUpload,
     onDismissRequest = onDismissRequest,
-    fact = "${game.fileName} · ${formatSize(game.sizeBytes)}",
+    fact = "${game.fileName}, ${formatSize(game.sizeBytes)}",
   )
 }
 
@@ -245,7 +245,7 @@ private fun LeaveDialog(title: String, onStay: () -> Unit, onLeave: () -> Unit) 
     "Leave",
     onConfirm = onLeave,
     onDismissRequest = onStay,
-    fact = "Stops the launch · A running game's save won't sync",
+    fact = "Stops the launch\nA running game's save won't sync",
     cancelLabel = "Stay",
   )
 }

@@ -177,6 +177,6 @@ internal fun SessionException.label(): String =
     is SessionException.StatesNotPersistent -> "Can't save states"
     is SessionException.Serialize -> "Save state failed"
     is SessionException.Unserialize -> "Load state failed"
-    is SessionException.Hardcore -> "Hardcore · No loading states"
+    is SessionException.Hardcore -> "No loading states in hardcore"
     is SessionException.Io -> "File error"
   }

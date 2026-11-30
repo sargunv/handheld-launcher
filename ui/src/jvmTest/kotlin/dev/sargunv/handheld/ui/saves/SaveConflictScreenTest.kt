@@ -74,7 +74,7 @@ class SaveConflictScreenTest {
     onNodeWithTag(SaveCopy.Server.name)
       .assert(expectValue(SemanticsProperties.Role, Role.Button))
       .assertTextEquals("RomM", "Saved 1 hour ago", "512 KiB", "Newer")
-    onNodeWithText("Choose a save · ${conflict.gameName}").assert(isHeading())
+    onNodeWithText("Choose a save").assert(isHeading())
     // The hints say what choosing and Back do.
     onNodeWithTag("hint:Confirm").assertTextEquals("A", "Play")
     onNodeWithTag("hint:Back").assertTextEquals("B", "Cancel")

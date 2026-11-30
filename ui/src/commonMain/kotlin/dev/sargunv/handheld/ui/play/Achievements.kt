@@ -54,7 +54,9 @@ sealed interface GameAchievements {
   /** RetroAchievements doesn't know the game, or has no achievements for it. */
   data object NoSet : GameAchievements
 
-  /** They couldn't be read: [label] says what failed, such as "Achievements unavailable · …". */
+  /**
+   * They couldn't be read: [label] says what failed, such as "Achievements unavailable" over why.
+   */
   data class Failed(val label: String) : GameAchievements
 
   data class Ready(val game: String, val hardcore: Boolean, val items: List<AchievementItem>) :
@@ -77,13 +79,13 @@ internal fun GameAchievements.summary(): String =
 /** The line over the list of achievements: how many are unlocked, or why there's no list. */
 internal fun GameAchievements.note(): String =
   when (this) {
-    GameAchievements.Off -> "Off · Settings → Built-in player"
+    GameAchievements.Off -> "Off\nSettings → Built-in player"
     GameAchievements.Loading -> "Loading"
     GameAchievements.NoSet -> "No achievements"
     is GameAchievements.Failed -> label
     is GameAchievements.Ready -> {
-      val mode = if (hardcore) " · Hardcore" else ""
-      "$unlocked of ${items.size} unlocked$mode"
+      listOfNotNull("$unlocked of ${items.size} unlocked", "Hardcore".takeIf { hardcore })
+        .joinToString("\n")
     }
   }
 
@@ -97,7 +99,7 @@ private val AchievementItem.state: String
     }
 
 private val AchievementItem.facts: String
-  get() = listOf(description, points(points)).filter { it.isNotEmpty() }.joinToString(" · ")
+  get() = listOf(description, points(points)).filter { it.isNotEmpty() }.joinToString("\n")
 
 /**
  * The quick menu's list of the game's achievements, each a row focus steps through, after the line
@@ -128,7 +130,7 @@ internal fun AchievementList(achievements: GameAchievements) {
 @Composable
 internal fun AchievementsSection(achievements: GameAchievements, modifier: Modifier = Modifier) {
   Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-    Text("Achievements", role = TextRole.ShelfTitle)
+    Text("Achievements", role = TextRole.Small, quiet = true)
     AchievementsNote(achievements)
     if (achievements is GameAchievements.Ready) {
       for (item in achievements.items) {
@@ -145,7 +147,7 @@ private fun AchievementsNote(achievements: GameAchievements, modifier: Modifier 
     modifier.padding(bottom = Space.s).testTag("achievements:note").semantics {
       liveRegion = LiveRegionMode.Polite
     },
-    role = TextRole.Facts,
+    role = TextRole.Body,
     color =
       if (achievements is GameAchievements.Failed) Design.colors.fail else Design.colors.quiet,
   )
@@ -177,7 +179,7 @@ class ToastState(internal val duration: Duration = 4.seconds) {
 
 /** The toast for an unlocked achievement. */
 fun unlockedToast(title: String, points: Int): Toast =
-  Toast("Achievement unlocked · $title", points(points))
+  Toast("Achievement unlocked", "$title\n${points(points)}")
 
 /**
  * What shows over the running game: [toasts]' toasts at the top, one at a time, and while

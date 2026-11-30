@@ -123,7 +123,7 @@ class LibraryTest {
     assertFocused("library:platform:1")
     onNodeWithTag("library:platform:3").assertDoesNotExist()
     onNodeWithTag("library:platform:1")
-      .assertContentDescriptionEquals("Game Boy, 3 games, 0 on this device")
+      .assertContentDescriptionEquals("Game Boy, 3 games")
       .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
     press(Key.DirectionRight)
     assertFocused("library:platform:2")
@@ -292,8 +292,7 @@ class LibraryTest {
     press(Key.ButtonR1)
     onNodeWithTag("library:tab:Collections").assertIsSelected()
     assertFocused("library:collection:Regular:1")
-    onNodeWithTag("library:collection:Regular:1")
-      .assertContentDescriptionEquals("Couch, 2 games, 0 on this device")
+    onNodeWithTag("library:collection:Regular:1").assertContentDescriptionEquals("Couch, 2 games")
     press(Key.ButtonA)
     awaitTag("shelf:collection:Regular:1")
     // Couch's games in title order: Bravo, then Contra.
@@ -381,10 +380,10 @@ class LibraryTest {
     File(storage, "ROMs/p1/Zulu.bin").writeText("game")
     openLibrary(storage = storage)
     // The list and its lower screen count the games on the device.
-    awaitText("3 games · 1 on this device")
+    awaitText("3 games, 1 on device")
     assertFocused("library:platform:1")
     onNodeWithTag("library:platform:1")
-      .assertContentDescriptionEquals("Game Boy, 3 games, 1 on this device")
+      .assertContentDescriptionEquals("Game Boy, 3 games, 1 on device")
     press(Key.ButtonA)
     assertFocused("game:1")
     // The covers mark it, and say so to a screen reader.

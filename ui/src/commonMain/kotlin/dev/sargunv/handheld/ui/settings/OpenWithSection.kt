@@ -75,7 +75,8 @@ internal fun LazyListScope.settingsHeading(key: String, title: String) {
       Modifier.padding(horizontal = RowTextInset)
         .padding(top = Space.m, bottom = Space.xs)
         .semantics { heading() },
-      role = TextRole.ShelfTitle,
+      role = TextRole.Small,
+      quiet = true,
     )
   }
 }
@@ -96,6 +97,6 @@ internal fun CloseEmulatorsDialog(onTurnOn: () -> Unit, onDismissRequest: () -> 
     "Turn on",
     onConfirm = onTurnOn,
     onDismissRequest = onDismissRequest,
-    fact = "Uses root · Unsaved progress can be lost",
+    fact = "Uses root\nUnsaved progress can be lost",
   )
 }
