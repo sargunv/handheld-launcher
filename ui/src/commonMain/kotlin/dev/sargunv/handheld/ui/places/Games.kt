@@ -4,9 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.library.GameRecord
 import dev.sargunv.handheld.data.saves.SaveState
+import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Rom
@@ -83,3 +86,17 @@ internal fun recordLine(record: GameRecord, now: Instant): String {
     }
   return listOfNotNull(played, saves).joinToString(" · ")
 }
+
+/** The covers of [collection]'s newest games, for its stack, or null while they load. */
+@Composable
+internal fun rememberStackCovers(data: HandheldData, collection: Collection): List<CoverArt>? {
+  val names by data.platformNames.collectAsStateWithLifecycle()
+  val roms by
+    remember(data, collection.kind, collection.id) {
+        data.library.recentlyAddedInCollection(collection.kind, collection.id, STACK_COVERS)
+      }
+      .collectAsStateWithLifecycle(null)
+  return remember(roms, names) { roms?.map { coverArt(it, platformName(it, names.orEmpty())) } }
+}
+
+private const val STACK_COVERS = 3

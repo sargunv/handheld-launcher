@@ -87,7 +87,6 @@ internal fun ManualScreen(state: AppState, screen: Screen.Manual) {
  * once the player has seen it: as the manual opens, and at each turn too when [noteOnTurn].
  *
  * @param hints the screen's own hints, after the manual's, such as Back.
- * @param mainMenu ends the hints with the main menu's, for a screen where Start opens it.
  * @param noteOnTurn whether each turn shows the note again, which it needn't when a lower screen
  *   says where the page is.
  */
@@ -97,7 +96,6 @@ fun ManualPage(
   reader: ManualReaderState,
   modifier: Modifier = Modifier,
   hints: List<Hint> = emptyList(),
-  mainMenu: Boolean = true,
   noteOnTurn: Boolean = !LocalHasLowerScreen.current,
 ) {
   val scope = rememberCoroutineScope()
@@ -139,7 +137,6 @@ fun ManualPage(
             add(Hint(Action.Confirm, if (reader.zoomed) "Fit page" else "Zoom"))
             if (reader.zoomed) add(Hint(Action.Down, "Scroll", axis = true))
             addAll(hints)
-            if (mainMenu) add(Hint(Action.MainMenu, "Main menu"))
           },
           shown = noted,
           Modifier.align(Alignment.BottomCenter).padding(bottom = Space.l),

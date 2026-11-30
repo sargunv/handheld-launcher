@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -124,10 +125,12 @@ interface CoverShapes {
 val LocalCoverShapes = staticCompositionLocalOf { CoverShapes.None }
 
 /**
- * A game's cover at its art's true shape: [height] high, and as wide as the art is for that height.
- * A cover too wide for the room shrinks to fit it. Until the art loads, a quiet placeholder holds
- * its place, at the shape the art had when it last loaded ([LocalCoverShapes]), or else the
- * platform's box shape; without art, or when it fails to load, the cover is made for the game.
+ * A game's cover, [height] high and as wide as its art for that height. It takes its size before
+ * the art loads and keeps it, so nothing moves when the art comes: the [aspect] it's given, or the
+ * shape the art had when it last loaded ([LocalCoverShapes]), or else the platform's box shape. Art
+ * of another shape fills it. A cover too wide for the room shrinks to fit it. Until the art loads,
+ * a quiet placeholder holds its place; without art, or when it fails to load, the cover is made for
+ * the game.
  *
  * @param description what accessibility services say for it; null when its title is beside it.
  */
@@ -138,6 +141,7 @@ fun Cover(
   modifier: Modifier = Modifier,
   mark: CoverMark? = null,
   description: String? = null,
+  aspect: Float? = null,
 ) {
   val look = PlatformLook.of(art.platform)
   val painter = art.url?.let { rememberAsyncImagePainter(it) }
@@ -154,7 +158,9 @@ fun Cover(
         it.width / it.height
       }
   if (url != null && loadedAspect != null) SideEffect { shapes.record(url, loadedAspect) }
-  val aspect = loadedAspect ?: url?.let { shapes[it] } ?: look.boxAspect
+  // The shape the cover first took, which it keeps; the art's own shape shows from the next time.
+  val reserved = remember(url, look) { reservedAspect(art, shapes) }
+  val aspect = aspect ?: reserved
   Box(
     modifier.coverSize(aspect, height).clip(Shapes.cover).clearAndSetSemantics {
       description?.let { contentDescription = it }
@@ -179,6 +185,61 @@ fun Cover(
     if (mark != null && !(generated && local)) CoverMarkView(mark)
   }
 }
+
+/**
+ * A [Cover] standing on its own, as on a game's page, with its contact shadow on the ground under
+ * it, and its [card] under it, such as the game's catalogue card, as wide as the cover or
+ * [CardWidth] if that's wider, within the room. On a short screen the cover shrinks so the card
+ * still fits under it.
+ */
+@Composable
+fun StandingCover(
+  art: CoverArt,
+  height: Dp,
+  modifier: Modifier = Modifier,
+  mark: CoverMark? = null,
+  card: @Composable () -> Unit = {},
+) {
+  val colors = Design.colors
+  val contact =
+    if (colors.isDark) Color.Black.copy(alpha = 0.55f) else colors.cast.copy(alpha = 0.35f)
+  val shadow =
+    LiftShadow(far = ShadowLayer(18, -10, 10, colors.cast), near = ShadowLayer(2, 0, 1, contact))
+  Layout(
+    content = {
+      Cover(art, height, Modifier.liftShadow(shadow, Shapes.cover), mark)
+      Box { card() }
+    },
+    modifier = modifier,
+  ) { measurables, constraints ->
+    val gap = Space.xl.roundToPx()
+    // The card keeps its room under the cover, which shrinks to leave it: the card is at least
+    // [CardWidth] wide, and no taller wider.
+    val narrowest = CardWidth.roundToPx().coerceAtMost(constraints.maxWidth)
+    val cardHeight = measurables[1].maxIntrinsicHeight(narrowest)
+    val coverRoom =
+      if (constraints.hasBoundedHeight && cardHeight > 0) {
+        (constraints.maxHeight - gap - cardHeight).coerceAtLeast(0)
+      } else {
+        constraints.maxHeight
+      }
+    val cover =
+      measurables[0].measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = coverRoom))
+    val cardWidth = max(cover.width, narrowest).coerceAtMost(constraints.maxWidth)
+    val under = measurables[1].measure(Constraints(maxWidth = cardWidth))
+    val height = cover.height + if (under.height > 0) gap + under.height else 0
+    layout(max(cover.width, under.width), height) {
+      cover.place(0, 0)
+      under.place(0, cover.height + gap)
+    }
+  }
+}
+
+private val CardWidth = 220.dp
+
+/** The shape a cover for [art] takes before its art loads: see [Cover]. */
+internal fun reservedAspect(art: CoverArt, shapes: CoverShapes): Float =
+  art.url?.toString()?.let { shapes[it] } ?: PlatformLook.of(art.platform).boxAspect
 
 /**
  * A [Cover] in a slot of fixed size: [height] high, and as wide as the widest box of any platform
@@ -475,14 +536,13 @@ private fun BoxScope.ArtStrip(top: Boolean = false, content: @Composable () -> U
 const val NotOnServer = "Not on your server"
 
 /**
- * A cover that takes focus, for shelves and grids. Its cover lifts while focused, with its label
- * under it: the [CoverArt.title], and [facts] joined with " · ". The label overflows the tile's
- * width, over its neighbors' empty label space, but stays on the screen.
+ * A cover that takes focus, standing on a [Shelf] or a [ShelfGrid]'s shelf. Focus lifts it off the
+ * shelf, with its label under the shelf's front: the [CoverArt.title], and [facts] joined with " ·
+ * ". The label overflows the tile's width, over its neighbors' empty label space, but stays on the
+ * screen. The tile is as wide as its cover, or centers it in a wider slot.
  *
- * In a grid, the tile takes the cell's width and centers the cover; in a row it's as wide as its
- * cover. Covers line up along their bottoms.
- *
- * @param height the cover's height; the tile adds the room for the label under it.
+ * @param height the cover's height; the tile adds the shelf's front and the room for the label.
+ * @param aspect the cover's shape, when it was laid out at one, as a [CoverGrid] does.
  * @param description what accessibility services say for it, the title by default.
  * @param coverModifier applies to the cover inside the tile, such as a test tag for its state.
  */
@@ -499,14 +559,19 @@ fun CoverTile(
   onConfirm: (() -> Unit)? = null,
   onAction: (Action) -> Boolean = { false },
   coverModifier: Modifier = Modifier,
+  aspect: Float? = null,
 ) {
   val interactions = remember { MutableInteractionSource() }
   val focused by interactions.collectIsFocusedAsState()
-  val stage = LocalStage.current
-  val metrics = Design.metrics
   Layout(
     content = {
-      Cover(art, height, coverModifier.lift(focused, Lift.Object, Shapes.cover), mark)
+      Cover(
+        art,
+        height,
+        coverModifier.lift(focused, Lift.Object, Shapes.cover),
+        mark,
+        aspect = aspect,
+      )
       if (focused) CoverLabel(art.title, facts)
     },
     modifier =
@@ -519,27 +584,42 @@ fun CoverTile(
         stateDescription = stateDescription,
         onAction = onAction,
       ),
-  ) { measurables, constraints ->
+    measurePolicy = standingPolicy(height, LabelWidth, kept = true),
+  )
+}
+
+/**
+ * Lays out an item standing on a shelf: the first child, standing [height] high at the bottom of
+ * that room and centered across, and a label, the second child if any, under the shelf's front, as
+ * wide as the item or [labelWidth] if that's wider. A label [kept] on the screen shifts back onto
+ * it.
+ */
+@Composable
+internal fun standingPolicy(height: Dp, labelWidth: Dp, kept: Boolean): MeasurePolicy {
+  val stage = LocalStage.current
+  val metrics = Design.metrics
+  val ledge = LocalShelfLedge.current
+  return MeasurePolicy { measurables, constraints ->
     val area = height.roundToPx()
-    val cover =
+    val standing =
       measurables[0].measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = area))
-    val width = max(cover.width, constraints.minWidth)
+    val width = max(standing.width, constraints.minWidth)
     val label =
-      measurables.getOrNull(1)?.measure(Constraints(maxWidth = max(LabelWidth.roundToPx(), width)))
-    layout(width, area + metrics.coverLabelHeight.roundToPx()) {
-      val coverX = (width - cover.width) / 2
-      cover.place(coverX, area - cover.height)
+      measurables.getOrNull(1)?.measure(Constraints(maxWidth = max(labelWidth.roundToPx(), width)))
+    layout(width, area + ledge.front.roundToPx() + ledge.room.roundToPx()) {
+      val x = (width - standing.width) / 2
+      standing.place(x, area - standing.height)
       if (label != null) {
         // Shift a label that would run off the screen's end back onto it.
-        var x = coverX
+        var labelX = x
         val root = stage?.root
         val here = coordinates
-        if (root != null && here != null && root.isAttached && here.isAttached) {
-          val left = root.localPositionOf(here, Offset.Zero).x + x
+        if (kept && root != null && here != null && root.isAttached && here.isAttached) {
+          val left = root.localPositionOf(here, Offset.Zero).x + labelX
           val over = left + label.width - (root.size.width - metrics.pageMargin.toPx())
-          if (over > 0) x -= over.roundToInt()
+          if (over > 0) labelX -= over.roundToInt()
         }
-        label.place(x, area + LabelGap.roundToPx())
+        label.place(labelX, area + (ledge.front + LabelGap).roundToPx())
       }
     }
   }
@@ -547,7 +627,7 @@ fun CoverTile(
 
 /** The focused cover's label: its title, and its facts under it. */
 @Composable
-private fun CoverLabel(title: String, facts: String?) {
+internal fun CoverLabel(title: String, facts: String?) {
   Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
     Text(title, role = TextRole.LabelTitle, maxLines = 1)
     if (!facts.isNullOrEmpty()) Text(facts, role = TextRole.LabelFacts, maxLines = 1)
@@ -555,7 +635,6 @@ private fun CoverLabel(title: String, facts: String?) {
 }
 
 private val LabelWidth = 240.dp
-private val LabelGap = 14.dp
 
 /**
  * The image loader for covers. It keeps the covers it fetched in [cacheDir], so they show offline

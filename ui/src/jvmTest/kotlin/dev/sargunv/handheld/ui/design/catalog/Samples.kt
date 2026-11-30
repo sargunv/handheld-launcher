@@ -30,6 +30,7 @@ import dev.sargunv.handheld.ui.design.CoverMark
 import dev.sargunv.handheld.ui.design.CoverTile
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.Fact
+import dev.sargunv.handheld.ui.design.FactCard
 import dev.sargunv.handheld.ui.design.FactList
 import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.ListRow
@@ -40,9 +41,9 @@ import dev.sargunv.handheld.ui.design.PlatformTile
 import dev.sargunv.handheld.ui.design.PlatformTone
 import dev.sargunv.handheld.ui.design.SettingRow
 import dev.sargunv.handheld.ui.design.Shelf
-import dev.sargunv.handheld.ui.design.ShelfRow
 import dev.sargunv.handheld.ui.design.SideMenu
 import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.StandingCover
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.design.ToggleRow
@@ -165,45 +166,40 @@ private val HomeHints = listOf(Hint(Action.Confirm, "Open"), Hint(Action.Menu, "
 private fun HomeSample() {
   val metrics = Design.metrics
   Column(Modifier.fillMaxSize()) {
-    PageHeader("Home", status = "Syncing")
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-      Shelf("Recently played") {
-        ShelfRow {
-          item {
-            CoverTile(
-              "played:${FinalFantasyX.id}",
-              FinalFantasyX.art,
-              metrics.shelfCoverHeight,
-              facts = FinalFantasyX.facts,
-              mark = CoverMark.OnDevice,
-            )
-          }
-          items(RecentlyPlayed.withIndex().toList(), key = { it.value.id }) { (index, game) ->
-            CoverTile(
-              "played:${game.id}",
-              game.art,
-              metrics.shelfCoverHeight,
-              facts = game.facts,
-              mark = Marks.getOrNull(index),
-            )
-          }
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = Space.xl)) {
+      Shelf("Recently played", metrics.shelfCoverHeight) {
+        item {
+          CoverTile(
+            "played:${FinalFantasyX.id}",
+            FinalFantasyX.art,
+            metrics.shelfCoverHeight,
+            facts = FinalFantasyX.facts,
+            mark = CoverMark.OnDevice,
+          )
+        }
+        items(RecentlyPlayed.withIndex().toList(), key = { it.value.id }) { (index, game) ->
+          CoverTile(
+            "played:${game.id}",
+            game.art,
+            metrics.shelfCoverHeight,
+            facts = game.facts,
+            mark = Marks.getOrNull(index),
+          )
         }
       }
-      Shelf("Platforms") {
-        ShelfRow {
-          items(Platforms, key = { it.slug }) { platform ->
-            PlatformTile(
-              "platform:${platform.slug}",
-              platform.name,
-              PlatformSlug(platform.slug),
-              facts = "${platform.games} games · ${platform.onDevice} on this device",
-              art = platformArt(platform.slug),
-            )
-          }
+      Shelf("Platforms", metrics.platformTileHeight, labels = false) {
+        items(Platforms, key = { it.slug }) { platform ->
+          PlatformTile(
+            "platform:${platform.slug}",
+            platform.name,
+            PlatformSlug(platform.slug),
+            facts = "${platform.games} games · ${platform.onDevice} on this device",
+            art = platformArt(platform.slug),
+          )
         }
       }
     }
-    HintBar(HomeHints)
+    HintBar(HomeHints, status = "Syncing")
   }
 }
 
@@ -233,16 +229,22 @@ private fun GridSample() {
   val metrics = Design.metrics
   Column(Modifier.fillMaxSize()) {
     NeighborHeader(PS2, NGC, "Game Boy Advance", status = "73 games · 18 on this device")
-    CoverGrid(Modifier.weight(1f)) {
-      items(GridGames, key = { it.first.id }) { (game, mark) ->
-        CoverTile(
-          "grid:${game.id}",
-          game.art,
-          metrics.gridCoverHeight,
-          facts = game.facts,
-          mark = mark,
-        )
-      }
+    CoverGrid(
+      GridGames,
+      key = { "grid:${it.first.id}" },
+      art = { it.first.art },
+      height = metrics.shelfCoverHeight,
+      modifier = Modifier.weight(1f),
+      fill = true,
+    ) { (game, mark), aspect ->
+      CoverTile(
+        "grid:${game.id}",
+        game.art,
+        metrics.shelfCoverHeight,
+        facts = game.facts,
+        mark = mark,
+        aspect = aspect,
+      )
     }
     HintBar(
       listOf(Hint(Action.Confirm, "Play"), Hint(Action.Menu, "Menu"), Hint(Action.Back, "Back")),
@@ -267,7 +269,16 @@ private fun GameSample() {
         .padding(start = metrics.pageMargin, end = metrics.pageMargin, top = Space.xxl),
       horizontalArrangement = Arrangement.spacedBy(Space.xxl),
     ) {
-      Cover(game.art, metrics.pageCoverHeight, mark = CoverMark.OnDevice)
+      StandingCover(game.art, metrics.pageCoverHeight, mark = CoverMark.OnDevice) {
+        FactCard(
+          listOf(
+            Fact("Released", "11 Nov 2003"),
+            Fact("Genre", "Adventure"),
+            Fact("Publisher", "Ubisoft"),
+            Fact("Region", "USA"),
+          ),
+        )
+      }
       Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         Text(game.title, role = TextRole.GameTitle)
         Spacer(Modifier.height(Space.m))

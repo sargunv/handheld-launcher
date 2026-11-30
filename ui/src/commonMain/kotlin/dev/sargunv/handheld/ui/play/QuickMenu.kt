@@ -447,7 +447,6 @@ private fun BoxScope.QuickMenuContent(state: QuickMenuState, manual: GameManual?
         manual.reader,
         Modifier.testTag("quick:manual-page"),
         hints = listOf(Hint(Action.Back, "Back")),
-        mainMenu = false,
         noteOnTurn = true,
       )
     }
@@ -478,7 +477,6 @@ private fun BoxScope.QuickMenuContent(state: QuickMenuState, manual: GameManual?
       else -> listOf(Hint(Action.Confirm, "Choose"), Hint(Action.Back, "Resume"))
     },
     Modifier.align(Alignment.BottomCenter),
-    mainMenu = false,
   )
 }
 

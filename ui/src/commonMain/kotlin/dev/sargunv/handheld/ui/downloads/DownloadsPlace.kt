@@ -35,7 +35,6 @@ import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.Dialog
 import dev.sargunv.handheld.ui.design.EmptyState
 import dev.sargunv.handheld.ui.design.GameRow
-import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
@@ -50,6 +49,7 @@ import dev.sargunv.handheld.ui.library.progress
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.Focused
 import dev.sargunv.handheld.ui.places.GameDescription
+import dev.sargunv.handheld.ui.places.SyncHintBar
 import dev.sargunv.handheld.ui.places.describes
 import dev.sargunv.handheld.ui.places.rememberGameDescription
 import kotlin.time.Duration.Companion.seconds
@@ -112,7 +112,8 @@ internal fun DownloadsPlace(state: AppState, onOpen: (Download) -> Unit) {
           }
         }
       }
-      HintBar(
+      SyncHintBar(
+        state,
         buildList {
           if (focused != null) add(Hint(Action.Confirm, "Open"))
           if (focusedHasMenu) add(Hint(Action.Menu, "Menu"))

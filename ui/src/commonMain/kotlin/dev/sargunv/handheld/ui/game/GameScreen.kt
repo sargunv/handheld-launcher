@@ -46,7 +46,6 @@ import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.design.Button
 import dev.sargunv.handheld.ui.design.ButtonKind
-import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverArt
 import dev.sargunv.handheld.ui.design.CoverMark
 import dev.sargunv.handheld.ui.design.Design
@@ -54,6 +53,7 @@ import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.PlatformTone
 import dev.sargunv.handheld.ui.design.ProgressBar
 import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.StandingCover
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.downloads.downloadFailedLabel
@@ -225,7 +225,6 @@ internal fun GameScreen(state: AppState, screen: Screen.Game) {
             if (!gameBusy) add(Hint(Action.Search, "Search"))
             add(Hint(Action.Back, "Back"))
           },
-          mainMenu = !gameBusy,
         )
       }
       GameDialogs(state, screen, current, status, uploading, actions)
@@ -237,8 +236,9 @@ internal fun GameScreen(state: AppState, screen: Screen.Game) {
 }
 
 /**
- * The page itself: the cover, then the title, the facts, the primary action with the record line,
- * what the last thing done here came to, and the sections, which scroll with [sections].
+ * The page itself: the cover standing on the ground with its catalogue card under it, and beside it
+ * the title, the facts, the primary action with the record line, what the last thing done here came
+ * to, and the sections, which scroll with [sections] under the hints' plate.
  */
 @Composable
 private fun GamePage(
@@ -260,10 +260,10 @@ private fun GamePage(
     val coverRoom = maxWidth * 0.34f
     Row(
       Modifier.fillMaxSize()
-        .padding(start = metrics.pageMargin, end = metrics.pageMargin, top = metrics.pageTop * 2),
-      horizontalArrangement = Arrangement.spacedBy(Space.xxl),
+        .padding(start = metrics.pageMargin, end = metrics.pageMargin, top = Space.xl + Space.s),
+      horizontalArrangement = Arrangement.spacedBy(Space.xxl + Space.l),
     ) {
-      Cover(
+      StandingCover(
         CoverArt(
           screen.title,
           game?.platformSlug,
@@ -273,7 +273,9 @@ private fun GamePage(
         height = metrics.pageCoverHeight,
         modifier = Modifier.widthIn(max = coverRoom),
         mark = coverMark(game, status),
-      )
+      ) {
+        if (game != null) CatalogueCard(game)
+      }
       Column(Modifier.weight(1f).fillMaxHeight()) {
         Text(
           screen.title,
@@ -312,8 +314,7 @@ private fun GamePage(
         if (game != null) {
           Spacer(Modifier.height(Space.xl))
           Column(
-            // The sections keep to a width that reads well.
-            Modifier.widthIn(max = metrics.formWidth).weight(1f).verticalScroll(sections),
+            Modifier.weight(1f).verticalScroll(sections),
             verticalArrangement = Arrangement.spacedBy(Space.xxl),
           ) {
             GameSections(state, game)
@@ -389,17 +390,19 @@ private fun coverMark(game: LibraryGame?, status: RomStatus?): CoverMark? =
   }
 
 /**
- * The game's facts on one line: its platform, release year, genres and maker. A local game has its
- * platform, and that it isn't on the server.
+ * The game's facts on one line: its platform, release year and maker; its catalogue card under the
+ * cover has the rest. A local game has its platform, and that it isn't on the server.
  */
 internal fun gameFacts(game: LibraryGame, platformName: String): String {
   val facts =
     when (game) {
       // An ISO instant starts with its year.
       is Rom ->
-        listOfNotNull(platformName, game.releaseDate?.toString()?.take(4)) +
-          game.genres.take(2) +
-          listOfNotNull(game.makers.firstOrNull())
+        listOfNotNull(
+          platformName,
+          game.releaseDate?.toString()?.take(4),
+          game.makers.firstOrNull(),
+        )
       is LocalGame -> listOf(platformName, NOT_ON_SERVER)
     }
   return facts.joinToString(" · ")

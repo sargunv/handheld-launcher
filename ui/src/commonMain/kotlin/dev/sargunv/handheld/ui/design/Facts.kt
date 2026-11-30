@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 
 /**
@@ -53,6 +56,52 @@ fun FactList(facts: List<Fact>, modifier: Modifier = Modifier) {
           role = TextRole.Body,
           maxLines = 2,
         )
+      }
+    }
+  }
+}
+
+/**
+ * [facts] as a catalogue card, such as a game's under its cover: each fact's name, small and quiet,
+ * in a column of names, beside its value. No rules: the card is one object, its lines close.
+ */
+@Composable
+fun FactCard(facts: List<Fact>, modifier: Modifier = Modifier) {
+  Layout(
+    content = {
+      for (fact in facts) {
+        Text(fact.name, role = TextRole.Detail, maxLines = 1)
+        Text(fact.value, role = TextRole.Value, color = Design.colors.ink, maxLines = 2)
+      }
+    },
+    modifier = modifier,
+  ) { measurables, constraints ->
+    val gap = Space.l.roundToPx()
+    val lineGap = Space.s.roundToPx()
+    val names = measurables.filterIndexed { i, _ -> i % 2 == 0 }.map { it.measure(Constraints()) }
+    val nameWidth = names.maxOfOrNull { it.width } ?: 0
+    val valueWidth = (constraints.maxWidth - nameWidth - gap).coerceAtLeast(0)
+    val values =
+      measurables
+        .filterIndexed { i, _ -> i % 2 == 1 }
+        .map {
+          it.measure(Constraints(maxWidth = valueWidth))
+        }
+    var y = 0
+    val rows =
+      names.indices.map { i ->
+        val top = y
+        val height = maxOf(names[i].height, values[i].height)
+        y += height + lineGap
+        top
+      }
+    val used = nameWidth + gap + (values.maxOfOrNull { it.width } ?: 0)
+    layout(used.coerceAtMost(constraints.maxWidth), (y - lineGap).coerceAtLeast(0)) {
+      names.indices.forEach { i ->
+        // The name sits on the value's first line.
+        val baseline = values[i][FirstBaseline] - names[i][FirstBaseline]
+        names[i].place(0, rows[i] + baseline.coerceAtLeast(0))
+        values[i].place(nameWidth + gap, rows[i])
       }
     }
   }
