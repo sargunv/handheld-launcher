@@ -195,7 +195,7 @@ class LocalGameTest {
     // The lower screen says so too.
     press(Key.DirectionRight)
     assertFocused(homebrewTag)
-    onNodeWithTag("game:not-on-server").assertExists()
+    onNodeWithTag("game:not-on-server", useUnmergedTree = true).assertExists()
   }
 
   @Test
@@ -221,7 +221,8 @@ class LocalGameTest {
   fun aLocalGamePlaysWithoutARomIdAndItsSavesStayOnTheDevice() = runComposeUiTest {
     val launcher = FakeLauncher()
     openHomebrew(launcher)
-    onNodeWithTag("game:not-on-server").assertTextEquals("Not on your server")
+    onNodeWithTag("game:not-on-server", useUnmergedTree = true)
+      .assertTextEquals("Not on your server")
     onNodeWithTag("game:saves-local").assert(hasText("On this device only"))
 
     press(Key.ButtonA)

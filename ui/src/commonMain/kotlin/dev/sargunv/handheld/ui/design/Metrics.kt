@@ -72,8 +72,11 @@ class DesignMetrics internal constructor(val width: Dp, val height: Dp) {
   /** A cover on the lower screen, which describes the focused game. */
   val lowerCoverHeight: Dp = 220.dp
 
-  /** A cover in a [CoverMosaic], such as a collection's on the lower screen. */
-  val mosaicCoverHeight: Dp = 88.dp
+  /** A cover on a [CoverShelf], such as a platform's games played lately on the lower screen. */
+  val lowerShelfCoverHeight: Dp = 92.dp
+
+  /** A [PlatformBand], its hardware large along the top of the lower screen. */
+  val platformBandHeight: Dp = 196.dp
 
   /** A QR code to open on a phone, such as the sign-in's. */
   val qrCodeSize: Dp = 184.dp * coverScale

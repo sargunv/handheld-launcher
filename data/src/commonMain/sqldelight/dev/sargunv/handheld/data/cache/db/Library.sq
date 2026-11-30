@@ -127,6 +127,21 @@ JOIN rom ON rom.id = last_played.rom_id
 ORDER BY last_played.last_played DESC, rom.id
 LIMIT :limit;
 
+recentlyPlayedOnPlatform:
+SELECT rom.* FROM last_played
+JOIN rom ON rom.id = last_played.rom_id
+WHERE rom.platform_id = ?
+ORDER BY last_played.last_played DESC, rom.id
+LIMIT :limit;
+
+recentlyPlayedInCollection:
+SELECT rom.* FROM last_played
+JOIN rom ON rom.id = last_played.rom_id
+JOIN collection_rom ON collection_rom.rom_id = rom.id
+WHERE collection_rom.collection_kind = ? AND collection_rom.collection_id = ?
+ORDER BY last_played.last_played DESC, rom.id
+LIMIT :limit;
+
 recentlyAddedOnPlatform:
 SELECT * FROM rom WHERE platform_id = ? ORDER BY created_at DESC, id DESC LIMIT :limit;
 

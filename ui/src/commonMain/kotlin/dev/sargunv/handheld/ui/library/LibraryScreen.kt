@@ -30,6 +30,7 @@ import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.domain.Rom
+import dev.sargunv.handheld.ui.game.AppCatalog
 import dev.sargunv.handheld.ui.navigation.Navigator
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.Description
@@ -118,8 +119,12 @@ internal class GridGames(
  * [StateFlow] of the focused item's description once focus has rested on it for [FocusRest].
  */
 @Stable
-class LibraryModel internal constructor(private val data: HandheldData, scope: CoroutineScope) :
-  ViewModel(scope) {
+class LibraryModel
+internal constructor(
+  private val data: HandheldData,
+  private val apps: AppCatalog,
+  scope: CoroutineScope,
+) : ViewModel(scope) {
   private var shownTab by mutableStateOf(data.settings.settings.value.library.tab)
 
   /** The tab that shows, which stays between launches. */
@@ -302,7 +307,7 @@ class LibraryModel internal constructor(private val data: HandheldData, scope: C
     focused
   }
     .rested(keyOf = { it?.key })
-    .flatMapLatest { data.descriptionOf(it) }
+    .flatMapLatest { data.descriptionOf(it, apps) }
     .stateIn(viewModelScope, SharingStarted.Eagerly, Description.None)
 
   init {
@@ -336,7 +341,7 @@ class LibraryModel internal constructor(private val data: HandheldData, scope: C
   companion object {
     /** Makes the [state]'s Library holder. */
     internal fun factory(state: AppState) = viewModelFactory {
-      initializer { LibraryModel(state.data, state.holderScope()) }
+      initializer { LibraryModel(state.data, state.platform.apps, state.holderScope()) }
     }
   }
 

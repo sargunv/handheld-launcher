@@ -195,7 +195,7 @@ private fun points(points: Int) = if (points == 1) "1 point" else "$points point
  * The game's achievements from RomM, or null when there are none to show or RomM is out of reach.
  * It only reads.
  */
-private suspend fun loadAchievements(state: AppState, romId: Long): RommAchievements? =
+internal suspend fun loadAchievements(state: AppState, romId: Long): RommAchievements? =
   try {
     state.data.romm.account?.client?.achievements(romId)
   } catch (e: RommException) {

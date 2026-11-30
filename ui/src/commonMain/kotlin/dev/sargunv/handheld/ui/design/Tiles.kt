@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -139,6 +141,51 @@ fun PlatformTile(
       Text(name, role = TextRole.Item, maxLines = 2)
     }
     if (facts != null) Text(facts, role = TextRole.Small, quiet = true, maxLines = 1)
+  }
+}
+
+/**
+ * A platform's hardware drawn large, as the subject of its lower screen: the picture at [art], its
+ * URL, on a band of the hardware's tone like its tile's, running edge to edge along the top of the
+ * [LowerPage]. Without a picture, its [name] is set large in its place. Accessibility services skip
+ * it, since the name is said under it.
+ */
+@Composable
+fun PlatformBand(name: String, platform: PlatformSlug, art: Any?, modifier: Modifier = Modifier) {
+  val colors = Design.colors
+  val ground = colors.tile(PlatformLook.of(platform).tone)
+  val context = LocalPlatformContext.current
+  val painter = art?.let {
+    rememberAsyncImagePainter(
+      remember(it, context) {
+        ImageRequest.Builder(context).data(it).transformations(TrimMargin).build()
+      },
+    )
+  }
+  val state = painter?.state?.collectAsState()?.value
+  val still = remember { mutableFloatStateOf(0f) }
+  Box(
+    modifier
+      .bleed(top = true)
+      .fillMaxWidth()
+      .height(Design.metrics.platformBandHeight)
+      .clearAndSetSemantics {}
+      .background(ground)
+      .background(Glow(colors.glow(ground)))
+      .padding(horizontal = Design.metrics.pageMargin, vertical = Space.xl),
+    contentAlignment = Alignment.Center,
+  ) {
+    when {
+      painter == null || state is AsyncImagePainter.State.Error ->
+        Text(
+          PlatformLook.of(platform).shortName ?: name,
+          role = TextRole.Display,
+          color = lerp(ground, colors.ink, 0.72f),
+          maxLines = 2,
+        )
+      state is AsyncImagePainter.State.Success ->
+        Hardware(state.painter, still, Modifier.fillMaxSize())
+    }
   }
 }
 

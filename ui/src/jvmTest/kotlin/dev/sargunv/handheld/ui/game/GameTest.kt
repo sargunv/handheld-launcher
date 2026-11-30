@@ -139,6 +139,16 @@ class GameTest {
   }
 
   @Test
+  fun playOnTheLowerScreenPlaysTheGameOnItsPage() = runComposeUiTest {
+    val launcher = FakeLauncher()
+    openGame(launcher)
+    awaitTag("touch:play")
+    onNodeWithTag("touch:play").performSemanticsAction(SemanticsActions.OnClick)
+    awaitText("Played")
+    assertEquals(listOf(gameFile.path), launcher.played)
+  }
+
+  @Test
   fun confirmOnAGameOnTheDeviceOpensItsPageWithoutPlaying() = runComposeUiTest {
     val launcher = FakeLauncher()
     launchHome(launcher)

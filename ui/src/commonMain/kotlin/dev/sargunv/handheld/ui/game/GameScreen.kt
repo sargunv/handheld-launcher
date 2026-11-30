@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -179,6 +180,17 @@ internal fun GameScreen(state: AppState, screen: Screen.Game) {
       !playing &&
       !actions.checkingUploads &&
       upload?.isRunning != true
+  // Play on the lower screen plays the game here, as the primary action would.
+  val playable by
+    rememberUpdatedState(
+      (primary as? PrimaryAction.Play)?.let { play -> current?.let { it to play.path } },
+    )
+  LaunchedEffect(state, screen.key, actions) {
+    state.plays.collect { key ->
+      val (game, path) = playable ?: return@collect
+      if (key == screen.key && actions.saveConflict == null) actions.play(game, path)
+    }
+  }
   PlatformTone(current?.platformSlug)
   val sections = rememberScrollState()
   val step = with(LocalDensity.current) { (Space.xxl * 2).toPx() }

@@ -152,6 +152,22 @@ private constructor(
   fun lastPlayed(romId: Long): Flow<Instant?> =
     queries.lastPlayedOf(romId).asFlow().map { query -> transaction { query.awaitAsOneOrNull() } }
 
+  /**
+   * The ROMs on a platform the user played most recently, as the server last said, latest first.
+   */
+  fun recentlyPlayedOnPlatform(platformId: Long, limit: Int): Flow<List<Rom>> =
+    queries.recentlyPlayedOnPlatform(platformId, limit.toLong()).asFlow().map { query ->
+      transaction { romsWithFiles(query) }
+    }
+
+  /**
+   * The ROMs in a collection the user played most recently, as the server last said, latest first.
+   */
+  fun recentlyPlayedInCollection(kind: CollectionKind, id: Long, limit: Int): Flow<List<Rom>> =
+    queries.recentlyPlayedInCollection(kind, id, limit.toLong()).asFlow().map { query ->
+      transaction { romsWithFiles(query) }
+    }
+
   /** The ROMs added to the server most recently, newest first. */
   fun recentlyAdded(limit: Int): Flow<List<Rom>> =
     queries.recentlyAdded(limit.toLong()).asFlow().map { query ->

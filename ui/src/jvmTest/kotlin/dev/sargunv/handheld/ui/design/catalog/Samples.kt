@@ -1,7 +1,6 @@
 package dev.sargunv.handheld.ui.design.catalog
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,22 +22,25 @@ import dev.sargunv.handheld.domain.platform.PlatformSlug
 import dev.sargunv.handheld.ui.design.Button
 import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.ConfirmDialog
-import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.CoverArt
 import dev.sargunv.handheld.ui.design.CoverGrid
 import dev.sargunv.handheld.ui.design.CoverMark
+import dev.sargunv.handheld.ui.design.CoverShelf
 import dev.sargunv.handheld.ui.design.CoverTile
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.Fact
 import dev.sargunv.handheld.ui.design.FactCard
 import dev.sargunv.handheld.ui.design.FactList
+import dev.sargunv.handheld.ui.design.Field
 import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PageHeader
+import dev.sargunv.handheld.ui.design.PlatformBand
 import dev.sargunv.handheld.ui.design.PlatformTile
 import dev.sargunv.handheld.ui.design.PlatformTone
+import dev.sargunv.handheld.ui.design.ScreenSlot
 import dev.sargunv.handheld.ui.design.SettingRow
 import dev.sargunv.handheld.ui.design.Shelf
 import dev.sargunv.handheld.ui.design.SideMenu
@@ -88,6 +90,7 @@ internal val Samples: List<Sample>
         }
       },
       Sample("lower", null) { LowerSample() },
+      Sample("lower-platform", null) { PlatformLowerSample() },
       Sample("settings-lower", null) { SettingsLowerSample() },
     ) + PlaySamples
 
@@ -353,31 +356,52 @@ private fun SettingsSample() {
 @Composable
 private fun LowerSample() {
   val game = FinalFantasyX
-  Box(Modifier.fillMaxSize()) {
-    LowerPage {
-      Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
-        Cover(game.art, 160.dp, mark = CoverMark.OnDevice)
-        Column(
-          Modifier.weight(1f),
-          verticalArrangement = Arrangement.spacedBy(Space.s),
-        ) {
-          Text(game.title, role = TextRole.Title)
-          Text(game.facts, role = TextRole.Body, quiet = true)
-        }
-      }
-      Text(
-        "Tidus, a star athlete of the city of Zanarkand, is swept a thousand years into the " +
-          "future by Sin, and joins a summoner on her pilgrimage to defeat it.",
-        role = TextRole.Body,
-        maxLines = 3,
-      )
-      Text("Played 2 days ago\nSaves synced", role = TextRole.Body, quiet = true)
-      Spacer(Modifier.weight(1f))
-      Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-        TouchButton("Play", {}, Modifier.weight(1f), primary = true)
-        TouchButton("Game page", {}, Modifier.weight(1f))
+  LowerPage(
+    shortcuts = {
+      TouchButton("Play", {}, primary = true)
+      TouchButton("Game page", {})
+    },
+  ) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
+      ScreenSlot(null, game.art, Modifier.weight(0.62f))
+      Column(Modifier.weight(0.38f), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+        Field("2 days ago", name = "Last played")
+        Field("Synced", name = "Saves")
+        Field("1.2 GB", name = "On this device")
+        Field(game.genre, name = "Genre")
       }
     }
+    Text(game.title, role = TextRole.Title, maxLines = 1)
+    Text(
+      "Tidus, a star athlete of the city of Zanarkand, is swept a thousand years into the " +
+        "future by Sin, and joins a summoner on her pilgrimage to defeat it.",
+      role = TextRole.Body,
+      maxLines = 4,
+    )
+  }
+}
+
+@Composable
+private fun PlatformLowerSample() {
+  PlatformTone(PlatformSlug("ngc"))
+  LowerPage(
+    shortcuts = {
+      TouchButton("Open", {}, primary = true)
+      TouchButton("Open with", {})
+    },
+  ) {
+    PlatformBand(NGC, PlatformSlug("ngc"), platformArt("ngc"))
+    Text(NGC, role = TextRole.Display, maxLines = 1)
+    Column {
+      Text("73 games, 18 on device", role = TextRole.Body, quiet = true)
+      Text("Opens in Dolphin", role = TextRole.Body, quiet = true)
+    }
+    Spacer(Modifier.weight(1f))
+    CoverShelf(
+      listOf(FZeroGx, BeyondGoodAndEvil).map { it.art },
+      92.dp,
+      name = "Recently played",
+    )
   }
 }
 

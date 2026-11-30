@@ -2,7 +2,6 @@ package dev.sargunv.handheld.ui.manual
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +24,7 @@ import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.design.Cover
 import dev.sargunv.handheld.ui.design.Design
+import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.PageNote
 import dev.sargunv.handheld.ui.design.PageTrack
 import dev.sargunv.handheld.ui.design.Space
@@ -152,60 +152,68 @@ private val NoteFor = 3.seconds
 
 /**
  * The lower screen while a manual is open, for reading by touch beside the page above: the game's
- * cover and the page it's at, the booklet's pages along a track to turn to any of them, and buttons
- * to turn and zoom, each showing the controller's button that does the same.
+ * cover and the page it's at, the booklet's pages along a track to turn to any of them, and on the
+ * plate, shortcuts to turn and zoom, each showing the controller's button that does the same.
  */
 @Composable
-internal fun ColumnScope.ManualSecondary(state: AppState, screen: Screen.Manual) {
+internal fun ManualSecondary(state: AppState, screen: Screen.Manual) {
   val rom = rememberRom(state, screen.romId)
   val names = rememberPlatformNames(state)
   val reader = state.manualReader(screen.romId)
-  Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-    if (rom != null) {
-      Cover(coverArt(rom, platformName(rom, names), large = true), Design.metrics.lowerCoverHeight)
-    }
-  }
-  Row(
-    Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(Space.m),
-    verticalAlignment = Alignment.CenterVertically,
+  LowerPage(
+    shortcuts =
+      if (reader.isOpen) {
+        {
+          TouchButton(
+            "Previous",
+            { reader.previous() },
+            hint = Action.PreviousShelf,
+            tag = "manual:previous",
+          )
+          TouchButton(
+            if (reader.zoomed) "Fit page" else "Zoom",
+            { reader.toggleZoom() },
+            hint = Action.Confirm,
+          )
+          TouchButton(
+            "Next",
+            { reader.next() },
+            hint = Action.NextShelf,
+            tag = "manual:next",
+          )
+        }
+      } else {
+        null
+      },
   ) {
-    Text(
-      screen.title,
-      Modifier.weight(1f).semantics { heading() },
-      role = TextRole.Item,
-      maxLines = 1,
-    )
-    Text(
-      reader.position?.let { "Page $it" } ?: "Manual",
-      Modifier.testTag("manual:position"),
-      role = TextRole.Body,
-      quiet = true,
-    )
-  }
-  if (reader.isOpen) {
-    PageTrack(reader.page, reader.pageCount, reader::turnTo, tag = "manual:track")
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-      TouchButton(
-        "Previous",
-        { reader.previous() },
-        Modifier.weight(1f),
-        hint = Action.PreviousShelf,
-        tag = "manual:previous",
+    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+      if (rom != null) {
+        Cover(
+          coverArt(rom, platformName(rom, names), large = true),
+          Design.metrics.lowerCoverHeight,
+        )
+      }
+    }
+    Row(
+      Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(Space.m),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text(
+        screen.title,
+        Modifier.weight(1f).semantics { heading() },
+        role = TextRole.Item,
+        maxLines = 1,
       )
-      TouchButton(
-        if (reader.zoomed) "Fit page" else "Zoom",
-        { reader.toggleZoom() },
-        Modifier.weight(1f),
-        hint = Action.Confirm,
+      Text(
+        reader.position?.let { "Page $it" } ?: "Manual",
+        Modifier.testTag("manual:position"),
+        role = TextRole.Body,
+        quiet = true,
       )
-      TouchButton(
-        "Next",
-        { reader.next() },
-        Modifier.weight(1f),
-        hint = Action.NextShelf,
-        tag = "manual:next",
-      )
+    }
+    if (reader.isOpen) {
+      PageTrack(reader.page, reader.pageCount, reader::turnTo, tag = "manual:track")
     }
   }
 }

@@ -117,22 +117,24 @@ fun MainSecondary(state: AppState) {
 
 @Composable
 private fun LowerScreen(state: AppState, screen: Screen) {
-  LowerPage(Modifier.testTag(LOWER_SCREEN)) {
+  // Each draws its own page, with the shortcuts it has on the page's plate.
+  Box(Modifier.fillMaxSize().testTag(LOWER_SCREEN)) {
     when (screen) {
       is Screen.Game -> GameSecondary(state, screen)
-      is Screen.OpenWith -> OpenWithSecondary(state, screen)
-      is Screen.Details -> DetailsSecondary(state, screen)
+      is Screen.OpenWith -> LowerPage { OpenWithSecondary(state, screen) }
+      is Screen.Details -> LowerPage { DetailsSecondary(state, screen) }
       is Screen.Manual -> ManualSecondary(state, screen)
-      // The game's screenshots, as on its page.
-      is Screen.SaveHistory -> GameSecondary(state, Screen.Game(screen.romId, screen.title))
-      Screen.About -> AboutSecondary(state)
-      is Screen.Licence -> AboutSecondary(state, screen.componentId)
+      // The game's screenshots and history, as on its page, which plays it.
+      is Screen.SaveHistory ->
+        GameSecondary(state, Screen.Game(screen.romId, screen.title), playable = false)
+      Screen.About -> LowerPage { AboutSecondary(state) }
+      is Screen.Licence -> LowerPage { AboutSecondary(state, screen.componentId) }
       Screen.Search -> FocusedGameDescription(state)
       Screen.Places ->
         when (state.place) {
           Place.Downloads -> DownloadsSecondary(state)
           Place.Library -> LibrarySecondary(state)
-          Place.Settings -> SettingsSecondary(state)
+          Place.Settings -> LowerPage { SettingsSecondary(state) }
           Place.Home -> HomeSecondary(state)
         }
     }
@@ -145,8 +147,8 @@ internal const val LOWER_SCREEN = "lower"
 /** The description of the game [AppState.focused] names, on a screen without a holder yet. */
 @Composable
 private fun FocusedGameDescription(state: AppState) {
-  val game = (state.focused as? Focused.OnGame)?.game ?: return
-  Description(state, rememberGameDescription(state, game))
+  val game = (state.focused as? Focused.OnGame)?.game
+  if (game == null) LowerPage {} else Description(state, rememberGameDescription(state, game))
 }
 
 /**
