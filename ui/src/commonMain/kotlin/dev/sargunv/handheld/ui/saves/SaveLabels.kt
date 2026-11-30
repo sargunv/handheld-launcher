@@ -28,12 +28,12 @@ internal fun playedLines(record: GameRecord, now: Instant): List<String> =
 /**
  * Where a game's latest save stands, from its [record] alone, in a word or two as a save's status
  * line starts, such as "Synced" or "Newer save on RomM". It's what the device knows without asking
- * RomM, so it's as of the last sync.
+ * RomM, so it's as of the last sync, and a game never played here may have saves on RomM.
  */
 internal fun latestSaveState(record: GameRecord): String {
   if (!record.savesSync) return ON_THIS_DEVICE_ONLY
   return when (val latest = record.saves.firstOrNull()?.state) {
-    null -> NO_SAVE_YET
+    null -> NO_SAVE_HERE
     SaveState.Synced -> "Synced"
     SaveState.ServerNewer -> "Newer save on RomM"
     SaveState.Conflict -> "Conflict"
@@ -54,8 +54,9 @@ internal data class SaveLine(val state: String, val detail: String? = null, val 
 
 /**
  * Where a game's saves stand, one line per app it has saves of, as of [now]: from [statuses], the
- * game's saves on this device, and [history], its saves on RomM, or null while they load or when
- * RomM is out of reach. None while there's nothing to go on yet.
+ * game's saves on this device, and [history], its saves on RomM, or null while they load or while
+ * signed out. None while there's nothing to go on yet. It says the game has no save only when RomM
+ * has said so.
  */
 internal fun saveStatusLines(
   statuses: List<SaveStatus>,
@@ -66,7 +67,13 @@ internal fun saveStatusLines(
   val apps =
     (statuses.map { saveApp(it.emulator) } + current.map { it.app } + history?.apps.orEmpty())
       .distinct()
-  if (apps.isEmpty()) return if (history == null) emptyList() else listOf(SaveLine(NO_SAVE_YET))
+  if (apps.isEmpty()) {
+    return when {
+      history == null -> emptyList()
+      history.rommError != null -> listOf(SaveLine(NO_SAVE_HERE, "RomM out of reach"))
+      else -> listOf(SaveLine(NO_SAVE_YET))
+    }
+  }
   return apps.map { app ->
     val status = statuses.find { saveApp(it.emulator) == app }
     val onRomm = current.find { it.app == app }
@@ -109,8 +116,11 @@ internal fun saveStatusLines(
 /** Where [version] came from, such as "From Thor". */
 private fun from(version: EarlierSave) = "From ${deviceName(version.from).decapitalized()}"
 
-/** What a game's saves say before it has any. */
+/** What a game's saves say before it has any, as RomM says. */
 internal const val NO_SAVE_YET = "No save yet"
+
+/** What a game's saves say when this device has none, and RomM hasn't said. */
+internal const val NO_SAVE_HERE = "No save on this device"
 
 /** What a local game's saves say: they don't sync. */
 internal const val ON_THIS_DEVICE_ONLY = "On this device only"

@@ -26,6 +26,8 @@ import dev.sargunv.handheld.ui.places.LOWER_SCREEN
 import dev.sargunv.handheld.ui.places.OpenTarget
 import dev.sargunv.handheld.ui.places.Place
 import dev.sargunv.handheld.ui.places.SERVER_PART
+import dev.sargunv.handheld.ui.saves.NO_SAVE_HERE
+import dev.sargunv.handheld.ui.saves.NO_SAVE_YET
 import dev.sargunv.handheld.ui.screens.FakeLibrary
 import dev.sargunv.handheld.ui.screens.Stage
 import dev.sargunv.handheld.ui.screens.installImageLoader
@@ -88,6 +90,23 @@ class LowerScreenFramesTest {
     val shown = step(pressing(Key.ButtonB)) { it == home }
     for ((frame, page) in shown.withIndex()) {
       if (page != home) fail("Frame ${frame + 1} after Back isn't Home's:\n${diff(home, page)}")
+    }
+  }
+
+  /** A game with saves on RomM never says it has none, on any frame, as RomM answers. */
+  @Test
+  fun aGameWithSavesOnRommNeverSaysItHasNone() = frames {
+    home()
+    val shown =
+      step(pressing(Key.ButtonA), read = { lowerScreen(whole = true) }) { page ->
+        page.any { it.startsWith("Save on RomM") }
+      }
+    // Home's description, from the device's records, may show until the Game page does.
+    val gamePage = shown.filter { page -> page.any { it.startsWith("Open with") } }
+    check(gamePage.isNotEmpty()) { "The Game page didn't show" }
+    for ((frame, page) in gamePage.withIndex()) {
+      val none = page.find { it.startsWith(NO_SAVE_YET) || it.startsWith(NO_SAVE_HERE) }
+      if (none != null) fail("Frame ${frame + 1} says $none")
     }
   }
 
