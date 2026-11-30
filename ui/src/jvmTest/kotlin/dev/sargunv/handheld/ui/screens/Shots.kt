@@ -142,10 +142,12 @@ internal val Shots: List<Shot> =
       awaitText("No matches")
     },
     // Library.
-    Shot("library", "on-device") { libraryTab(LibraryTab.OnDevice, "game:") },
+    Shot("library", "on-device") {
+      libraryGames(LibraryTab.OnDevice, FakeLibrary.roms.filter { it.onDevice })
+    },
     Shot("library", "platforms") { libraryTab(LibraryTab.Platforms, "library:platform:") },
     Shot("library", "collections") { libraryTab(LibraryTab.Collections, "library:collection:") },
-    Shot("library", "all-games") { libraryTab(LibraryTab.AllGames, "game:") },
+    Shot("library", "all-games") { libraryGames(LibraryTab.AllGames, FakeLibrary.roms) },
     Shot("library", "platform") { gameCubeGames() },
     Shot("library", "collection") {
       app(OpenTarget.LibraryCollection(CollectionKind.Regular, 1))
@@ -344,6 +346,22 @@ private fun Stage.libraryTab(tab: LibraryTab, focus: String) {
   app(OpenTarget.Library(tab))
   awaitTag("library:tab:${tab.name}")
   awaitFocusedPrefix(focus)
+}
+
+/**
+ * The Library's grid of games on [tab], which holds [roms] and the local game, with focus on the
+ * first by name. The server's games and the device's arrive apart, so focus can rest on a grid of
+ * some of them before it shows them all.
+ */
+private fun Stage.libraryGames(tab: LibraryTab, roms: List<FakeRom>) {
+  app(OpenTarget.Library(tab))
+  awaitTag("library:tab:${tab.name}")
+  val first = roms.minBy { it.title.lowercase() }
+  awaitNodes(
+    "${roms.size + 1} games, with focus on ${first.title}",
+    hasText("${roms.size + 1} games", substring = true),
+    hasTestTag("game:${first.id}") and isFocused(),
+  )
 }
 
 /** The GameCube's games, with a cover of every kind: downloads, a local game and art. */
