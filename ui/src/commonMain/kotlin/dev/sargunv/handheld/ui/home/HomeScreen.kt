@@ -187,8 +187,8 @@ private fun gameKey(shelf: HomeShelf, game: LibraryGame): String =
   }
 
 /**
- * The [shown] shelves, each in a row that scrolls sideways, under one another, from the top of the
- * screen: Home has no header.
+ * The [shown] shelves, each in a row that scrolls sideways, under one another, from just under the
+ * places' tabs: Home has no header of its own.
  */
 @Composable
 private fun Shelves(
@@ -204,7 +204,9 @@ private fun Shelves(
   val metrics = Design.metrics
   FocusLazyColumn(
     modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(top = Space.xl, bottom = Space.xl),
+    // The places' tabs above end the screen's top, so the first shelf needs only a little room for
+    // a cover lifting.
+    contentPadding = PaddingValues(top = Space.m, bottom = Space.xl),
   ) {
     for (shelf in shown) {
       item(key = shelf.name) {
@@ -282,7 +284,7 @@ private fun Modifier.onFocused(action: () -> Unit) = onFocusChanged {
 @Composable
 private fun Placeholders(shown: List<HomeShelf>) {
   val metrics = Design.metrics
-  Column(Modifier.fillMaxSize().padding(top = Space.xl).testTag("home:placeholders")) {
+  Column(Modifier.fillMaxSize().padding(top = Space.m).testTag("home:placeholders")) {
     for (shelf in shown) {
       when (shelf) {
         HomeShelf.RecentlyPlayed,
