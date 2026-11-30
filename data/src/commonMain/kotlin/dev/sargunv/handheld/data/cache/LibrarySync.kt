@@ -12,6 +12,7 @@ import dev.sargunv.handheld.domain.CollectionKind
 import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.domain.RomFile
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -25,11 +26,17 @@ internal class LibrarySync(
   private val cache: LibraryCache,
   userId: Long,
   private val pageSize: Int = 200,
+  private val clock: Clock = Clock.System,
 ) {
   private val account = "${client.baseUrl} $userId"
 
   /** Whether the cache holds nothing of the account's library yet. */
   suspend fun isFirst(): Boolean = cache.syncValue(ACCOUNT_KEY) != account || cache.romCount() == 0L
+
+  /** When a sync of the account's library last finished, or null if none has. */
+  suspend fun syncedAt(): Instant? =
+    if (cache.syncValue(ACCOUNT_KEY) != account) null
+    else cache.syncValue(SYNCED_AT_KEY)?.let(Instant::parse)
 
   /**
    * Brings the cache up to date with the server. Platforms and collections are small, so they're
@@ -86,11 +93,13 @@ internal class LibrarySync(
     cache.replaceLastPlayed(played)
 
     newest?.let { cache.setSyncValue(ROM_CURSOR_KEY, it.toString()) }
+    cache.setSyncValue(SYNCED_AT_KEY, clock.now().toString())
   }
 
   private companion object {
     const val ACCOUNT_KEY = "account"
     const val ROM_CURSOR_KEY = "rom_cursor"
+    const val SYNCED_AT_KEY = "synced_at"
 
     /**
      * How far before the newest change already seen an incremental sync starts. A change can become
