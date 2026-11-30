@@ -98,8 +98,11 @@ class SignInTest {
     pair()
     awaitText("Approve this device")
     press(Key.ButtonStart)
-    awaitTag("main:Settings")
-    press(Key.ButtonA)
+    awaitTag("place:Settings")
+    // Start closes it, as the system's HOME does.
+    press(Key.ButtonStart)
+    onNodeWithTag("place:Settings").assertDoesNotExist()
+    press(Key.ButtonStart)
     awaitTag("place:Settings")
     pressHome()
     onNodeWithTag("place:Settings").assertDoesNotExist()
@@ -126,8 +129,8 @@ class SignInTest {
   fun eachScreenShowsItsButtonHints() = runComposeUiTest {
     launch()
     onNodeWithTag("hint:Confirm").assertTextEquals("A", "Choose")
-    // Start opens the main menu on every screen, so no hint says it.
-    onNodeWithTag("hint:MainMenu").assertDoesNotExist()
+    // Before sign-in, Start opens Settings.
+    onNodeWithTag("hint:Home").assertTextEquals("Start", "Settings")
     // The first screen has nothing to go back to.
     onNodeWithTag("hint:Back").assertDoesNotExist()
     press(Key.ButtonA)

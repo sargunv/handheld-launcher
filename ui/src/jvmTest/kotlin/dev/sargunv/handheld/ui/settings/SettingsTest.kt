@@ -222,9 +222,7 @@ class SettingsTest {
     awaitText("Sign-in refused")
     onNodeWithTag("sync:status").assertTextEquals("Sign-in refused")
 
-    press(Key.ButtonStart)
-    awaitTag("main:Settings")
-    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
+    press(List(3) { Key.ButtonR2 })
     awaitFocused("settings:RomM")
     press(Key.DirectionRight)
     awaitTag("settings:romm:signInAgain")
@@ -307,13 +305,13 @@ class SettingsTest {
   }
 
   @Test
-  fun beforeSignInTheMainMenuOffersOnlySettings() = runComposeUiTest {
+  fun beforeSignInStartOpensSettings() = runComposeUiTest {
     launch(store = Vault.InMemory<RommCredentials>())
     awaitTag("address")
+    onNodeWithTag("hint:Home").assertTextEquals("Start", "Settings")
     press(Key.ButtonStart)
-    awaitTag("main:Settings")
-    onNodeWithTag("main:Home").assertDoesNotExist()
-    press(Key.ButtonA)
+    awaitTag("place:Settings")
+    onNodeWithTag("places:tab:Home").assertDoesNotExist()
     // The built-in player's settings don't need RomM.
     awaitFocused("settings:BuiltInPlayer")
     awaitTag("settings:aButton")

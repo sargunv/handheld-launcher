@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -49,6 +50,7 @@ import dev.sargunv.handheld.ui.design.ButtonKind
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.LowerPage
+import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.design.QrCode
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
@@ -62,7 +64,6 @@ import dev.sargunv.handheld.ui.navigation.NavigationHost
 import dev.sargunv.handheld.ui.navigation.Navigator
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.Place
-import dev.sargunv.handheld.ui.places.PlaceHeader
 import dev.sargunv.handheld.ui.settings.SettingsPage
 import dev.sargunv.handheld.ui.settings.SettingsSecondary
 import io.ktor.http.URLProtocol
@@ -111,6 +112,11 @@ class SignInState(
     val settings = navigator.backStack.indexOf(SignInScreen.Settings)
     if (settings < 0) navigator.push(SignInScreen.Settings)
     else while (navigator.backStack.lastIndex > settings) navigator.back()
+  }
+
+  /** Shows Settings, as Start does, or while it or a screen over it shows, leaves them. */
+  fun toggleSettings() {
+    if (SignInScreen.Settings in navigator.backStack) closeSettings() else showSettings()
   }
 
   /** Leaves Settings and the screens over it, back to the sign-in step under them. */
@@ -163,7 +169,10 @@ fun SignInSecondary(state: AppState) {
 @Composable
 private fun SettingsScreen(state: AppState, onAbout: () -> Unit) {
   Column(Modifier.fillMaxSize()) {
-    PlaceHeader(Place.Settings)
+    PageHeader(
+      Place.Settings.title,
+      titleModifier = Modifier.testTag("place:${Place.Settings.name}"),
+    )
     Box(Modifier.fillMaxWidth().weight(1f)) { SettingsPage(state, onAbout) }
   }
 }
@@ -425,6 +434,7 @@ private fun SignInPage(
       buildList {
         add(Hint(Action.Confirm, "Choose"))
         if (canGoBack) add(Hint(Action.Back, "Back"))
+        add(Hint(Action.Home, "Settings"))
       },
     )
   }

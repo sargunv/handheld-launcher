@@ -109,10 +109,10 @@ fun Dialog(
 }
 
 /**
- * The main menu's look: a solid plate along the screen's start edge, the full height, headed by
- * [title], which slides in from that edge and casts its shadow onto the screen beside it. It
- * behaves as a [Dialog], and shows over the whole screen as one does. Content taller than the plate
- * scrolls under the title.
+ * A side menu, such as the quick menu during play: a solid plate along the screen's start edge, the
+ * full height, headed by [title], which slides in from that edge and casts its shadow onto the
+ * screen beside it. It behaves as a [Dialog], and shows over the whole screen as one does. Content
+ * taller than the plate scrolls under the title.
  */
 @Composable
 fun SideMenu(

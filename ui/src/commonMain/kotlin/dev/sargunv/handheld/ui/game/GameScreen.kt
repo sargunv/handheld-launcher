@@ -82,7 +82,7 @@ import kotlinx.coroutines.launch
  * game is always on the device, and isn't on the server, so its saves stay on the device.
  *
  * A launch runs while the screen shows, so while one is under way, leaving the screen asks first,
- * and the menu, search and the main menu wait. An upload goes on when the screen goes away.
+ * and the menu, search and Start wait. An upload goes on when the screen goes away.
  */
 @Composable
 internal fun GameScreen(state: AppState, screen: Screen.Game) {
@@ -150,8 +150,8 @@ internal fun GameScreen(state: AppState, screen: Screen.Game) {
       Modifier.fillMaxSize().onAction { action ->
         when {
           action == Action.Menu && hasMenu -> actions.dialog = GameDialog.Menu
-          // The main menu and search wait for the launch, as they would leave the screen.
-          (action == Action.MainMenu || action == Action.Search) && gameBusy -> Unit
+          // Home and search wait for the launch, as they would leave the screen.
+          (action == Action.Home || action == Action.Search) && gameBusy -> Unit
           else -> return@onAction false
         }
         true

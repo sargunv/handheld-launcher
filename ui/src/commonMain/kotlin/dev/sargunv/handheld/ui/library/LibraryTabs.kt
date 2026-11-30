@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
@@ -14,6 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import dev.sargunv.handheld.data.settings.LibraryTab
 import dev.sargunv.handheld.ui.design.CollectionStack
 import dev.sargunv.handheld.ui.design.Design
@@ -38,7 +41,8 @@ import dev.sargunv.handheld.ui.places.shelfFacts
 
 /**
  * The tabs, with the player's showing: the grid of games from [source], or without one, the tab's
- * platforms or collections. L and R switch to the neighboring tab, stopping at the ends.
+ * platforms or collections. L and R switch to the neighboring tab, stopping at the ends. The tabs
+ * themselves show on the places' plate, as [LibraryHeader].
  */
 @Composable
 internal fun LibraryTabs(state: AppState, source: GridSource?, gridStates: SaveableStateHolder) {
@@ -46,7 +50,10 @@ internal fun LibraryTabs(state: AppState, source: GridSource?, gridStates: Savea
   fun switchTo(next: LibraryTab?) {
     if (next != null) state.libraryView.tab = next
   }
-  Column(
+  // Each tab is a focus scope of its own, which takes focus as it shows.
+  Turning(
+    tab,
+    order = { it.ordinal },
     Modifier.fillMaxSize().onAction { action ->
       when (action) {
         Action.PreviousShelf -> switchTo(LibraryTab.entries.getOrNull(tab.ordinal - 1))
@@ -56,21 +63,46 @@ internal fun LibraryTabs(state: AppState, source: GridSource?, gridStates: Savea
       true
     },
   ) {
+    val facts = tabFacts(state.libraryView, tab)
+    if (source != null) {
+      GameGridPane(state, gridStates, source, title = tab.title, backHint = "Home", facts = facts)
+    } else {
+      ShelfList(state, tab, facts)
+    }
+  }
+}
+
+/**
+ * The Library's row on the places' plate, under the places: its tabs, or inside a platform or a
+ * collection, the shelves of its tab, with the open one in the middle. L and R switch them.
+ */
+@Composable
+internal fun LibraryHeader(state: AppState) {
+  val view = state.libraryView
+  val tab = view.tab
+  val source = view.source
+  if (source is GridSource.OfShelf) {
+    val shelves = view.shelves(tab).orEmpty().ifEmpty { listOf(source.shelf) }
+    val at = shelves.indexOf(source.shelf).coerceAtLeast(0)
+    // A strip of its own, which starts with the open shelf in the middle.
+    key(GridSource.OfShelf::class) {
+      Tabs(
+        shelves.map { it.title },
+        selected = at,
+        onSelect = { view.focusShelf(tab, shelves[it].key) },
+        tabModifier = {
+          if (it == at) Modifier.testTag("shelf:${shelves[it].key}").semantics { heading() }
+          else Modifier
+        },
+      )
+    }
+  } else {
     Tabs(
       LibraryTab.entries.map { it.title },
       selected = tab.ordinal,
-      onSelect = { switchTo(LibraryTab.entries[it]) },
-      status = tabFacts(state.libraryView, tab),
+      onSelect = { view.tab = LibraryTab.entries[it] },
       tabModifier = { Modifier.testTag("library:tab:${LibraryTab.entries[it].name}") },
     )
-    // Each tab is a focus scope of its own, which takes focus as it shows.
-    Turning(tab, order = { it.ordinal }, Modifier.fillMaxWidth().weight(1f)) {
-      if (source != null) {
-        GameGridPane(state, gridStates, source, title = tab.title, backHint = "Home")
-      } else {
-        ShelfList(state, tab)
-      }
-    }
   }
 }
 
@@ -79,7 +111,7 @@ internal fun LibraryTabs(state: AppState, source: GridSource?, gridStates: Savea
  * and its menu offers Open with for its games.
  */
 @Composable
-private fun ShelfList(state: AppState, tab: LibraryTab) {
+private fun ShelfList(state: AppState, tab: LibraryTab, facts: String?) {
   val view = state.libraryView
   val sync by state.data.romm.sync.collectAsState()
   val summaries = view.summaries(tab)
@@ -120,6 +152,7 @@ private fun ShelfList(state: AppState, tab: LibraryTab) {
           if (hasShelves) add(Hint(Action.Menu, "Menu"))
           add(Hint(Action.Search, "Search"))
         },
+        facts = facts,
       )
     }
     menuFor?.let { ShelfMenu(state, it, onDismissRequest = { menuFor = null }) }
@@ -213,7 +246,7 @@ private const val PlaceholderCount = 8
 
 private fun shelfTileKey(shelf: LibraryShelf) = "library:${shelf.key}"
 
-/** What the plate says of [tab]: how many games it holds, or how many shelves. */
+/** What the hints' plate says of [tab]: how many games it holds, or how many shelves. */
 private fun tabFacts(view: LibraryModel, tab: LibraryTab): String? =
   when (tab) {
     LibraryTab.OnDevice,

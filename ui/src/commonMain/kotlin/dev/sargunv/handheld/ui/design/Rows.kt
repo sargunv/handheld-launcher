@@ -38,8 +38,8 @@ import dev.sargunv.handheld.ui.input.Action
  * surface rises under it when it's focused.
  *
  * @param key the row's focus key; see [focusItem].
- * @param selected marks the row that's current, such as the place showing in the main menu, and
- *   says whether it is to accessibility services; null for a row that's never current.
+ * @param selected marks the row that's current, such as the section showing in Settings, and says
+ *   whether it is to accessibility services; null for a row that's never current.
  * @param enabled whether confirming does something now. Accessibility services say when it doesn't;
  *   it still takes focus.
  * @param description the row's label for accessibility services, when its text doesn't say.
