@@ -41,9 +41,11 @@ import dev.sargunv.handheld.ui.rom
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
 import java.io.File
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.runBlocking
 import org.junit.rules.TemporaryFolder
 
 @OptIn(ExperimentalTestApi::class)
@@ -414,6 +416,42 @@ class LibraryTest {
     waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isEmpty() }
     // The options are still there, to filter back.
     onNodeWithTag("hint:Options").assertExists()
+  }
+
+  @Test
+  fun focusStaysOnItsGameAsASyncAddsGamesBeforeIt() = runComposeUiTest {
+    val first = listOf(game(1, 1, "Alpha", 2), game(2, 1, "Bravo", 3), game(3, 1, "Zulu", 1))
+    val added = (10..30).map { game(it, 1, "Mike $it", 4) }
+    val served = AtomicReference(first)
+    val data =
+      launchApp(
+        temp,
+        fakeRomm { path, request ->
+          json(
+            when (path) {
+              "platforms" -> "[${platform(1, "p1", "Game Boy", served.get().size)}]"
+              "roms" -> page(if (request.lastPlayed) emptyList() else served.get())
+              "roms/identifiers" ->
+                if (served.get() == first) "[1, 2, 3]" else "[1, 2, 3, ${(10..30).joinToString()}]"
+              "collections",
+              "collections/smart" -> "[]"
+              else -> return@fakeRomm respondError(HttpStatusCode.NotFound)
+            },
+          )
+        },
+        settings = Settings(library = LibrarySettings(tab = LibraryTab.AllGames)),
+      )
+    awaitTag("shelf:RecentlyAdded")
+    press(listOf(Key.ButtonStart, Key.DirectionDown, Key.ButtonA))
+    assertFocused("game:1")
+    press(listOf(Key.DirectionRight, Key.DirectionRight))
+    assertFocused("game:3")
+    // The next sync brings games that sort before it, which push it to a later row.
+    served.set(first + added)
+    data.romm.syncNow()
+    waitUntil(timeoutMillis = 5_000) { runBlocking { data.library.rom(30) } != null }
+    waitForIdle()
+    assertFocused("game:3")
   }
 
   private companion object {

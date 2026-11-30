@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -111,6 +112,9 @@ class ShelfGridState
 internal constructor(internal val list: LazyListState, internal var initialItem: Int?) {
   internal var rows: List<ShelfGridRow> = emptyList()
 
+  /** The key of the item that last had focus in the grid, or null before one has. */
+  internal var focusedKey: String? = null
+
   /** Scrolls to the row with the item at [index] in the grid's items. */
   suspend fun scrollToItem(index: Int) {
     val row = rows.indexOfFirst { index in it.items }
@@ -122,6 +126,15 @@ internal constructor(internal val list: LazyListState, internal var initialItem:
 fun rememberShelfGridState(initialItem: Int = 0): ShelfGridState {
   val list = rememberLazyListState()
   return remember(list) { ShelfGridState(list, initialItem.takeIf { it > 0 }) }
+}
+
+/** A [ShelfGrid]'s [rows] of the items with [keys], as it last laid them out. */
+private class ShelfGridLayout(var rows: List<ShelfGridRow>, var keys: List<String>) {
+  /** The row of the item with [key], or -1. */
+  fun rowOf(key: String?): Int {
+    val index = keys.indexOf(key ?: return -1)
+    return rows.indexOfFirst { index in it.items }
+  }
 }
 
 /**
@@ -146,7 +159,9 @@ enum class ShelfFill {
  * A grid of [items] on shelves, a row on each: as many as fit the width stand on a thin shelf, each
  * [width] wide by its [key] and [standing] high, with room under the shelf for the focused one's
  * label when there are [labels]. A row is a shelf of mixed shapes, with a gap between items and a
- * ragged end, unless it [fill]s the width. Left and Right don't leave a row.
+ * ragged end, unless it [fill]s the width. Left and Right don't leave a row. When items join or
+ * leave before the focused one, as a sync brings games, its row stays where it was on the screen,
+ * so focus stays on it.
  */
 @Composable
 fun <T> ShelfGrid(
@@ -167,7 +182,24 @@ fun <T> ShelfGrid(
     // The widths can change with the screen's height as well as the items, so they key the rows.
     val widths = items.map(width)
     val rows = remember(widths, room, fill) { packRows(widths, room, Space.l, fill) }
+    val keys = items.map(key)
+    val before = remember { ShelfGridLayout(emptyList(), emptyList()) }
     state.rows = rows
+    SideEffect {
+      // The focused item's row moved, so the list moves as far, before it lays out again.
+      val focused = state.focusedKey
+      val was = before.rowOf(focused)
+      val now = rows.indexOfFirst { keys.indexOf(focused) in it.items }
+      if (was >= 0 && now >= 0 && was != now && state.initialItem == null) {
+        val list = state.list
+        list.requestScrollToItem(
+          (list.firstVisibleItemIndex + now - was).coerceAtLeast(0),
+          list.firstVisibleItemScrollOffset,
+        )
+      }
+      before.rows = rows
+      before.keys = keys
+    }
     SideEffect {
       val first = state.initialItem ?: return@SideEffect
       state.initialItem = null
@@ -196,8 +228,15 @@ fun <T> ShelfGrid(
           ) {
             for (i in row.items) {
               // Each item keeps its own state and focus as others join or leave its row.
-              identity(key(items[i])) {
-                Box(Modifier.width(widths[i] + row.grows)) { item(items[i]) }
+              val itemKey = key(items[i])
+              identity(itemKey) {
+                Box(
+                  Modifier.width(widths[i] + row.grows).onFocusChanged {
+                    if (it.hasFocus) state.focusedKey = itemKey
+                  },
+                ) {
+                  item(items[i])
+                }
               }
             }
           }
