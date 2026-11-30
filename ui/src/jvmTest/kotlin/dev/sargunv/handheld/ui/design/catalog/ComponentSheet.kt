@@ -37,8 +37,11 @@ import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.InfoRow
 import dev.sargunv.handheld.ui.design.LetterJump
 import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.ManualSheet
 import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PageHeader
+import dev.sargunv.handheld.ui.design.PageNote
+import dev.sargunv.handheld.ui.design.PageTrack
 import dev.sargunv.handheld.ui.design.Picture
 import dev.sargunv.handheld.ui.design.PictureRow
 import dev.sargunv.handheld.ui.design.PictureTile
@@ -94,6 +97,7 @@ internal fun ComponentSheet() {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
           TouchButton("Play", {}, primary = true)
           TouchButton("Game page", {})
+          TouchButton("Next", {}, hint = Action.NextShelf)
         }
       }
       Section("Rows") {
@@ -339,6 +343,23 @@ internal fun ComponentSheet() {
           ToastPanel("Achievement unlocked · Town Founder", detail = "1 point")
           FastForwardMark()
           RestingScreen(Modifier.width(220.dp).height(70.dp), label = "Tap for manual and saves")
+        }
+      }
+      Section("Reading a manual") {
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(Space.l),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          ManualSheet(null, 0.7f, Modifier.height(120.dp))
+          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+            PageNote(
+              "3 of 24",
+              listOf(Hint(Action.NextShelf, "Page"), Hint(Action.Confirm, "Zoom")),
+              shown = true,
+            )
+            PageTrack(2, 8, {})
+            PageTrack(40, 120, {})
+          }
         }
       }
     }

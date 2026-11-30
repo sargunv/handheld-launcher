@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -47,6 +49,12 @@ object ThorScreens {
 }
 
 /**
+ * Whether a lower screen shows beside the upper one, so the upper screen's content can leave to it
+ * what the lower screen already says. Only the upper screen's content reads it.
+ */
+val LocalHasLowerScreen = staticCompositionLocalOf { false }
+
+/**
  * Hosts the [primary] (top screen) and [secondary] (bottom screen) content in the given [layout].
  * With [DualScreenLayout.Separate] the platform shows the secondary content on its own display, and
  * with [DualScreenLayout.Single] it doesn't show at all.
@@ -61,11 +69,13 @@ fun DualScreen(
   primary: @Composable () -> Unit,
   secondary: @Composable () -> Unit,
 ) {
-  when (layout) {
-    DualScreenLayout.Separate,
-    DualScreenLayout.Single -> Box(modifier.fillMaxSize()) { primary() }
-    DualScreenLayout.Frame ->
-      DualScreenFrame(modifier, ThorScreens.top, ThorScreens.bottom, primary, secondary)
+  CompositionLocalProvider(LocalHasLowerScreen provides (layout != DualScreenLayout.Single)) {
+    when (layout) {
+      DualScreenLayout.Separate,
+      DualScreenLayout.Single -> Box(modifier.fillMaxSize()) { primary() }
+      DualScreenLayout.Frame ->
+        DualScreenFrame(modifier, ThorScreens.top, ThorScreens.bottom, primary, secondary)
+    }
   }
 }
 

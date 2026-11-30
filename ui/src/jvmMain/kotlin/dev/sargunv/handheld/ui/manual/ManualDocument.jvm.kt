@@ -18,13 +18,20 @@ private class DesktopManual(private val document: PDDocument) : ManualDocument {
   override val pageCount: Int = document.numberOfPages
 
   override fun aspect(index: Int): Float {
-    val box = document.getPage(index).cropBox
-    return box.width / box.height
+    val (width, height) = shownSize(index)
+    return width / height
   }
 
   override fun render(index: Int, width: Int): ImageBitmap {
-    val scale = width / document.getPage(index).cropBox.width
+    val scale = width / shownSize(index).first
     return renderer.renderImage(index, scale, ImageType.RGB).toComposeImageBitmap()
+  }
+
+  /** Page [index]'s width and height as it's drawn: its crop box, turned by its rotation. */
+  private fun shownSize(index: Int): Pair<Float, Float> {
+    val page = document.getPage(index)
+    val box = page.cropBox
+    return if (page.rotation % 180 == 0) box.width to box.height else box.height to box.width
   }
 
   override fun close() = document.close()

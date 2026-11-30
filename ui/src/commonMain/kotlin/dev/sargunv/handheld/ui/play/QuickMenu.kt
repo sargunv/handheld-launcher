@@ -441,12 +441,13 @@ private fun BoxScope.QuickMenuContent(state: QuickMenuState, manual: GameManual?
   }
   if (manual != null && state.showsManual) {
     BackHandler(state::back) {
+      // The lower screen keeps the save states, so the page says where it is at each turn.
       ManualPage(
-        state.title,
         manual,
         manual.reader,
         Modifier.testTag("quick:manual-page"),
         hints = listOf(Hint(Action.Back, "Back")),
+        noteOnTurn = true,
       )
     }
     return
