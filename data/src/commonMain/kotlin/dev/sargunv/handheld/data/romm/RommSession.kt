@@ -10,6 +10,8 @@ import dev.sargunv.handheld.data.cache.LibrarySync
 import io.ktor.client.HttpClient
 import io.ktor.http.encodeURLParameter
 import java.io.File
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
@@ -72,6 +74,7 @@ enum class SyncStatus {
  * stops the sync.
  *
  * @param saveRoot where save sync keeps each account's records and history, apart from the others'.
+ * @param clock tells when each sync finishes.
  */
 class RommSession(
   credentials: SecretStore<RommCredentials>,
@@ -79,6 +82,7 @@ class RommSession(
   saveRoot: File,
   scope: CoroutineScope,
   http: HttpClient,
+  private val clock: Clock = Clock.System,
 ) {
   /** Signs in to a server, and out of it. */
   val signIn = RommSignIn(credentials, http)
@@ -104,6 +108,14 @@ class RommSession(
   /** How the library's latest sync went, or [SyncStatus.NotStarted] while signed out. */
   val sync: StateFlow<SyncStatus> = syncStatus.asStateFlow()
 
+  private val syncedAt = MutableStateFlow<Instant?>(null)
+
+  /**
+   * When a sync of the signed-in account's library last finished, by [clock], even in an earlier
+   * run of the app, or null if none has or while signed out.
+   */
+  val lastSynced: StateFlow<Instant?> = syncedAt.asStateFlow()
+
   private val syncRequests =
     MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -119,6 +131,7 @@ class RommSession(
     scope.launch {
       state.collectLatest { account ->
         uploads.value = null
+        syncedAt.value = null
         if (account is RommAccount) syncLibrary(account)
         else syncStatus.value = SyncStatus.NotStarted
       }
@@ -131,7 +144,9 @@ class RommSession(
   }
 
   private suspend fun syncLibrary(account: RommAccount) {
-    val librarySync = LibrarySync(account.client, library, account.credentials.userId)
+    val librarySync =
+      LibrarySync(account.client, library, account.credentials.userId, clock = clock)
+    syncedAt.value = librarySync.syncedAt()
     // A new request starts the sync over.
     syncRequests
       .onStart { emit(Unit) }
@@ -142,6 +157,7 @@ class RommSession(
           syncStatus.value =
             try {
               librarySync.sync()
+              syncedAt.value = librarySync.syncedAt()
               SyncStatus.Synced
             } catch (_: RommException.Unauthorized) {
               SyncStatus.Unauthorized

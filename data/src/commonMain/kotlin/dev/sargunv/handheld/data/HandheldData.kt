@@ -30,6 +30,7 @@ import dev.sargunv.handheld.domain.saves.BuiltInSaves
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.File
+import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,6 +61,7 @@ import kotlinx.coroutines.launch
  * @param storage lists the mounted storage targets, the device's own first.
  * @param canWrite whether the app may write to the storage targets now.
  * @param engine the HTTP engine of the app's one [http] client.
+ * @param clock tells the time: when each sync finishes, and how long ago that was.
  */
 class HandheldData(
   credentials: Vault<RommCredentials>,
@@ -71,6 +73,7 @@ class HandheldData(
   private val scope: CoroutineScope,
   canWrite: Flow<Boolean> = flowOf(true),
   engine: HttpClientEngine = OkHttp.create(),
+  val clock: Clock = Clock.System,
 ) {
   /** The app's one HTTP client, which everything that goes online shares. */
   val http = httpClient(engine)
@@ -79,7 +82,15 @@ class HandheldData(
 
   val games = DeviceGames(library, storage, scope, File(dataDir, "local-content.json"))
 
-  val romm = RommSession(SecretStore(credentials), library, File(dataDir, "save-sync"), scope, http)
+  val romm =
+    RommSession(
+      SecretStore(credentials),
+      library,
+      File(dataDir, "save-sync"),
+      scope,
+      http,
+      clock,
+    )
 
   val downloads =
     DownloadManager(

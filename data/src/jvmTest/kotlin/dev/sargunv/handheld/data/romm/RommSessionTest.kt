@@ -19,6 +19,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,8 +85,8 @@ class RommSessionTest {
       },
     )
 
-  private fun session(scope: CoroutineScope) =
-    RommSession(store, library, File(dir, "save-sync"), scope, server)
+  private fun session(scope: CoroutineScope, clock: Clock = Clock.System) =
+    RommSession(store, library, File(dir, "save-sync"), scope, server, clock)
 
   /** Every status [session]'s sync takes from now on, in order. */
   private fun TestScope.statuses(session: RommSession): StateFlow<List<SyncStatus>> {
@@ -163,6 +165,26 @@ class RommSessionTest {
       listOf(SyncStatus.NotStarted, SyncStatus.FirstSync, SyncStatus.NotStarted),
       seen.value,
     )
+  }
+
+  @Test
+  fun remembersWhenTheLibraryLastSynced() = runTest {
+    val syncedAt = Instant.parse("2025-03-01T12:00:00Z")
+    val first =
+      session(
+        backgroundScope,
+        object : Clock {
+          override fun now() = syncedAt
+        },
+      )
+    first.awaitSync(SyncStatus.Synced)
+    assertEquals(syncedAt, first.lastSynced.value)
+
+    // The next run of the app knows it before its own sync finishes.
+    held = CompletableDeferred()
+    val next = session(backgroundScope)
+    firstAsked.await()
+    assertEquals(syncedAt, next.lastSynced.value)
   }
 
   @Test
