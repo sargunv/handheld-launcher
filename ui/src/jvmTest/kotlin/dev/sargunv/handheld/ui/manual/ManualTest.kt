@@ -11,6 +11,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.Vault
@@ -87,11 +89,14 @@ class ManualTest {
     press(listOf(Key.DirectionDown, Key.ButtonA))
     awaitText("1 of 3")
 
-    press(listOf(Key.DirectionRight, Key.ButtonR1))
+    // A swipe turns the page, as the controller does.
+    onNodeWithTag("manual:page").performTouchInput { swipeLeft() }
+    awaitText("2 of 3")
+    press(Key.ButtonR1)
     awaitText("3 of 3")
     // The last page is as far as it goes.
     press(Key.DirectionRight)
-    onNodeWithTag("manual:position").assert(hasText("3 of 3"))
+    onNodeWithTag("manual:position").assert(hasText("Page 3 of 3"))
     press(Key.ButtonL1)
     awaitText("2 of 3")
 
