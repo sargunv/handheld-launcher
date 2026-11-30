@@ -1,5 +1,6 @@
 package dev.sargunv.handheld.ui.design
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,13 +13,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -129,44 +132,46 @@ private fun Screen(
   description: String?,
   onTap: (() -> Unit)?,
 ) {
-  val painter = picture?.let { rememberAsyncImagePainter(it) }
-  val state = painter?.state?.collectAsState()?.value
-  val failed = state is AsyncImagePainter.State.Error
-  // On the lower screen, the last screenshot shows until this one has loaded.
-  val held = LocalHeldPicture.current
-  val loaded = (state as? AsyncImagePainter.State.Success)?.painter
-  if (held != null && loaded != null) SideEffect { held.painter = loaded }
-  val tap = if (onTap != null) Modifier.touchOnly(onTap = onTap) else Modifier
-  if (painter == null || failed) {
-    // The cover stands in, and still turns the gallery when tapped.
-    BoxWithConstraints(modifier.then(tap), contentAlignment = Alignment.CenterStart) {
-      Cover(cover, maxHeight)
+  // Each picture loads afresh, so another's never shows in its place.
+  key(picture) {
+    val painter = picture?.let { rememberAsyncImagePainter(it) }
+    val state = painter?.state?.collectAsState()?.value
+    val loaded = state is AsyncImagePainter.State.Success
+    // A picture already in memory shows at once; one that loads fades in over the cover.
+    val shown by animateFloatAsState(if (loaded) 1f else 0f, Design.motion.arrive(Durations.SlotIn))
+    val tap = if (onTap != null) Modifier.touchOnly(onTap = onTap) else Modifier
+    Box(modifier.then(tap)) {
+      // The cover stands in until the picture is up, and in its place for good when there's none
+      // or it fails, and still turns the gallery when tapped.
+      val coming = painter != null && state !is AsyncImagePainter.State.Error
+      if (shown < 1f) {
+        BoxWithConstraints(
+          // While the picture comes, accessibility services hear only what it's of.
+          Modifier.matchParentSize()
+            .then(if (coming) Modifier.clearAndSetSemantics {} else Modifier),
+          contentAlignment = Alignment.CenterStart,
+        ) {
+          Cover(cover, maxHeight)
+        }
+      }
+      if (coming) {
+        Box(
+          Modifier.matchParentSize()
+            .clearAndSetSemantics { description?.let { contentDescription = it } }
+            .graphicsLayer { alpha = shown }
+            .clip(Shapes.cover)
+            // A screen is black whatever the theme.
+            .background(Color.Black),
+        ) {
+          Image(
+            painter,
+            contentDescription = null,
+            modifier = Modifier.matchParentSize(),
+            contentScale = ContentScale.Fit,
+          )
+        }
+      }
     }
-    return
-  }
-  Box(
-    modifier
-      .then(tap)
-      .clearAndSetSemantics { description?.let { contentDescription = it } }
-      .clip(Shapes.cover)
-      // A screen is black whatever the theme.
-      .background(Color.Black),
-  ) {
-    val standIn = held?.painter
-    if (loaded == null && standIn != null) {
-      Image(
-        standIn,
-        contentDescription = null,
-        modifier = Modifier.matchParentSize(),
-        contentScale = ContentScale.Fit,
-      )
-    }
-    Image(
-      painter,
-      contentDescription = null,
-      modifier = Modifier.matchParentSize(),
-      contentScale = ContentScale.Fit,
-    )
   }
 }
 
