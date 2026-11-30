@@ -23,14 +23,9 @@ internal fun rememberPlatformNames(state: AppState): Map<Long, String> =
 internal fun platformName(game: LibraryGame, names: Map<Long, String>): String =
   names[game.platformId] ?: game.platformSlug.value
 
-/** What [game]'s cover shows: its art, the [large] size when it's drawn big, or a made cover. */
-internal fun coverArt(game: LibraryGame, platformName: String, large: Boolean = false) =
-  CoverArt(
-    game.title,
-    game.platformSlug,
-    platformName,
-    (game as? Rom)?.let { if (large) it.coverLargeUrl ?: it.coverSmallUrl else it.coverSmallUrl },
-  )
+/** What [game]'s cover shows: its art, or a made cover. */
+internal fun coverArt(game: LibraryGame, platformName: String) =
+  CoverArt(game.title, game.platformSlug, platformName, (game as? Rom)?.coverUrl)
 
 /** The mark [game]'s cover shows for its [status]: on the device, on its way, or failed. */
 internal fun coverMark(game: LibraryGame, status: RomStatus): CoverMark? =

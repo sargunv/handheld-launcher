@@ -90,7 +90,7 @@ fun GameDescription(
     Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
       ScreenSlot(
         (game as? Rom)?.screenshotUrls?.firstOrNull(),
-        coverArt(game, platform, large = true),
+        coverArt(game, platform),
         Modifier.weight(ScreenShare),
         description = "Screenshot of ${game.title}",
       )

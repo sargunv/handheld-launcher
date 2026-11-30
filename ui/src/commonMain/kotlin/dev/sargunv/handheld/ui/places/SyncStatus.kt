@@ -57,11 +57,17 @@ internal fun rememberNow(clock: Clock, since: Instant?, step: Duration = 1.minut
 }
 
 /**
- * The button [hints] with the sync's state at the plate's start. Status shows once, so every page
- * that shows it does so through these hints and nowhere else.
+ * The button [hints] with the sync's state at the plate's start, after the page's [facts], such as
+ * how many games it holds. Status shows once, so every page that shows it does so through these
+ * hints and nowhere else.
  */
 @Composable
-fun SyncHintBar(state: AppState, hints: List<Hint>, modifier: Modifier = Modifier) {
+fun SyncHintBar(
+  state: AppState,
+  hints: List<Hint>,
+  modifier: Modifier = Modifier,
+  facts: String? = null,
+) {
   val romm = state.data.romm
   val sync by romm.sync.collectAsState()
   val lastSynced by romm.lastSynced.collectAsState()
@@ -69,6 +75,7 @@ fun SyncHintBar(state: AppState, hints: List<Hint>, modifier: Modifier = Modifie
   HintBar(
     hints,
     modifier,
+    facts = facts,
     status = shownStatus(sync, lastSynced, now),
     statusModifier = Modifier.testTag("sync:status"),
   )

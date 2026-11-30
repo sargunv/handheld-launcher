@@ -30,8 +30,7 @@ class LibraryModelTest {
       summary = null,
       genres = emptyList(),
       releaseDate = null,
-      coverSmallUrl = null,
-      coverLargeUrl = null,
+      coverUrl = null,
       files = emptyList(),
       addedAt = Instant.parse("2025-01-${addedDay.toString().padStart(2, '0')}T00:00:00Z"),
     )

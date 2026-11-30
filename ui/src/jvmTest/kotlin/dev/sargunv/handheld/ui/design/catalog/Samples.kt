@@ -35,7 +35,6 @@ import dev.sargunv.handheld.ui.design.Field
 import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.LowerPage
-import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.design.PlateSlot
 import dev.sargunv.handheld.ui.design.PlatformBand
@@ -47,6 +46,9 @@ import dev.sargunv.handheld.ui.design.Shelf
 import dev.sargunv.handheld.ui.design.SideMenu
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.StandingCover
+import dev.sargunv.handheld.ui.design.TabPlate
+import dev.sargunv.handheld.ui.design.TabTier
+import dev.sargunv.handheld.ui.design.Tabs
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.design.ToggleRow
@@ -232,7 +234,17 @@ private fun GridSample() {
   PlatformTone(PlatformSlug("ngc"))
   val metrics = Design.metrics
   Column(Modifier.fillMaxSize()) {
-    NeighborHeader(PS2, NGC, "Game Boy Advance", status = "73 games, 18 on device")
+    TabPlate {
+      Tabs(
+        listOf("Home", "Library", "Downloads", "Settings"),
+        1,
+        {},
+        tier = TabTier.Places,
+        previous = Action.PreviousPlace,
+        next = Action.NextPlace,
+      )
+      Tabs(listOf(PS2, NGC, "Game Boy Advance"), 1, {})
+    }
     CoverGrid(
       GridGames,
       key = { "grid:${it.first.id}" },
@@ -307,6 +319,7 @@ private fun GameSample() {
     }
     HintBar(
       listOf(Hint(Action.Confirm, "Play"), Hint(Action.Menu, "Menu"), Hint(Action.Back, "Back")),
+      facts = "73 games, 18 on device",
     )
   }
 }

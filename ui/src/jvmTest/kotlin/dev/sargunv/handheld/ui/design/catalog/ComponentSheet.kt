@@ -39,7 +39,6 @@ import dev.sargunv.handheld.ui.design.LetterJump
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.ManualSheet
-import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.design.PageNote
 import dev.sargunv.handheld.ui.design.PageTrack
@@ -57,6 +56,8 @@ import dev.sargunv.handheld.ui.design.RestingScreen
 import dev.sargunv.handheld.ui.design.Section as PageSection
 import dev.sargunv.handheld.ui.design.SettingRow
 import dev.sargunv.handheld.ui.design.Space
+import dev.sargunv.handheld.ui.design.TabPlate
+import dev.sargunv.handheld.ui.design.TabTier
 import dev.sargunv.handheld.ui.design.Tabs
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextField
@@ -203,19 +204,26 @@ internal fun ComponentSheet() {
     Column(Modifier.weight(1f).padding(end = Space.xxl)) {
       Section("Headers") {
         PageHeader("Library", status = "Syncing")
-        NeighborHeader(
-          "PlayStation 2",
-          "Nintendo GameCube",
-          "Game Boy Advance",
-          status = "73 games, 18 on device",
-        )
-        Tabs(listOf("On device", "Platforms", "Collections", "All games"), 1, {})
+        TabPlate {
+          Tabs(
+            listOf("Home", "Library", "Downloads", "Settings"),
+            1,
+            {},
+            tier = TabTier.Places,
+            previous = Action.PreviousPlace,
+            next = Action.NextPlace,
+            badge = { if (it == 2) "3" else null },
+          )
+          Tabs(listOf("On device", "Platforms", "Collections", "All games"), 1, {})
+        }
+        TabPlate { Tabs(listOf("PlayStation 2", "Nintendo GameCube", "Game Boy Advance"), 1, {}) }
         HintBar(
           listOf(
             Hint(Action.Confirm, "Open"),
             Hint(Action.Menu, "Menu"),
             Hint(Action.Back, "Back"),
           ),
+          facts = "73 games, 18 on device",
           status = "Syncing",
         )
         Row(

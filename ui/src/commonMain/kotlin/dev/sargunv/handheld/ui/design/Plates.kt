@@ -103,6 +103,3 @@ private fun DrawScope.cast(color: Color, edgeY: Float, reach: Float, down: Boole
 private val PlateCast = 14.dp
 private val ShelfCast = 11.dp
 private val SideCast = 24.dp
-
-/** The plate along the top of a page with tabs or neighbors, for L and R. */
-internal val TopPlateHeight = 48.dp

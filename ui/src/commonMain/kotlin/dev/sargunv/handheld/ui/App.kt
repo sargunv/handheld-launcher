@@ -6,10 +6,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import coil3.compose.setSingletonImageLoaderFactory
 import dev.sargunv.handheld.data.HandheldData
@@ -27,7 +25,6 @@ import dev.sargunv.handheld.ui.input.ActionInputRoot
 import dev.sargunv.handheld.ui.input.HeldKeys
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.places.AppState
-import dev.sargunv.handheld.ui.places.MainMenu
 import dev.sargunv.handheld.ui.places.MainPrimary
 import dev.sargunv.handheld.ui.places.MainSecondary
 import dev.sargunv.handheld.ui.places.OpenTarget
@@ -45,8 +42,8 @@ import kotlinx.coroutines.flow.mapNotNull
 
 /**
  * The app's root, shared by every platform. It opens on sign-in until [data]'s RomM session is
- * signed in to a server, and on Home after that. Start opens the main menu on every screen, sign-in
- * included.
+ * signed in to a server, and on Home after that. Start does what the system's HOME does, from every
+ * screen, and on the sign-in, where there's no Home, it opens Settings.
  *
  * The screens show what the library cache holds while the session syncs it, so they work offline.
  *
@@ -99,7 +96,6 @@ fun App(
       }
     }
   }
-  var mainMenuOpen by remember { mutableStateOf(false) }
   // Covers keep their art's shapes in the data, so they outlive the window.
   val coverShapes =
     remember(data) {
@@ -113,12 +109,14 @@ fun App(
     CompositionLocalProvider(LocalCoverShapes provides coverShapes) {
       DesignScreen(
         Modifier.onAction { action ->
-          if (action == Action.MainMenu && signedIn != null) {
-            mainMenuOpen = true
-            true
-          } else {
-            false
+          if (action == Action.Home) {
+            when (signedIn) {
+              true -> state.goHome()
+              false -> state.signIn.toggleSettings()
+              null -> Unit
+            }
           }
+          action == Action.Home
         },
       ) {
         when (signedIn) {
@@ -126,7 +124,6 @@ fun App(
           false -> SignInPrimary(state)
           true -> MainPrimary(state)
         }
-        if (mainMenuOpen) MainMenu(state, onDismissRequest = { mainMenuOpen = false })
       }
     }
   }

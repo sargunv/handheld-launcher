@@ -120,11 +120,6 @@ internal val Shots: List<Shot> =
       press(Key.ButtonX)
       awaitFocusedPrefix("menu:")
     },
-    Shot("main-menu", "default") {
-      home()
-      press(Key.ButtonStart)
-      awaitFocused("main:Home")
-    },
     // Search.
     Shot("search", "start") {
       search(null)

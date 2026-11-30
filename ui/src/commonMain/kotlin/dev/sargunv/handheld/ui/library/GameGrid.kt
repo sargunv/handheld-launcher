@@ -31,7 +31,6 @@ import dev.sargunv.handheld.ui.design.CoverMark
 import dev.sargunv.handheld.ui.design.CoverTile
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.EmptyState
-import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PlaceholderCover
 import dev.sargunv.handheld.ui.design.PlatformTone
 import dev.sargunv.handheld.ui.design.Turning
@@ -55,9 +54,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
- * The games of [source]'s shelf, open from its tab, under its name between its neighbors'. L and R
- * step between shelves, stopping at the ends, and Back returns to the tab, or Home when Home opened
- * it. A platform's games take its tone.
+ * The games of [source]'s shelf, open from its tab, under the strip of the tab's shelves that
+ * [LibraryHeader] shows. L and R step between shelves, stopping at the ends, and Back returns to
+ * the tab, or Home when Home opened it. A platform's games take its tone.
  */
 @Composable
 internal fun ShelfGames(
@@ -103,24 +102,17 @@ internal fun ShelfGames(
       source = source,
       title = shelf.title,
       backHint = if (view.openedFrom == OpenedFrom.Home) "Home" else "Back",
+      facts = view.shelfSummary?.facts,
       turn = at,
-    ) {
-      NeighborHeader(
-        previous = shelves.getOrNull(at - 1)?.title,
-        title = shelf.title,
-        next = shelves.getOrNull(at + 1)?.title,
-        status = view.shelfSummary?.facts,
-        titleModifier = Modifier.testTag("shelf:${shelf.key}"),
-      )
-    }
+    )
   }
 }
 
 /**
- * The grid of games from [source], under [header]. Select opens its options: the sort, the filter
- * when the source has one, the A–Z jump, and a shelf's Open with. X opens the focused game's menu.
- * Each source keeps its own focus for each sort and filter. Before the first sync it shows
- * placeholders, and without games it says what's missing.
+ * The grid of games from [source], with [facts] about them on the hints' plate. Select opens its
+ * options: the sort, the filter when the source has one, the A–Z jump, and a shelf's Open with. X
+ * opens the focused game's menu. Each source keeps its own focus for each sort and filter. Before
+ * the first sync it shows placeholders, and without games it says what's missing.
  */
 @Composable
 internal fun GameGridPane(
@@ -129,8 +121,8 @@ internal fun GameGridPane(
   source: GridSource,
   title: String,
   backHint: String,
+  facts: String?,
   turn: Int = 0,
-  header: @Composable () -> Unit = {},
 ) {
   val view = state.libraryView
   val grid = view.grid
@@ -149,7 +141,6 @@ internal fun GameGridPane(
     },
   ) {
     Column(Modifier.fillMaxSize()) {
-      header()
       val shownView = view.viewOf(source)
       val filter = if (source.filters) shownView.filter else LibraryFilter.All
       val stateKey = "${source.key}/${shownView.sort}/$filter"
@@ -176,6 +167,7 @@ internal fun GameGridPane(
           if (hasOptions) add(Hint(Action.Options, "Options"))
           add(Hint(Action.Search, "Search"))
         },
+        facts = facts,
       )
     }
     if (optionsOpen) {
@@ -339,7 +331,7 @@ private fun coverArt(game: LibraryGame, platform: String?): CoverArt =
     game.title,
     game.platformSlug,
     platform ?: game.platformSlug.value,
-    (game as? Rom)?.coverSmallUrl,
+    (game as? Rom)?.coverUrl,
   )
 
 /** The mark of [game]'s state on its cover, or null for a game of the server not on the device. */

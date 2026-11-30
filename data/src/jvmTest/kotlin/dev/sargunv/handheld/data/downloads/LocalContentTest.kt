@@ -67,8 +67,7 @@ class LocalContentTest {
       summary = null,
       genres = emptyList(),
       releaseDate = null,
-      coverSmallUrl = null,
-      coverLargeUrl = null,
+      coverUrl = null,
       files = listOf(RomFile(id * 10, fileName, sizeBytes, crc(content), null, sha1)),
       addedAt = Instant.fromEpochSeconds(0),
     )

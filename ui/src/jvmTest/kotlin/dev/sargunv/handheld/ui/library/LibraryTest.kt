@@ -108,7 +108,7 @@ class LibraryTest {
         settings = settings,
       )
     awaitTag("shelf:RecentlyAdded")
-    press(listOf(Key.ButtonStart, Key.DirectionDown, Key.ButtonA))
+    press(Key.ButtonR2)
     awaitTag("place:Library")
     return data
   }
@@ -227,17 +227,18 @@ class LibraryTest {
   }
 
   @Test
-  fun theTabsStayPutAsTheSelectionMoves() = runComposeUiTest {
+  fun theSelectedTabStaysInTheMiddle() = runComposeUiTest {
     openLibrary()
-    val tabs = LibraryTab.entries.map { "library:tab:${it.name}" }
-    fun bounds() = tabs.map { onNodeWithTag(it).getBoundsInRoot() }
-    val onPlatforms = bounds()
+    fun middleOf(tab: LibraryTab) =
+      onNodeWithTag("library:tab:${tab.name}").assertIsSelected().getBoundsInRoot().let {
+        ((it.left + it.right) / 2).value
+      }
+    val middle = middleOf(LibraryTab.Platforms)
+    // To the pixel, which each label is placed on.
     press(Key.ButtonR1)
-    onNodeWithTag("library:tab:Collections").assertIsSelected()
-    assertEquals(onPlatforms, bounds())
+    assertEquals(middle, middleOf(LibraryTab.Collections), 1f)
     press(listOf(Key.ButtonL1, Key.ButtonL1))
-    onNodeWithTag("library:tab:OnDevice").assertIsSelected()
-    assertEquals(onPlatforms, bounds())
+    assertEquals(middle, middleOf(LibraryTab.OnDevice), 1f)
   }
 
   @Test
@@ -483,7 +484,7 @@ class LibraryTest {
         settings = Settings(library = LibrarySettings(tab = LibraryTab.AllGames)),
       )
     awaitTag("shelf:RecentlyAdded")
-    press(listOf(Key.ButtonStart, Key.DirectionDown, Key.ButtonA))
+    press(Key.ButtonR2)
     assertFocused("game:1")
     press(listOf(Key.DirectionRight, Key.DirectionRight))
     assertFocused("game:3")

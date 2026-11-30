@@ -191,8 +191,11 @@ private val Reels =
     Reel("menu", setUp = { home() }) {
       press(Key.ButtonX, 500)
       press(Key.ButtonB, 400)
-      press(Key.ButtonStart, 500)
-      press(Key.ButtonB, 400)
+    },
+    Reel("place", setUp = { home() }) {
+      press(Key.ButtonR2, 500)
+      press(Key.ButtonR2, 500)
+      press(Key.ButtonL2, 500)
     },
     Reel("quick", setUp = { quickMenuReel() }) {
       quickMenuOpen.value = true

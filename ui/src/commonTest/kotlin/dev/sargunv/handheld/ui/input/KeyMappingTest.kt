@@ -15,9 +15,11 @@ class KeyMappingTest {
     assertEquals(Action.Options, actionFor(Key.ButtonSelect))
     assertEquals(Action.PreviousShelf, actionFor(Key.ButtonL1))
     assertEquals(Action.NextShelf, actionFor(Key.ButtonR1))
-    assertEquals(Action.MainMenu, actionFor(Key.ButtonStart))
+    assertEquals(Action.PreviousPlace, actionFor(Key.ButtonL2))
+    assertEquals(Action.NextPlace, actionFor(Key.ButtonR2))
+    assertEquals(Action.Home, actionFor(Key.ButtonStart))
     assertEquals(Action.Left, actionFor(Key.DirectionLeft))
-    assertNull(actionFor(Key.ButtonL2))
+    assertNull(actionFor(Key.ButtonThumbLeft))
   }
 
   @Test
@@ -27,7 +29,9 @@ class KeyMappingTest {
     assertEquals(Action.Back, actionFor(Key.Escape))
     assertEquals(Action.Back, actionFor(Key.Back))
     assertEquals(Action.Menu, actionFor(Key.Tab))
-    assertEquals(Action.MainMenu, actionFor(Key.F1))
+    assertEquals(Action.PreviousPlace, actionFor(Key.LeftBracket))
+    assertEquals(Action.NextPlace, actionFor(Key.RightBracket))
+    assertEquals(Action.Home, actionFor(Key.F1))
     assertEquals(Action.Options, actionFor(Key.F2))
     assertEquals(Action.Search, actionFor(Key.F3))
     assertNull(actionFor(Key.A))

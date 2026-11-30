@@ -143,12 +143,6 @@ class AppState(
     libraryView.open(tab, shelfKey, from)
   }
 
-  /** Goes to [next] from the main menu: the screens over the places close, and [next] shows. */
-  fun goTo(next: Place) {
-    navigator.backToStart()
-    showPlace(next)
-  }
-
   /** Opens search over the current screen, unless it's what shows. */
   fun openSearch() {
     if (navigator.current != Screen.Search) navigator.push(Screen.Search)

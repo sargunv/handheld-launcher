@@ -267,7 +267,7 @@ internal fun ManualSecondary(state: AppState, screen: Screen.Manual) {
     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
       if (rom != null) {
         Cover(
-          coverArt(rom, platform ?: rom.platformSlug.value, large = true),
+          coverArt(rom, platform ?: rom.platformSlug.value),
           Design.metrics.lowerCoverHeight,
         )
       }

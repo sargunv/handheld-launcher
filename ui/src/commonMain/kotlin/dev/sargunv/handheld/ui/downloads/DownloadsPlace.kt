@@ -206,7 +206,7 @@ internal fun DownloadsPlace(state: AppState, onOpen: (Download) -> Unit) {
               PaddingValues(
                 start = metrics.listMargin,
                 end = metrics.listMargin,
-                top = Space.s,
+                top = Space.l,
                 bottom = Space.xl,
               ),
             verticalArrangement = Arrangement.spacedBy(Space.xs),
@@ -292,7 +292,7 @@ private fun DownloadRow(
       download.title,
       rom?.platformSlug ?: PlatformSlug(download.platformFolder),
       platformName,
-      rom?.coverSmallUrl,
+      rom?.coverUrl,
     ),
     facts = "$platformName, ${sizeText(download, status)}",
     modifier = modifier,

@@ -32,8 +32,10 @@ import dev.sargunv.handheld.ui.about.AboutSecondary
 import dev.sargunv.handheld.ui.about.LicenceScreen
 import dev.sargunv.handheld.ui.design.GameStart
 import dev.sargunv.handheld.ui.design.LowerPage
-import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.design.PageName
+import dev.sargunv.handheld.ui.design.TabPlate
+import dev.sargunv.handheld.ui.design.TabTier
+import dev.sargunv.handheld.ui.design.Tabs
 import dev.sargunv.handheld.ui.downloads.DownloadsPlace
 import dev.sargunv.handheld.ui.downloads.DownloadsSecondary
 import dev.sargunv.handheld.ui.downloads.downloadsModel
@@ -51,6 +53,7 @@ import dev.sargunv.handheld.ui.home.HomePlace
 import dev.sargunv.handheld.ui.home.HomeSecondary
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.onAction
+import dev.sargunv.handheld.ui.library.LibraryHeader
 import dev.sargunv.handheld.ui.library.LibraryPlace
 import dev.sargunv.handheld.ui.library.LibrarySecondary
 import dev.sargunv.handheld.ui.library.progress
@@ -72,7 +75,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 
-/** The top-level pages, which the main menu goes to. */
+/** The top-level pages, which the tabs along the top switch, and L2 and R2. */
 enum class Place(val title: String) {
   Home("Home"),
   Library("Library"),
@@ -291,8 +294,9 @@ internal fun coverDescription(game: LibraryGame, status: RomStatus): String {
 }
 
 /**
- * The top-level places, one at a time under a header that names it. Back on any place but Home goes
- * to Home; on Home it does nothing.
+ * The top-level places, one at a time under the tabs that switch them, with L2 and R2. The
+ * Library's own tabs show under the places, on the same plate. Back on any place but Home goes to
+ * Home; on Home it does nothing.
  */
 @Composable
 private fun PlacesScreen(state: AppState, places: SaveableStateHolder, homeKey: String) {
@@ -300,11 +304,26 @@ private fun PlacesScreen(state: AppState, places: SaveableStateHolder, homeKey: 
   downloadsModel(state)
   BackHandler(
     onBack = { state.showPlace(Place.Home) },
-    Modifier.fillMaxSize(),
+    Modifier.fillMaxSize().onAction { action ->
+      // At either end, L2 and R2 stay where they are.
+      val step =
+        when (action) {
+          Action.PreviousPlace -> -1
+          Action.NextPlace -> 1
+          else -> return@onAction false
+        }
+      Place.entries.getOrNull(state.place.ordinal + step)?.let(state::showPlace)
+      true
+    },
     enabled = state.place != Place.Home,
   ) {
     Column(Modifier.fillMaxSize()) {
-      PlaceHeader(state.place)
+      TabPlate {
+        PlaceTabs(state)
+        if (state.place == Place.Library) LibraryHeader(state)
+      }
+      // The tab names the place; this says it as the page's heading.
+      PageName(state.place.title, Modifier.testTag("place:${state.place.name}"))
       Box(Modifier.fillMaxWidth().weight(1f)) {
         places.SaveableStateProvider(if (state.place == Place.Home) homeKey else state.place.name) {
           when (state.place) {
@@ -320,17 +339,23 @@ private fun PlacesScreen(state: AppState, places: SaveableStateHolder, homeKey: 
   }
 }
 
-/**
- * The [place]'s name. Home has no header, so its first shelf starts at the top, and the Library's
- * tabs are its header, so for those it's only what accessibility services say.
- */
+/** The places' tabs, which count the download queue on Downloads'. */
 @Composable
-internal fun PlaceHeader(place: Place) {
-  val tag = Modifier.testTag("place:${place.name}")
-  when (place) {
-    Place.Home,
-    Place.Library -> PageName(place.title, tag)
-    Place.Downloads,
-    Place.Settings -> PageHeader(place.title, titleModifier = tag)
-  }
+private fun PlaceTabs(state: AppState) {
+  val queued = state.data.downloads.queue.collectAsState().value.size
+  val places = Place.entries
+  Tabs(
+    places.map { it.title },
+    selected = state.place.ordinal,
+    onSelect = { state.showPlace(places[it]) },
+    tier = TabTier.Places,
+    previous = Action.PreviousPlace,
+    next = Action.NextPlace,
+    badge = { if (places[it] == Place.Downloads && queued > 0) "$queued" else null },
+    description = {
+      if (places[it] == Place.Downloads && queued > 0) "${places[it].title}, $queued in the queue"
+      else null
+    },
+    tabModifier = { Modifier.testTag("places:tab:${places[it].name}") },
+  )
 }
