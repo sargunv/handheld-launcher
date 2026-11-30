@@ -57,10 +57,13 @@ class ActionInputTest {
   }
 
   @Test
-  fun heldDirectionsRepeatButHeldButtonsDont() = runComposeUiTest {
+  fun heldDirectionsAndShouldersRepeatButOtherButtonsDont() = runComposeUiTest {
     show()
     hold(Key.DirectionRight)
     assertTrue(actions.count { it == Action.Right } > 1, "$actions")
+    actions.clear()
+    hold(Key.ButtonR1)
+    assertTrue(actions.count { it == Action.NextShelf } > 1, "$actions")
     actions.clear()
     hold(Key.ButtonB)
     assertEquals(listOf(Action.Back), actions)

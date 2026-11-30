@@ -17,7 +17,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @Immutable
 sealed interface OpenTarget {
-  /** A top-level place. */
+  /** A tab along the top. */
   data class AtPlace(val place: Place) : OpenTarget
 
   /** The Game screen for the game with RomM id [romId]. */
@@ -29,7 +29,7 @@ sealed interface OpenTarget {
    */
   data class Local(val path: String) : OpenTarget
 
-  /** Library, on [tab], or on the tab it was last left on when null. */
+  /** The Library's [tab], or the one of its tabs that showed last when null. */
   data class Library(val tab: LibraryTab?) : OpenTarget
 
   /** Library: the games of the platform with [slug]. */
@@ -47,7 +47,10 @@ sealed interface OpenTarget {
       val kind = text.substringBefore(':')
       val arg = text.substringAfter(':', missingDelimiterValue = "").ifEmpty { null }
       return when (kind) {
-        "place" -> Place.entries.find { it.name.equals(arg, ignoreCase = true) }?.let(::AtPlace)
+        "place" ->
+          Place.entries
+            .find { it.name.equals(arg?.replace("-", ""), ignoreCase = true) }
+            ?.let(::AtPlace)
         "game" -> arg?.toLongOrNull()?.let(::Game)
         "local" -> arg?.takeIf { it.startsWith('/') }?.let(::Local)
         "library" -> parseLibrary(arg)
@@ -116,21 +119,20 @@ internal suspend fun AppState.open(target: OpenTarget) {
       }
     }
     is OpenTarget.Library -> {
-      showPlace(Place.Library)
       libraryView.close()
-      target.tab?.let { libraryView.tab = it }
+      showPlace((target.tab ?: libraryView.tab).place)
     }
     is OpenTarget.LibraryPlatform -> {
-      showPlace(Place.Library)
       libraryView.close()
+      showPlace(Place.Platforms)
       val platform =
         findOrAfterSync { data.library.platforms().first().find { it.slug == target.slug } }
           ?: return
       openShelf(LibraryTab.Platforms, LibraryShelf.OfPlatform(platform).key)
     }
     is OpenTarget.LibraryCollection -> {
-      showPlace(Place.Library)
       libraryView.close()
+      showPlace(Place.Collections)
       val collection =
         findOrAfterSync {
           data.library.collections().first().find { it.kind == target.kind && it.id == target.id }

@@ -83,8 +83,11 @@ internal object Durations {
   /** The page under an opening one fading away. */
   const val Recede = 110
 
-  /** A tab's content, or a neighbor's, turning in. */
+  /** Content turning to the next, as a menu's to its submenu's. */
   const val Turn = 220
+
+  /** A tab's page sliding across to the next tab's. */
+  const val Page = 280
 
   /** The lower screen's contents leaving their slots, and the next ones arriving. */
   const val SlotOut = 60

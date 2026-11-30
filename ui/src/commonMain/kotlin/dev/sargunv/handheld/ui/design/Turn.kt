@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -230,19 +231,25 @@ internal fun Modifier.recordInto(ghosts: Ghosts): Modifier = drawWithContent {
  */
 @Stable
 internal class PlateRelay {
-  private var plate by mutableStateOf<(@Composable BoxScope.() -> Unit)?>(null)
+  private var plate by mutableStateOf<Held?>(null)
   private var holder: Any? = null
+
+  /** What a [Hold] handed over as it last composed. */
+  private class Held(val content: @Composable BoxScope.() -> Unit)
 
   /**
    * Has the relay draw [content] while this is composed. It hands it over as it composes, so the
    * relay, composed after the content, draws the plate that goes with the content in the same
-   * frame.
+   * frame. It hands it over again each time it composes, since the content may be the same lambda
+   * with new values in it, which the relay, in another composition such as a pager's page's, isn't
+   * told of.
    */
+  @NonSkippableComposable
   @Composable
   fun Hold(content: @Composable BoxScope.() -> Unit) {
     val owner = remember { Any() }
     holder = owner
-    plate = content
+    plate = Held(content)
     DisposableEffect(owner) {
       onDispose {
         // The content that took over may already have handed over its own plate.
@@ -259,7 +266,9 @@ internal class PlateRelay {
   fun Plate(scope: BoxScope) {
     val held = plate ?: return
     CompositionLocalProvider(LocalPlateRelay provides null) {
-      Box(with(scope) { Modifier.align(Alignment.BottomCenter) }) { held() }
+      Box(with(scope) { Modifier.align(Alignment.BottomCenter) }) {
+        key(held) { held.content(this) }
+      }
     }
   }
 }

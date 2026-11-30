@@ -1,5 +1,6 @@
 package dev.sargunv.handheld.ui.library
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -16,7 +17,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.downloads.StorageTarget
 import dev.sargunv.handheld.data.settings.GridView
@@ -37,6 +42,7 @@ import dev.sargunv.handheld.ui.lastPlayed
 import dev.sargunv.handheld.ui.launchApp
 import dev.sargunv.handheld.ui.page
 import dev.sargunv.handheld.ui.places.OpenTarget
+import dev.sargunv.handheld.ui.places.Place
 import dev.sargunv.handheld.ui.platform
 import dev.sargunv.handheld.ui.press
 import dev.sargunv.handheld.ui.rom
@@ -94,11 +100,12 @@ class LibraryTest {
     )
   }
 
-  /** Launches and goes to the Library once the sync has filled it. */
+  /** Launches and goes to the Library's [place] with R once the sync has filled it. */
   private fun ComposeUiTest.openLibrary(
     settings: Settings = Settings(),
     storage: File? = null,
     collections: Boolean = true,
+    place: Place = Place.Platforms,
   ): HandheldData {
     val data =
       launchApp(
@@ -108,8 +115,8 @@ class LibraryTest {
         settings = settings,
       )
     awaitTag("shelf:RecentlyAdded")
-    press(Key.ButtonR2)
-    awaitTag("place:Library")
+    press(List(place.ordinal) { Key.ButtonR1 })
+    awaitTag("place:${place.name}")
     return data
   }
 
@@ -229,53 +236,71 @@ class LibraryTest {
   @Test
   fun theSelectedTabStaysInTheMiddle() = runComposeUiTest {
     openLibrary()
-    fun middleOf(tab: LibraryTab) =
-      onNodeWithTag("library:tab:${tab.name}").assertIsSelected().getBoundsInRoot().let {
+    fun middleOf(place: Place) =
+      onNodeWithTag("places:tab:${place.name}").assertIsSelected().getBoundsInRoot().let {
         ((it.left + it.right) / 2).value
       }
-    val middle = middleOf(LibraryTab.Platforms)
+    val middle = middleOf(Place.Platforms)
     // To the pixel, which each label is placed on.
     press(Key.ButtonR1)
-    assertEquals(middle, middleOf(LibraryTab.Collections), 1f)
+    assertEquals(middle, middleOf(Place.Collections), 1f)
     press(listOf(Key.ButtonL1, Key.ButtonL1))
-    assertEquals(middle, middleOf(LibraryTab.OnDevice), 1f)
+    assertEquals(middle, middleOf(Place.OnDevice), 1f)
   }
 
   @Test
-  fun opensOnPlatformsAndShoulderButtonsSwitchTabsStoppingAtTheEnds() = runComposeUiTest {
+  fun eachTabKeepsItsFocusAndTheLastOneShownStays() = runComposeUiTest {
     val data = openLibrary()
-    onNodeWithTag("library:tab:Platforms").assertIsSelected()
     assertFocused("library:platform:1")
     press(Key.ButtonL1)
-    onNodeWithTag("library:tab:OnDevice").assertIsSelected()
-    awaitText("No games")
-    // At the first tab, L stays.
-    press(Key.ButtonL1)
-    onNodeWithTag("library:tab:OnDevice").assertIsSelected()
+    onNodeWithTag("places:tab:OnDevice").assertIsSelected()
+    awaitText("No games on this device")
     press(listOf(Key.ButtonR1, Key.ButtonR1, Key.ButtonR1))
-    onNodeWithTag("library:tab:AllGames").assertIsSelected()
+    onNodeWithTag("places:tab:AllGames").assertIsSelected()
     // All games is the whole library, in title order.
     assertFocused("game:1")
     press(listOf(Key.DirectionRight, Key.DirectionRight))
-    assertFocused("game:4")
-    // At the last tab, R stays.
-    press(Key.ButtonR1)
-    onNodeWithTag("library:tab:AllGames").assertIsSelected()
     assertFocused("game:4")
     assertEquals(LibraryTab.AllGames, data.settings.settings.value.library.tab)
     // Coming back to a tab focuses what it had focused.
     press(listOf(Key.ButtonL1, Key.ButtonL1))
     assertFocused("library:platform:1")
-    press(Key.ButtonR1)
-    press(Key.ButtonR1)
+    press(listOf(Key.ButtonR1, Key.ButtonR1))
     assertFocused("game:4")
   }
 
   @Test
-  fun opensOnTheTabItWasLastLeftOn() = runComposeUiTest {
-    openLibrary(Settings(library = LibrarySettings(tab = LibraryTab.Collections)))
-    onNodeWithTag("library:tab:Collections").assertIsSelected()
-    assertFocused("library:collection:Regular:1")
+  fun theLibraryOpensOnTheTabShownLast() = runComposeUiTest {
+    launchApp(
+      temp,
+      server(collections = true),
+      settings = Settings(library = LibrarySettings(tab = LibraryTab.Collections)),
+      open = OpenTarget.Library(null),
+    )
+    awaitFocused("library:collection:Regular:1")
+    onNodeWithTag("places:tab:Collections").assertIsSelected()
+  }
+
+  @Test
+  fun aSwipeAcrossThePageOrADragOfTheTabsSwitchesTabs() = runComposeUiTest {
+    openLibrary()
+    assertFocused("library:platform:1")
+    // The platforms scroll up and down, so a swipe across moves the pages.
+    onNodeWithTag("library:shelves").performTouchInput { swipeLeft() }
+    awaitFocused("library:collection:Regular:1")
+    onNodeWithTag("places:tab:Collections").assertIsSelected()
+    // Dragging the tabs by one label's distance moves back one.
+    fun middleOf(place: Place) =
+      onNodeWithTag("places:tab:${place.name}").getBoundsInRoot().let {
+        ((it.left + it.right) / 2).value
+      }
+    val distance = middleOf(Place.Collections) - middleOf(Place.Platforms)
+    onNodeWithTag("places:tab:Platforms").performTouchInput {
+      val y = centerY
+      swipe(Offset(centerX, y), Offset(centerX + distance.dp.toPx(), y), durationMillis = 1_000)
+    }
+    awaitFocused("library:platform:1")
+    onNodeWithTag("places:tab:Platforms").assertIsSelected()
   }
 
   @Test
@@ -283,7 +308,7 @@ class LibraryTest {
     val storage = temp.newFolder()
     File(storage, "ROMs/p1").mkdirs()
     File(storage, "ROMs/p1/Zulu.bin").writeText("game")
-    openLibrary(Settings(library = LibrarySettings(tab = LibraryTab.OnDevice)), storage = storage)
+    openLibrary(storage = storage, place = Place.OnDevice)
     assertFocused("game:3")
     onNodeWithTag("game:1").assertDoesNotExist()
     // Every game here is on the device, so nothing filters them.
@@ -334,7 +359,7 @@ class LibraryTest {
   fun collectionsOpenTheirGamesAndShoulderButtonsStepBetweenThem() = runComposeUiTest {
     openLibrary()
     press(Key.ButtonR1)
-    onNodeWithTag("library:tab:Collections").assertIsSelected()
+    onNodeWithTag("places:tab:Collections").assertIsSelected()
     assertFocused("library:collection:Regular:1")
     onNodeWithTag("library:collection:Regular:1").assertContentDescriptionEquals("Couch, 2 games")
     press(Key.ButtonA)
@@ -352,7 +377,7 @@ class LibraryTest {
     // Back returns to the tab, on the collection it was in.
     press(Key.ButtonB)
     assertFocused("library:collection:Regular:2")
-    onNodeWithTag("library:tab:Collections").assertIsSelected()
+    onNodeWithTag("places:tab:Collections").assertIsSelected()
     onNodeWithTag("library:collection:Regular:3").assertDoesNotExist()
   }
 
@@ -481,10 +506,9 @@ class LibraryTest {
             },
           )
         },
-        settings = Settings(library = LibrarySettings(tab = LibraryTab.AllGames)),
       )
     awaitTag("shelf:RecentlyAdded")
-    press(Key.ButtonR2)
+    press(List(Place.AllGames.ordinal) { Key.ButtonR1 })
     assertFocused("game:1")
     press(listOf(Key.DirectionRight, Key.DirectionRight))
     assertFocused("game:3")

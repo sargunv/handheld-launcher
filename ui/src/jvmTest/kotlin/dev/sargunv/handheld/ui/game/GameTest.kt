@@ -114,9 +114,9 @@ class GameTest {
     }
   }
 
-  /** Goes from Home to Settings → Open with with R2, focusing its first setting. */
+  /** Goes from Home to Settings → Open with with R, focusing its first setting. */
   private fun ComposeUiTest.openOpenWithSettings() {
-    press(List(3) { Key.ButtonR2 })
+    press(List(6) { Key.ButtonR1 })
     awaitTag("settings:RomM")
     // RomM, then Open with.
     press(Key.DirectionDown)

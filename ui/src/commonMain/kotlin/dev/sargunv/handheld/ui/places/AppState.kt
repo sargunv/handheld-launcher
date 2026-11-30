@@ -125,11 +125,13 @@ class AppState(
   internal val homeStarts: Flow<Unit> = homeStartRequests.receiveAsFlow()
 
   /**
-   * Shows [next]. Leaving the Library closes a shelf that Home opened, since Back on it goes Home.
+   * Shows the tab [next]. Leaving a tab closes the platform or collection open over it, so the tab
+   * shows as itself when it's back.
    */
   fun showPlace(next: Place) {
     if (next == place) return
-    if (place == Place.Library && libraryView.openedFrom == OpenedFrom.Home) libraryView.close()
+    libraryView.close()
+    next.libraryTab?.let { libraryView.tab = it }
     place = next
   }
 
@@ -138,8 +140,7 @@ class AppState(
    * there. Back on it returns to where it was opened [from].
    */
   fun openShelf(tab: LibraryTab, shelfKey: String, from: OpenedFrom = OpenedFrom.Tab) {
-    showPlace(Place.Library)
-    libraryView.tab = tab
+    showPlace(tab.place)
     libraryView.open(tab, shelfKey, from)
   }
 
@@ -181,7 +182,7 @@ internal fun AppState.gameInMemory(key: GameKey): LibraryGame? {
   val described =
     listOfNotNull(
         home.description.value,
-        if (place == Place.Library) libraryView.description.value else null,
+        if (place.libraryTab != null) libraryView.description.value else null,
       )
       .filterIsInstance<Description.OfGame>()
       .map { it.game }

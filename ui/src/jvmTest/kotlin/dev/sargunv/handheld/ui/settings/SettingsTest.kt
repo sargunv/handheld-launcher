@@ -223,7 +223,7 @@ class SettingsTest {
     awaitText("Sign-in refused")
     onNodeWithTag("sync:status").assertTextEquals("Sign-in refused")
 
-    press(List(3) { Key.ButtonR2 })
+    press(List(6) { Key.ButtonR1 })
     awaitFocused("settings:RomM")
     press(Key.DirectionRight)
     awaitTag("settings:romm:signInAgain")

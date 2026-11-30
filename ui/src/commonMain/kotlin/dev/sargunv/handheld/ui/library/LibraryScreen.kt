@@ -3,12 +3,13 @@ package dev.sargunv.handheld.ui.library
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
@@ -30,7 +31,6 @@ import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.domain.Rom
-import dev.sargunv.handheld.ui.design.Turning
 import dev.sargunv.handheld.ui.game.AppCatalog
 import dev.sargunv.handheld.ui.navigation.Navigator
 import dev.sargunv.handheld.ui.places.AppState
@@ -42,13 +42,12 @@ import dev.sargunv.handheld.ui.places.key
 import dev.sargunv.handheld.ui.places.rested
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -108,8 +107,8 @@ internal class GridGames(
 }
 
 /**
- * The Library's state holder, which its upper and lower screens share: the shelves of [tab], the
- * grid of games on it or on the shelf open over it, the focused item, and its description.
+ * The Library's state holder, which its upper and lower screens share: the shelves of each tab, the
+ * grids of games of the tabs and shelves that show, the focused item, and its description.
  *
  * It lives as long as the Places entry is on the back stack, which is the navigator's first and
  * never leaves it, in the store the [Navigator] keeps for that entry. So it keeps loading while
@@ -128,7 +127,7 @@ internal constructor(
 ) : ViewModel(scope) {
   private var shownTab by mutableStateOf(data.settings.settings.value.library.tab)
 
-  /** The tab that shows, which stays between launches. */
+  /** The Library's tab that showed last, which stays between launches. */
   var tab: LibraryTab
     get() = shownTab
     set(value) {
@@ -141,6 +140,10 @@ internal constructor(
 
   /** Where the shelf's games, open over its tab, were opened from, or null while the tab shows. */
   var openedFrom: OpenedFrom? by mutableStateOf(null)
+    private set
+
+  /** How many times a shelf has opened, so a tab's list starts afresh after each. */
+  internal var openings by mutableIntStateOf(0)
     private set
 
   // The settings change from here and from elsewhere, so a change shows at once and still follows.
@@ -174,8 +177,14 @@ internal constructor(
   private var collectionSummaries: List<ShelfSummary>? by
     mutableStateOf(data.shelves.collections.value?.let(::collectionSummaries))
 
-  /** The ROMs of the last source to load. */
-  private var loaded: LoadedRoms? by mutableStateOf(null)
+  /** The ROMs of each source whose grid is wanted, by its key, once they've loaded. */
+  private val loaded = mutableStateMapOf<String, List<Rom>>()
+
+  /** The sources whose grids show, by their keys, with how many places show each. */
+  private val wanted = mutableStateMapOf<String, Pair<GridSource, Int>>()
+
+  /** The games of each source, by its key, as [gridOf] gives them. */
+  private val grids = mutableMapOf<String, State<GridGames?>>()
 
   private val platformShelves by derivedStateOf { platformSummaries?.map { it.shelf } }
   private val collectionShelves by derivedStateOf { collectionSummaries?.map { it.shelf } }
@@ -194,6 +203,7 @@ internal constructor(
   fun open(tab: LibraryTab, key: String, from: OpenedFrom) {
     focusShelf(tab, key)
     openedFrom = from
+    openings++
   }
 
   /** Closes the open shelf, back to its tab. */
@@ -250,12 +260,30 @@ internal constructor(
     }
   }
 
-  /** The games of [source] under the sort and the filter, or null while they load. */
-  internal val grid: GridGames? by derivedStateOf {
-    val source = source ?: return@derivedStateOf null
-    val roms = loaded?.takeIf { it.source == source.key }?.roms ?: return@derivedStateOf null
-    val statuses = statuses ?: return@derivedStateOf null
-    val local = local ?: return@derivedStateOf null
+  /** The games of [source], the grid that shows, under the sort and the filter. */
+  internal val grid: GridGames?
+    get() = source?.let(::gridOf)
+
+  /**
+   * The games of [source] under its sort and filter, or null until they load. Only a source whose
+   * grid is [wanted][want], or the one that shows, loads.
+   */
+  internal fun gridOf(source: GridSource): GridGames? =
+    grids.getOrPut(source.key) { derivedStateOf { gamesOf(source) } }.value
+
+  /** Has [source]'s games load until the returned function is called. */
+  internal fun want(source: GridSource): () -> Unit {
+    wanted[source.key] = source to (wanted[source.key]?.second ?: 0) + 1
+    return {
+      val count = wanted[source.key]?.second ?: 0
+      if (count <= 1) wanted.remove(source.key) else wanted[source.key] = source to count - 1
+    }
+  }
+
+  private fun gamesOf(source: GridSource): GridGames? {
+    val roms = loaded[source.key] ?: return null
+    val statuses = statuses ?: return null
+    val local = local ?: return null
     val games =
       when (source) {
         // The local games are on the device, and in the whole library.
@@ -269,7 +297,7 @@ internal constructor(
           }
       }
     val view = viewOf(source)
-    GridGames(
+    return GridGames(
       games,
       if (source.filters) view.filter else LibraryFilter.All,
       view.sort,
@@ -332,10 +360,20 @@ internal constructor(
     launch { cache.collectionRoms().collect { collectionRoms = it } }
     launch { data.statuses.filterNotNull().collect { statuses = it } }
     launch { data.games.localGames().collect { local = it } }
-    snapshotFlow { source }
-      .distinctUntilChangedBy { it?.key }
-      .collectLatest { source ->
-        if (source != null) romsOf(source).collect { loaded = LoadedRoms(source.key, it) }
+    // Each source shown, or sliding into view, loads while it shows, and is let go after.
+    val loading = mutableMapOf<String, Job>()
+    snapshotFlow { (listOfNotNull(source) + wanted.values.map { it.first }).associateBy { it.key } }
+      .collect { sources ->
+        for (key in loading.keys - sources.keys) {
+          loading.remove(key)?.cancel()
+          loaded.remove(key)
+          grids.remove(key)
+        }
+        for ((key, source) in sources) {
+          if (key !in loading) {
+            loading[key] = launch { romsOf(source).collect { loaded[key] = it } }
+          }
+        }
       }
   }
 
@@ -364,32 +402,3 @@ internal constructor(
 @Composable
 internal fun libraryModel(state: AppState): LibraryModel =
   viewModel(factory = remember(state) { LibraryModel.factory(state) })
-
-/** The [roms] of the grid source with the key [source]. */
-private class LoadedRoms(val source: String, val roms: List<Rom>)
-
-/**
- * Library: four tabs, which L and R switch between. On device and All games are grids of games.
- * Platforms and Collections are grids of shelves, each of which opens as a grid of its games, where
- * L and R step to the neighboring shelves and Back returns to the tab.
- */
-@Composable
-internal fun LibraryPlace(state: AppState) {
-  val view = libraryModel(state)
-  // Each grid of games, sort and filter keeps its own focus and scroll position.
-  val gridStates = rememberSaveableStateHolder()
-  // A shelf's games open from its tile, and Back returns to it.
-  val source = view.source
-  Turning(
-    source,
-    order = { if (it is GridSource.OfShelf) 1 else 0 },
-    key = { it is GridSource.OfShelf },
-    into = true,
-  ) {
-    if (source is GridSource.OfShelf) {
-      ShelfGames(state, source, gridStates)
-    } else {
-      LibraryTabs(state, source, gridStates)
-    }
-  }
-}

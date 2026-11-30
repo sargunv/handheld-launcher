@@ -20,7 +20,6 @@ import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
-import dev.sargunv.handheld.data.settings.LibraryTab
 import dev.sargunv.handheld.ui.dualscreen.DualScreenLayout
 import dev.sargunv.handheld.ui.places.LOWER_SCREEN
 import dev.sargunv.handheld.ui.places.OpenTarget
@@ -68,8 +67,8 @@ class LowerScreenFramesTest {
 
   @Test
   fun libraryFocusMoves() = frames {
-    app(OpenTarget.Library(LibraryTab.Platforms))
-    awaitTag("library:tab:Platforms")
+    app(OpenTarget.AtPlace(Place.Platforms))
+    awaitTag("places:tab:Platforms")
     awaitFocusedPrefix("library:platform:")
     assertFramesBetween(Key.DirectionRight)
     // Into a platform's games, and along them.

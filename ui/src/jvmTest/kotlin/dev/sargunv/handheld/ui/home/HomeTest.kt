@@ -134,9 +134,9 @@ class HomeTest {
     waitForIdle()
   }
 
-  /** Goes to [place] from Home with R2, as the player would. */
+  /** Goes to [place] from Home with R, as the player would. */
   private fun ComposeUiTest.goFromHome(place: Place) {
-    press(List(place.ordinal) { Key.ButtonR2 })
+    press(List(place.ordinal) { Key.ButtonR1 })
     awaitTag("place:${place.name}")
   }
 
@@ -196,24 +196,19 @@ class HomeTest {
   }
 
   @Test
-  fun l2AndR2SwitchPlacesAndBackComesHome() = runComposeUiTest {
+  fun lAndRSwitchTabsAndBackComesHome() = runComposeUiTest {
     launch()
     awaitTag("RecentlyPlayed:2")
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.DirectionRight))
     assertFocused("RecentlyAdded:2")
-    // L2 stops at Home, and R2 stops at Settings.
-    press(Key.ButtonL2)
+    // L stops at Home, and R stops at Settings.
+    press(Key.ButtonL1)
     assertFocused("RecentlyAdded:2")
-    press(List(4) { Key.ButtonR2 })
+    press(List(7) { Key.ButtonR1 })
     awaitTag("place:Settings")
-    press(List(2) { Key.ButtonL2 })
-    awaitTag("library:platform:1")
-    onNodeWithTag("places:tab:Library").assertIsSelected()
-    assertFocused("library:platform:1")
-    // L and R switch the Library's tabs, not places.
-    press(Key.ButtonR1)
-    onNodeWithTag("place:Library").assertExists()
-    onNodeWithTag("library:tab:Collections").assertIsSelected()
+    press(List(4) { Key.ButtonL1 })
+    awaitFocused("library:platform:1")
+    onNodeWithTag("places:tab:Platforms").assertIsSelected()
     // Back goes Home, with focus where it was.
     press(Key.ButtonB)
     onNodeWithTag("place:Home").assertExists()
@@ -228,7 +223,7 @@ class HomeTest {
   fun startGoesHomeFromInsideAPlace() = runComposeUiTest {
     launch()
     awaitTag("RecentlyPlayed:2")
-    goFromHome(Place.Library)
+    goFromHome(Place.Platforms)
     press(Key.ButtonA)
     awaitTag("shelf:platform:1")
     press(Key.ButtonStart)
@@ -263,16 +258,16 @@ class HomeTest {
     onNodeWithTag("hint:Confirm").assertTextEquals("A", "Open")
     press(Key.ButtonA)
     awaitTag("shelf:collection:Regular:1")
-    onNodeWithTag("place:Library").assertExists()
+    onNodeWithTag("place:Collections").assertExists()
     awaitFocused("game:1")
     onNodeWithTag("game:3").assertDoesNotExist()
     onNodeWithTag("hint:Back").assertTextEquals("B", "Home")
     press(Key.ButtonB)
     onNodeWithTag("place:Home").assertExists()
     awaitFocused("collection:Regular:1")
-    // The Library shows the collection's tab, with it focused.
-    goFromHome(Place.Library)
-    onNodeWithTag("library:tab:Collections").assertIsSelected()
+    // The Collections tab shows the collection focused.
+    goFromHome(Place.Collections)
+    onNodeWithTag("places:tab:Collections").assertIsSelected()
     awaitFocused("library:collection:Regular:1")
   }
 
@@ -284,7 +279,7 @@ class HomeTest {
     assertFocused("RecentlyAdded:2")
     pressHome()
     awaitFocused("RecentlyPlayed:2")
-    goFromHome(Place.Library)
+    goFromHome(Place.Platforms)
     awaitTag("library:platform:1")
     pressHome()
     onNodeWithTag("place:Home").assertExists()
@@ -331,13 +326,13 @@ class HomeTest {
   fun homeClosesAnOpenDialogFirst() = runComposeUiTest {
     launch()
     awaitTag("RecentlyPlayed:2")
-    goFromHome(Place.Library)
+    goFromHome(Place.Platforms)
     awaitFocused("library:platform:1")
     press(Key.ButtonX)
     awaitTag("menu:open-with")
     pressHome()
     onNodeWithTag("menu:open-with").assertDoesNotExist()
-    onNodeWithTag("place:Library").assertExists()
+    onNodeWithTag("place:Platforms").assertExists()
     assertFocused("library:platform:1")
     // The next press goes Home.
     pressHome()
@@ -377,7 +372,7 @@ class HomeTest {
         .fetchSemanticsNodes()
         .isNotEmpty()
     }
-    press(List(2) { Key.ButtonR2 })
+    press(List(5) { Key.ButtonR1 })
     awaitTag("download:2")
     // The test server doesn't serve the game, so the download fails and waits for a retry.
     awaitText("Download failed\nNot found")

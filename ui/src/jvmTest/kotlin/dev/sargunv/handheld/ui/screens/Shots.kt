@@ -47,6 +47,7 @@ import dev.sargunv.handheld.ui.manual.GameManual
 import dev.sargunv.handheld.ui.manual.manualOf
 import dev.sargunv.handheld.ui.places.OpenTarget
 import dev.sargunv.handheld.ui.places.Place
+import dev.sargunv.handheld.ui.places.place
 import dev.sargunv.handheld.ui.play.AchievementItem
 import dev.sargunv.handheld.ui.play.GameAchievements
 import dev.sargunv.handheld.ui.play.PlayLowerContent
@@ -337,7 +338,7 @@ private fun Stage.search(query: String?) {
 /** The Library on [tab], with focus on an item whose tag starts with [focus]. */
 private fun Stage.libraryTab(tab: LibraryTab, focus: String) {
   app(OpenTarget.Library(tab))
-  awaitTag("library:tab:${tab.name}")
+  awaitTag("places:tab:${tab.place.name}")
   awaitFocusedPrefix(focus)
 }
 
@@ -348,7 +349,7 @@ private fun Stage.libraryTab(tab: LibraryTab, focus: String) {
  */
 private fun Stage.libraryGames(tab: LibraryTab, roms: List<FakeRom>) {
   app(OpenTarget.Library(tab))
-  awaitTag("library:tab:${tab.name}")
+  awaitTag("places:tab:${tab.place.name}")
   val first = roms.minBy { it.title.lowercase() }
   awaitNodes(
     "${roms.size + 1} games, with focus on ${first.title}",

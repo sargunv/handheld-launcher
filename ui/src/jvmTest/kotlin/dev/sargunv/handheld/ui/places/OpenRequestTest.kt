@@ -59,7 +59,7 @@ class OpenRequestTest {
   fun aPlatformOpensItsShelfOverThePlatforms() = runComposeUiTest {
     launchApp(temp, server, open = OpenTarget.LibraryPlatform(PlatformCatalog.GB))
     awaitTag("shelf:platform:1")
-    onNodeWithTag("place:Library").assertExists()
+    onNodeWithTag("place:Platforms").assertExists()
     press(Key.ButtonB)
     awaitFocused("library:platform:1")
   }

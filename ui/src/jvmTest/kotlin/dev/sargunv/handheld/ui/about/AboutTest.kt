@@ -55,7 +55,7 @@ class AboutTest {
     waitUntil(timeoutMillis = 5_000) {
       onAllNodes(hasText("Offline")).fetchSemanticsNodes().isNotEmpty()
     }
-    press(List(3) { Key.ButtonR2 })
+    press(List(6) { Key.ButtonR1 })
     awaitFocused("settings:RomM")
     repeat(6) { if (!isFocused("settings:About")) press(Key.DirectionDown) }
     onNodeWithTag("settings:About").assertIsFocused()
