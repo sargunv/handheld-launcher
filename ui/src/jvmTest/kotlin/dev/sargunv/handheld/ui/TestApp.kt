@@ -35,6 +35,7 @@ import dev.sargunv.handheld.ui.places.OpenTarget
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
@@ -46,7 +47,7 @@ internal const val TestServer = "https://romm.test"
 /**
  * Shows the app, signed in to [TestServer] unless [credentials] says otherwise, with [settings],
  * and with its data and covers in new folders of [temp]. It shows [open] once signed in, and takes
- * each of [homePresses] as a press of HOME.
+ * each of [homePresses] as a press of HOME, and tells the time by [clock].
  *
  * @return the app's data, whose RomM client talks to [server], and whose settings change as the app
  *   changes them.
@@ -67,6 +68,7 @@ internal fun ComposeUiTest.launchApp(
   open: OpenTarget? = null,
   homePresses: Flow<Unit> = emptyFlow(),
   layout: DualScreenLayout = DualScreenLayout.Frame,
+  clock: Clock = Clock.System,
 ): HandheldData {
   lateinit var data: HandheldData
   setContent {
@@ -83,6 +85,7 @@ internal fun ComposeUiTest.launchApp(
           storage = { storage },
           scope = scope,
           engine = server(),
+          clock = clock,
         )
         .also {
           it.settings.update { settings }

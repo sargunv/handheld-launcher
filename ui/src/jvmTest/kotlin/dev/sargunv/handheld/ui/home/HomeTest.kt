@@ -51,6 +51,9 @@ import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -114,6 +117,7 @@ class HomeTest {
     storage: List<StorageTarget> = emptyList(),
     launcher: GameLauncher = GameLauncher.Unsupported,
     hold: CompletableDeferred<Unit> = held,
+    clock: Clock = Clock.System,
   ) =
     launchApp(
       temp,
@@ -123,6 +127,7 @@ class HomeTest {
       launcher = launcher,
       homePresses = homePresses.receiveAsFlow(),
       layout = DualScreenLayout.Separate,
+      clock = clock,
     )
 
   private fun ComposeUiTest.pressHome() {
@@ -498,6 +503,21 @@ class HomeTest {
     awaitText("All shelves off")
     press(Key.ButtonSelect)
     assertFocused("options:RecentlyPlayed")
+  }
+
+  @Test
+  fun saysHowLongAgoTheLibrarySynced() = runComposeUiTest {
+    var now = Instant.parse("2025-03-01T12:00:00Z")
+    launch(
+      clock =
+        object : Clock {
+          override fun now() = now
+        },
+    )
+    awaitText("Synced just now")
+    now += 3.minutes
+    mainClock.advanceTimeBy(1.minutes.inWholeMilliseconds)
+    onNodeWithTag("sync:status").assertTextEquals("Synced 3 minutes ago")
   }
 
   @Test
