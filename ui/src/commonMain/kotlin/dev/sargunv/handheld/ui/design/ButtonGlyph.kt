@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.sargunv.handheld.ui.input.FacePosition
@@ -160,11 +161,14 @@ private val PadButton.position: FacePosition
 
 /**
  * [text] in the glyph role, placed so its capitals sit on the middle of its bounds. The font's
- * ascent and descent aren't even about its capitals, so centring the line box would set them low.
+ * ascent and descent aren't even about its capitals, so centring the line box would set them low,
+ * and a letter's sides aren't even about its advance, so centring that would set an A to the left:
+ * across, it's the ink that's centred.
  */
 @Composable
 internal fun CapCentered(text: String, modifier: Modifier, color: Color = Color.Unspecified) {
   val style = Design.type.glyph
+  val measurer = rememberTextMeasurer()
   Layout({ StyledText(text, style, color = color, maxLines = 1) }, modifier) {
     measurables,
     constraints ->
@@ -173,8 +177,11 @@ internal fun CapCentered(text: String, modifier: Modifier, color: Color = Color.
     val height = maxOf(constraints.minHeight, label.height)
     val capHeight = style.fontSize.toPx() * CapHeight
     val baseline = (height + capHeight) / 2
+    val ink =
+      measurer.measure(text, style, maxLines = 1).getPathForRange(0, text.length).getBounds()
+    val left = width / 2f - ink.center.x
     layout(width, height) {
-      label.place((width - label.width) / 2, (baseline - label[FirstBaseline]).roundToInt())
+      label.place(left.roundToInt(), (baseline - label[FirstBaseline]).roundToInt())
     }
   }
 }
