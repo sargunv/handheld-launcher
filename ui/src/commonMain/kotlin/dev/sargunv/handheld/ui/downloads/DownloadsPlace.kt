@@ -292,7 +292,7 @@ private fun DownloadRow(
       download.title,
       rom?.platformSlug ?: PlatformSlug(download.platformFolder),
       platformName,
-      rom?.coverSmallUrl,
+      rom?.coverUrl,
     ),
     facts = "$platformName, ${sizeText(download, status)}",
     modifier = modifier,

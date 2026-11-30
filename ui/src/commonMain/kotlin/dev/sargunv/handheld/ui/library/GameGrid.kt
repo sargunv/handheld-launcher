@@ -339,7 +339,7 @@ private fun coverArt(game: LibraryGame, platform: String?): CoverArt =
     game.title,
     game.platformSlug,
     platform ?: game.platformSlug.value,
-    (game as? Rom)?.coverSmallUrl,
+    (game as? Rom)?.coverUrl,
   )
 
 /** The mark of [game]'s state on its cover, or null for a game of the server not on the device. */

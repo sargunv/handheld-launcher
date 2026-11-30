@@ -66,7 +66,7 @@ internal fun GameSecondary(state: AppState, key: GameKey, playable: Boolean = tr
       screenshots,
       screenshot,
       { screenshot = it },
-      coverArt(current, shown.platform, large = true),
+      coverArt(current, shown.platform),
       current.platformSlug,
       // As tall as its room allows, and no taller, so the history sits right under it.
       Modifier.fillMaxWidth().weight(1f, fill = false),

@@ -32,8 +32,7 @@ class LibrarySearchTest {
       summary = null,
       genres = emptyList(),
       releaseDate = null,
-      coverSmallUrl = null,
-      coverLargeUrl = null,
+      coverUrl = null,
       files = emptyList(),
       addedAt = Instant.parse("2025-01-01T00:00:00Z"),
     )

@@ -40,8 +40,7 @@ class GameLayoutTest {
       summary = null,
       genres = emptyList(),
       releaseDate = null,
-      coverSmallUrl = null,
-      coverLargeUrl = null,
+      coverUrl = null,
       files = files.mapIndexed { i, name -> RomFile(i.toLong(), name, 0) },
       addedAt = Instant.fromEpochSeconds(0),
     )

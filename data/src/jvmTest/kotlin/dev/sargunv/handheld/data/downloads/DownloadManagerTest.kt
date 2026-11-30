@@ -150,8 +150,7 @@ class DownloadManagerTest {
       summary = null,
       genres = emptyList(),
       releaseDate = null,
-      coverSmallUrl = null,
-      coverLargeUrl = null,
+      coverUrl = null,
       files = files.map { RomFile(it.id, it.name, it.size) },
       addedAt = Instant.fromEpochSeconds(0),
     )

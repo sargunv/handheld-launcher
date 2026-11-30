@@ -133,8 +133,7 @@ internal fun RommRom.toDomain(client: RommClient): Rom {
     summary = summary,
     genres = metadatum?.genres.orEmpty(),
     releaseDate = metadatum?.firstReleaseDate?.let(Instant::fromEpochMilliseconds),
-    coverSmallUrl = coverUrl(pathCoverSmall, client),
-    coverLargeUrl = coverUrl(pathCoverLarge, client),
+    coverUrl = coverUrl(pathCoverLarge?.ifBlank { null } ?: pathCoverSmall, client),
     files = files.map { it.toDomain() },
     addedAt = createdAt,
     screenshotUrls = screenshots.filter { it.isNotBlank() }.map(client::resolve),
@@ -161,7 +160,9 @@ private const val PLATFORM_ART_PATH = "/assets/platforms"
 /** Where RomM serves the files it keeps, such as covers, screenshots and manuals. */
 private const val RESOURCES_PATH = "/assets/romm/resources"
 
-/** The cover RomM keeps, else the metadata source's. RomM sends an empty string for none. */
+/**
+ * The cover RomM keeps at [path], else the metadata source's. RomM sends an empty string for none.
+ */
 private fun RommRom.coverUrl(path: String?, client: RommClient): String? =
   path?.takeIf { it.isNotBlank() }?.let(client::resolve) ?: urlCover?.takeIf { it.isNotBlank() }
 

@@ -60,8 +60,7 @@ class DeviceGamesTest {
       summary = null,
       genres = emptyList(),
       releaseDate = null,
-      coverSmallUrl = null,
-      coverLargeUrl = null,
+      coverUrl = null,
       files = files,
       addedAt = Instant.fromEpochSeconds(0),
     )
