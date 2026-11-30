@@ -26,12 +26,15 @@ import java.util.Locale
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** The sections the Game page scrolls through, for [game], as its page's [shown] has them. */
+/**
+ * The sections the Game page scrolls through, for [game], as its page's [shown] has them. A tap on
+ * Saves calls [onSaveHistory], to open the game's save history.
+ */
 @Composable
-internal fun GameSections(game: LibraryGame, shown: GameState) {
+internal fun GameSections(game: LibraryGame, shown: GameState, onSaveHistory: (Rom) -> Unit) {
   when (game) {
     is Rom -> {
-      SavesSection(shown.saves)
+      SavesSection(shown.saves) { onSaveHistory(game) }
       AboutSection(game, shown.collections.orEmpty())
       shown.achievements.read?.let { AchievementsSection(it) }
     }
@@ -103,12 +106,12 @@ private val ReleaseDateFormat = DateTimeFormatter.ofPattern("d MMM yyyy", Locale
 /**
  * Saves: where the game's saves stand, one line per app it has saves of, which answers whether the
  * player's progress is safe and up to date, and where they last played. Earlier versions are on the
- * Save history page, from the menu.
+ * Save history page, from the menu or a tap here, which calls [onTap].
  */
 @Composable
-private fun SavesSection(saves: Remote<GameSaves>) {
+private fun SavesSection(saves: Remote<GameSaves>, onTap: () -> Unit) {
   val lines = remember(saves) { saves.read?.lines(Clock.System.now()).orEmpty() }
-  Section("Saves", Modifier.testTag("game:saves")) {
+  Section("Saves", Modifier.testTag("game:saves"), onTap = onTap) {
     for (line in lines) {
       Field(line.state, Modifier.testTag("game:saves:line"), name = line.app, detail = line.detail)
     }

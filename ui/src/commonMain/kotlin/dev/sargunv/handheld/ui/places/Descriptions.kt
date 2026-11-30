@@ -153,16 +153,27 @@ private fun whereLines(game: LibraryGame, status: RomStatus?): Pair<String?, Str
 private fun String.capitalized() = replaceFirstChar { it.uppercase() }
 
 /**
- * A game's shortcuts: first, play, download or retry it for its [status], and second, open its Game
- * page, which stays in its slot while the first is empty, as during a download.
+ * A game's shortcuts: first, play, download, retry or cancel its download for its [status], and
+ * second, open its Game page.
  */
 @Composable
 private fun PlateScope.GameShortcuts(state: AppState, game: LibraryGame, status: RomStatus?) {
   if (status == null) {
     PlaceholderTouchButton(PlateSlot.First)
   } else {
-    touchPrimary(game, status)?.let { (label, action) ->
-      TouchButton(PlateSlot.First, label, { action(state) }, primary = true, tag = "touch:primary")
+    val primary = touchPrimary(game, status)
+    when {
+      primary != null -> {
+        val (label, action) = primary
+        TouchButton(
+          PlateSlot.First,
+          label,
+          { action(state) },
+          primary = true,
+          tag = "touch:primary",
+        )
+      }
+      game is Rom && status.isUnderway -> CancelDownloadButton(state, game)
     }
   }
   TouchButton(
@@ -172,6 +183,24 @@ private fun PlateScope.GameShortcuts(state: AppState, game: LibraryGame, status:
     tag = "touch:game",
   )
 }
+
+/**
+ * The touch shortcut that cancels [rom]'s download, while it's queued or downloading, in the slot
+ * of the one that plays it once it's done. It isn't the page's main action, so it's quiet.
+ */
+@Composable
+internal fun PlateScope.CancelDownloadButton(state: AppState, rom: Rom) {
+  TouchButton(
+    PlateSlot.First,
+    "Cancel download",
+    { state.data.downloads.cancel(rom.id) },
+    tag = "touch:cancel-download",
+  )
+}
+
+/** Whether a download of the game with [this] status is queued or under way. */
+internal val RomStatus.isUnderway: Boolean
+  get() = this == RomStatus.Queued || this is RomStatus.Downloading
 
 /** The touch shortcut that gets or plays [game] for its [status], or null while it's on its way. */
 private fun touchPrimary(
