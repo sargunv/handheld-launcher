@@ -12,6 +12,7 @@ import dev.sargunv.handheld.data.saves.SaveOrigin
 import dev.sargunv.handheld.data.saves.SaveState
 import dev.sargunv.handheld.data.saves.SaveStatus
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -73,6 +74,15 @@ class PlayLowerScreenTest {
     onNodeWithTag("play:awake").assertDoesNotExist()
     // Back to black, without the label.
     onNodeWithText("Tap for manual and saves").assertDoesNotExist()
+  }
+
+  @Test
+  fun awakeInTheBuiltInSessionItsMenuShortcutOpensTheMenu() = runComposeUiTest {
+    var menus = 0
+    setContent { PlayLowerScreen("Taiko", record, "gambatte", onMenu = { menus++ }) }
+    onNodeWithTag("play:resting").performSemanticsAction(SemanticsActions.OnClick)
+    onNodeWithTag("play:menu").performSemanticsAction(SemanticsActions.OnClick)
+    assertEquals(1, menus)
   }
 
   @Test
