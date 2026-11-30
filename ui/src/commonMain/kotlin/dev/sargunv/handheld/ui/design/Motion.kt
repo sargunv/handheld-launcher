@@ -64,6 +64,9 @@ internal object Durations {
   /** A focused item lifting off its shelf, and settling back. */
   const val Lift = 160
 
+  /** An item sinking under a finger. */
+  const val Press = 70
+
   /** The focused item's label leaving. */
   const val LabelOut = 60
 

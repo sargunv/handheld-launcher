@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -567,6 +568,7 @@ fun CoverTile(
 ) {
   val interactions = remember { MutableInteractionSource() }
   val focused by interactions.collectIsFocusedAsState()
+  val pressed by interactions.collectIsPressedAsState()
   FlightSource(Flight(key, art.title), focused)
   Layout(
     content = {
@@ -576,7 +578,7 @@ fun CoverTile(
         coverModifier
           .flight(key, Durations.Close)
           .launchLift(subject = focused)
-          .lift(focused, Lift.Object, Shapes.cover),
+          .lift(focused, Lift.Object, Shapes.cover, pressed),
         mark,
         aspect = aspect,
       )

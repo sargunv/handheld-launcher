@@ -234,6 +234,15 @@ internal fun ComponentSheet() {
           ButtonGlyph(PadButton.DpadDown, axis = true)
           ButtonGlyph(PadButton.DpadRight, axis = true)
         }
+        // As a finger holds down a hint.
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(Space.m),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          for (button in PadButton.entries) ButtonGlyph(button, pressed = true)
+          ButtonGlyph(PadButton.DpadDown, axis = true, pressed = true)
+          ButtonGlyph(PadButton.DpadRight, axis = true, pressed = true)
+        }
       }
       Section("Covers and marks") {
         @OptIn(ExperimentalLayoutApi::class)
