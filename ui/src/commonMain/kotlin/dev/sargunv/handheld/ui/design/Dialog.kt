@@ -206,17 +206,37 @@ internal class DialogLayer {
   /** Pictures of the dialogs that have just closed, as they last looked, fading away. */
   private val leaving = mutableStateListOf<GraphicsLayer>()
 
-  /** Shows [picture], a dialog that just closed, fading away, then releases it in [graphics]. */
+  /**
+   * Shows [picture], a dialog that just closed, fading away, then releases it in [graphics]. When
+   * the screen that drew the dialogs has gone too, it releases it at once.
+   */
   fun leave(picture: GraphicsLayer, graphics: GraphicsContext) {
+    if (!hosted) {
+      graphics.releaseGraphicsLayer(picture)
+      return
+    }
     leaving += picture
     releases[picture] = graphics
   }
 
   private val releases = mutableMapOf<GraphicsLayer, GraphicsContext>()
 
+  /** Whether [Dialogs] is composed, so a picture left to fade will be drawn and released. */
+  private var hosted = false
+
   /** The open dialogs, the newest on top, and over them the ones closing. */
   @Composable
   fun Dialogs() {
+    DisposableEffect(Unit) {
+      hosted = true
+      onDispose {
+        // The screen goes, so the pictures still fading go with it.
+        hosted = false
+        for ((picture, graphics) in releases) graphics.releaseGraphicsLayer(picture)
+        releases.clear()
+        leaving.clear()
+      }
+    }
     for (dialog in open) {
       key(dialog) { CompositionLocalProvider(dialog.locals) { dialog.content() } }
     }
