@@ -22,6 +22,7 @@ import dev.sargunv.handheld.data.settings.Settings
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.ui.TestServer
 import dev.sargunv.handheld.ui.assertFocused
+import dev.sargunv.handheld.ui.awaitFocused
 import dev.sargunv.handheld.ui.awaitTag
 import dev.sargunv.handheld.ui.awaitText
 import dev.sargunv.handheld.ui.fakeRomm
@@ -83,6 +84,8 @@ class ManualTest {
   fun readsTheManualFromTheGamesMenuAndComesBackToTheSamePage() = runComposeUiTest {
     launchApp(temp, server, open = OpenTarget.Game(1))
     awaitText("Download")
+    // The menu opens from the page's focus, which lands after the page shows.
+    awaitFocused("primary")
     press(Key.ButtonX)
     awaitTag("menu:manual")
     // Open with, then the manual.
@@ -102,7 +105,7 @@ class ManualTest {
 
     // Back on the game and in again, it's where it was, and it doesn't download again.
     press(Key.ButtonB)
-    awaitText("Download")
+    awaitFocused("primary")
     press(listOf(Key.ButtonX, Key.DirectionDown, Key.ButtonA))
     awaitText("2 of 3")
     assertEquals(1, manualDownloads.get())
