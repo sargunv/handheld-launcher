@@ -43,8 +43,7 @@ class LibraryCacheTest {
       summary = null,
       genres = listOf("Platform", "Adventure"),
       releaseDate = Instant.fromEpochMilliseconds(1_000_000_000_000),
-      coverSmallUrl = "https://romm.test/small/$id.png",
-      coverLargeUrl = null,
+      coverUrl = "https://romm.test/small/$id.png",
       files = files,
       addedAt = addedAt,
       screenshotUrls =

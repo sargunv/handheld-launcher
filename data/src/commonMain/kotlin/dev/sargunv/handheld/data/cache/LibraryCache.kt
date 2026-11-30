@@ -365,8 +365,7 @@ private fun RomRow.toDomain(files: List<RomFile>) =
     summary = summary,
     genres = genres,
     releaseDate = release_date,
-    coverSmallUrl = cover_small_url,
-    coverLargeUrl = cover_large_url,
+    coverUrl = cover_url,
     files = files,
     addedAt = created_at,
     screenshotUrls = screenshot_urls,
@@ -391,8 +390,7 @@ private fun Rom.toRow() =
     summary = summary,
     genres = genres,
     release_date = releaseDate,
-    cover_small_url = coverSmallUrl,
-    cover_large_url = coverLargeUrl,
+    cover_url = coverUrl,
     created_at = addedAt,
     screenshot_urls = screenshotUrls,
     manual_url = manualUrl,
@@ -438,7 +436,7 @@ internal data class RomTitle(val id: Long, val title: String, val sortKey: Strin
  * [VERSION] with every change to `Library.sq`.
  */
 private object CacheSchema : SqlSchema<QueryResult.AsyncValue<Unit>> {
-  private const val VERSION = 3L
+  private const val VERSION = 4L
 
   override val version = VERSION
 

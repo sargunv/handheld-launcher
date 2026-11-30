@@ -33,8 +33,7 @@ class GameModelTest {
       summary = null,
       genres = emptyList(),
       releaseDate = null,
-      coverSmallUrl = null,
-      coverLargeUrl = null,
+      coverUrl = null,
       files = emptyList(),
       addedAt = Instant.fromEpochSeconds(0),
     )

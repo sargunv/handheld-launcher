@@ -87,9 +87,11 @@ data class Rom(
   val summary: String?,
   val genres: List<String>,
   val releaseDate: Instant?,
-  /** Absolute URLs of the server's cover art, or null when it has none. */
-  val coverSmallUrl: String?,
-  val coverLargeUrl: String?,
+  /**
+   * The absolute URL of the server's cover art, at its full size, or null when it has none. It's
+   * the one picture of the cover everywhere, so a cover loaded once is loaded for every screen.
+   */
+  val coverUrl: String?,
   val files: List<RomFile>,
   /** When the ROM was added to the server. */
   override val addedAt: Instant,

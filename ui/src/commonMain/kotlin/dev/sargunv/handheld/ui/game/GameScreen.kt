@@ -232,7 +232,7 @@ private fun GamePage(
           screen.title,
           game?.platformSlug,
           platformName,
-          (game as? Rom)?.let { it.coverLargeUrl ?: it.coverSmallUrl },
+          (game as? Rom)?.coverUrl,
         ),
         height = metrics.pageCoverHeight,
         modifier = Modifier.widthIn(max = coverRoom),

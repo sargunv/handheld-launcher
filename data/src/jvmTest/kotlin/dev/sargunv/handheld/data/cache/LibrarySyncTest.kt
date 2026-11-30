@@ -128,8 +128,8 @@ class LibrarySyncTest {
     val rom = cache.rom(1)!!
     assertEquals("one", cache.platforms().first().first().slug.value)
     assertEquals(
-      "$TEST_SERVER/assets/romm/resources/roms/1/1/cover/small.png?ts=2025-01-01+00%3A00%3A00",
-      rom.coverSmallUrl,
+      "$TEST_SERVER/assets/romm/resources/roms/1/1/cover/big.png?ts=2025-01-01+00%3A00%3A00",
+      rom.coverUrl,
     )
     assertEquals(listOf("Platform", "Adventure"), rom.genres)
     assertEquals(Instant.fromEpochMilliseconds(1_000_000_000_000), rom.releaseDate)
@@ -212,11 +212,9 @@ class LibrarySyncTest {
       .toDomain(server.client)
 
     val noCover = rom(Fixtures.rom(1, hasCover = false, urlCover = ""))
-    assertNull(noCover.coverSmallUrl)
-    assertNull(noCover.coverLargeUrl)
+    assertNull(noCover.coverUrl)
     val sourceCover = rom(Fixtures.rom(1, hasCover = false))
-    assertEquals("https://images.example/cover/1.jpg", sourceCover.coverSmallUrl)
-    assertEquals("https://images.example/cover/1.jpg", sourceCover.coverLargeUrl)
+    assertEquals("https://images.example/cover/1.jpg", sourceCover.coverUrl)
   }
 
   @Test
