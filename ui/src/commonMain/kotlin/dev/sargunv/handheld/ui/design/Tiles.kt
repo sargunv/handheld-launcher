@@ -3,6 +3,7 @@ package dev.sargunv.handheld.ui.design
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -274,6 +275,7 @@ fun CollectionStack(
 ) {
   val interactions = remember { MutableInteractionSource() }
   val focused by interactions.collectIsFocusedAsState()
+  val pressed by interactions.collectIsPressedAsState()
   val width = stackWidth(height)
   val shown = covers?.take(3)?.ifEmpty { listOf(CoverArt(name, null, "Collection")) }
   Layout(
@@ -281,7 +283,7 @@ fun CollectionStack(
       if (shown == null) {
         PlaceholderCover(height)
       } else {
-        Stack(shown, height, width, focused)
+        Stack(shown, height, width, focused, pressed)
       }
       CoverLabel(name, facts)
     },
@@ -300,11 +302,17 @@ fun CollectionStack(
 
 /**
  * The [covers] of a stack, [height] high in [width], all in the front cover's box, as one pile of
- * boxes: the first at the front, which lifts while [focused], and each behind it reaching
- * [StackStep] further past the front's end.
+ * boxes: the first at the front, which lifts while [focused] and sinks while [pressed], and each
+ * behind it reaching [StackStep] further past the front's end.
  */
 @Composable
-private fun Stack(covers: List<CoverArt>, height: Dp, width: Dp, focused: Boolean) {
+private fun Stack(
+  covers: List<CoverArt>,
+  height: Dp,
+  width: Dp,
+  focused: Boolean,
+  pressed: Boolean,
+) {
   val shapes = LocalCoverShapes.current
   val aspect =
     remember(covers.first(), shapes) {
@@ -316,7 +324,7 @@ private fun Stack(covers: List<CoverArt>, height: Dp, width: Dp, focused: Boolea
       for (index in covers.indices.reversed()) {
         val look =
           if (index == 0) {
-            Modifier.lift(focused, Lift.Object, Shapes.cover)
+            Modifier.lift(focused, Lift.Object, Shapes.cover, pressed)
           } else {
             Modifier.drawWithContent {
               drawContent()

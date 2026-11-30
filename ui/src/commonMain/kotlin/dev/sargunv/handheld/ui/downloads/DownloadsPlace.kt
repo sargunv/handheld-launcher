@@ -51,7 +51,6 @@ import dev.sargunv.handheld.ui.focus.FocusLazyColumn
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
-import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.labelled
 import dev.sargunv.handheld.ui.library.progress
 import dev.sargunv.handheld.ui.places.AppState
@@ -184,16 +183,7 @@ internal fun DownloadsPlace(state: AppState, onOpen: (Download) -> Unit) {
   val focusedDownload = focused
   val focusedHasMenu = focusedDownload != null && focusedDownload.menu(active).isNotEmpty()
 
-  FocusScope(
-    Modifier.fillMaxSize().onAction { action ->
-      if (action == Action.Menu && focusedDownload != null && focusedHasMenu) {
-        menuFor = focusedDownload.romId
-        true
-      } else {
-        false
-      }
-    },
-  ) {
+  FocusScope(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
       Box(Modifier.fillMaxWidth().weight(1f)) {
         if (queue.isEmpty()) {
@@ -219,6 +209,8 @@ internal fun DownloadsPlace(state: AppState, onOpen: (Download) -> Unit) {
                 names.orEmpty(),
                 Modifier.onFocusChanged { if (it.isFocused) model.focus(download.romId) },
                 onOpen = { onOpen(download) },
+                // Its own, so the menu is this download's however focus came here, as by a press.
+                onMenu = { menuFor = download.romId }.takeIf { download.menu(active).isNotEmpty() },
               )
             }
           }
@@ -282,6 +274,7 @@ private fun DownloadRow(
   platformNames: Map<Long, String>,
   modifier: Modifier,
   onOpen: () -> Unit,
+  onMenu: (() -> Unit)?,
 ) {
   val platformName = rom?.let { platformNames[it.platformId] } ?: download.platformFolder
   val status = download.status(active)
@@ -301,6 +294,11 @@ private fun DownloadRow(
     showsProgress = status is RomStatus.Downloading,
     progress = if (installing) 1f else (status as? RomStatus.Downloading)?.progress,
     onConfirm = onOpen,
+    onAction = { action ->
+      val menu = action == Action.Menu && onMenu != null
+      if (menu) onMenu?.invoke()
+      menu
+    },
   )
 }
 

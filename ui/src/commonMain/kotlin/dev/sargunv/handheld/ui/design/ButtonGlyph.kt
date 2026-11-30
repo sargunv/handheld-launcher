@@ -1,6 +1,7 @@
 package dev.sargunv.handheld.ui.design
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -15,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.FirstBaseline
@@ -22,7 +24,9 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.sargunv.handheld.ui.input.FacePosition
 import dev.sargunv.handheld.ui.input.PadButton
@@ -36,64 +40,83 @@ import kotlin.math.roundToInt
  *
  * @param axis for a d-pad direction, presses its opposite too, for a hint that goes both ways, such
  *   as Up and Down to scroll.
+ * @param pressed draws the button held down, filled with ink, as when a finger presses its hint.
  */
 @Composable
-fun ButtonGlyph(button: PadButton, modifier: Modifier = Modifier, axis: Boolean = false) {
+fun ButtonGlyph(
+  button: PadButton,
+  modifier: Modifier = Modifier,
+  axis: Boolean = false,
+  pressed: Boolean = false,
+) {
   when (button) {
     PadButton.A,
     PadButton.B,
     PadButton.X,
-    PadButton.Y -> FaceGlyph(button.label, modifier)
-    PadButton.L1 -> ShoulderGlyph(button.label, LeftShoulder, modifier)
-    PadButton.R1 -> ShoulderGlyph(button.label, RightShoulder, modifier)
+    PadButton.Y -> OutlinedGlyph(button.label, CircleShape, pressed, modifier, FaceSize)
+    PadButton.L1 -> OutlinedGlyph(button.label, LeftShoulder, pressed, modifier, ShoulderSize)
+    PadButton.R1 -> OutlinedGlyph(button.label, RightShoulder, pressed, modifier, ShoulderSize)
     PadButton.Select,
-    PadButton.Start -> PillGlyph(button.label, modifier)
+    PadButton.Start ->
+      OutlinedGlyph(button.label, Shapes.pill, pressed, modifier, padding = Space.s)
     PadButton.DpadUp,
     PadButton.DpadDown ->
-      if (axis) DPadGlyph("Up or down", setOf(FacePosition.North, FacePosition.South), modifier)
-      else DPadGlyph(button.label, setOf(button.position), modifier)
+      if (axis) {
+        DPadGlyph("Up or down", setOf(FacePosition.North, FacePosition.South), pressed, modifier)
+      } else {
+        DPadGlyph(button.label, setOf(button.position), pressed, modifier)
+      }
     PadButton.DpadLeft,
     PadButton.DpadRight ->
-      if (axis) DPadGlyph("Left or right", setOf(FacePosition.West, FacePosition.East), modifier)
-      else DPadGlyph(button.label, setOf(button.position), modifier)
-  }
-}
-
-@Composable
-private fun FaceGlyph(name: String, modifier: Modifier) {
-  Box(modifier.size(FaceSize).border(GlyphStroke, Design.colors.quiet, CircleShape)) {
-    CapCentered(name, Modifier.size(FaceSize))
-  }
-}
-
-@Composable
-private fun ShoulderGlyph(name: String, shape: RoundedCornerShape, modifier: Modifier) {
-  Box(
-    modifier.size(ShoulderWidth, ShoulderHeight).border(GlyphStroke, Design.colors.quiet, shape),
-  ) {
-    CapCentered(name, Modifier.size(ShoulderWidth, ShoulderHeight))
-  }
-}
-
-@Composable
-private fun PillGlyph(name: String, modifier: Modifier) {
-  Box(
-    modifier
-      .height(PillHeight)
-      .border(GlyphStroke, Design.colors.quiet, Shapes.pill)
-      .padding(horizontal = Space.s),
-  ) {
-    CapCentered(name, Modifier.height(PillHeight))
+      if (axis) {
+        DPadGlyph("Left or right", setOf(FacePosition.West, FacePosition.East), pressed, modifier)
+      } else {
+        DPadGlyph(button.label, setOf(button.position), pressed, modifier)
+      }
   }
 }
 
 /**
- * A d-pad's cross with the arms toward [pressed] filled, out from its middle, and the rest only a
- * faint outline, so the pressed arms are what reads at hint size.
+ * A button's [name] in its outline of [shape], [size], or as wide as its name with [padding] at its
+ * sides and [PillHeight] high. Pressed, the outline fills with ink and the name turns to the ink's
+ * text color.
  */
 @Composable
-private fun DPadGlyph(name: String, pressed: Set<FacePosition>, modifier: Modifier) {
-  val color = Design.colors.quiet
+private fun OutlinedGlyph(
+  name: String,
+  shape: Shape,
+  pressed: Boolean,
+  modifier: Modifier,
+  size: DpSize? = null,
+  padding: Dp = 0.dp,
+) {
+  val colors = Design.colors
+  Box(
+    modifier
+      .then(if (pressed) Modifier.background(colors.ink, shape) else Modifier)
+      .border(GlyphStroke, if (pressed) colors.ink else colors.quiet, shape)
+      .padding(horizontal = padding),
+  ) {
+    CapCentered(
+      name,
+      if (size != null) Modifier.size(size) else Modifier.height(PillHeight),
+      color = if (pressed) colors.onInk else Color.Unspecified,
+    )
+  }
+}
+
+/**
+ * A d-pad's cross with the arms toward [arms] filled, out from its middle, and the rest only a
+ * faint outline, so the pressed arms are what reads at hint size. [pressed] draws it in ink.
+ */
+@Composable
+private fun DPadGlyph(
+  name: String,
+  arms: Set<FacePosition>,
+  pressed: Boolean,
+  modifier: Modifier,
+) {
+  val color = if (pressed) Design.colors.ink else Design.colors.quiet
   Canvas(modifier.size(DPadSize).semantics { text = AnnotatedString(name) }) {
     val stroke = GlyphStroke.toPx()
     val s = size.minDimension
@@ -131,10 +154,10 @@ private fun DPadGlyph(name: String, pressed: Set<FacePosition>, modifier: Modifi
     val horizontal = setOf(FacePosition.West, FacePosition.East)
     when {
       // Both arms of an axis are one bar through the middle.
-      pressed == vertical -> fill(Offset(near, 0f), Size(arm, s))
-      pressed == horizontal -> fill(Offset(0f, near), Size(s, arm))
+      arms == vertical -> fill(Offset(near, 0f), Size(arm, s))
+      arms == horizontal -> fill(Offset(0f, near), Size(s, arm))
       else ->
-        for (position in pressed) {
+        for (position in arms) {
           when (position) {
             FacePosition.North -> fill(Offset(near, 0f), Size(arm, mid))
             FacePosition.South -> fill(Offset(near, mid), Size(arm, s - mid))
@@ -158,11 +181,14 @@ private val PadButton.position: FacePosition
 
 /**
  * [text] in the glyph role, placed so its capitals sit on the middle of its bounds. The font's
- * ascent and descent aren't even about its capitals, so centring the line box would set them low.
+ * ascent and descent aren't even about its capitals, so centring the line box would set them low,
+ * and a letter's sides aren't even about its advance, so centring that would set an A to the left:
+ * across, it's the ink that's centred.
  */
 @Composable
 internal fun CapCentered(text: String, modifier: Modifier, color: Color = Color.Unspecified) {
   val style = Design.type.glyph
+  val measurer = rememberTextMeasurer()
   Layout({ StyledText(text, style, color = color, maxLines = 1) }, modifier) {
     measurables,
     constraints ->
@@ -171,8 +197,11 @@ internal fun CapCentered(text: String, modifier: Modifier, color: Color = Color.
     val height = maxOf(constraints.minHeight, label.height)
     val capHeight = style.fontSize.toPx() * CapHeight
     val baseline = (height + capHeight) / 2
+    val ink =
+      measurer.measure(text, style, maxLines = 1).getPathForRange(0, text.length).getBounds()
+    val left = width / 2f - ink.center.x
     layout(width, height) {
-      label.place((width - label.width) / 2, (baseline - label[FirstBaseline]).roundToInt())
+      label.place(left.roundToInt(), (baseline - label[FirstBaseline]).roundToInt())
     }
   }
 }
@@ -183,11 +212,12 @@ private const val CapHeight = 780f / 1200f
 /** The outlines' weight, about the strokes of the glyph role's letters. */
 private val GlyphStroke = 1.25.dp
 
-private val FaceSize = 20.dp
+private val FaceSize = DpSize(20.dp, 20.dp)
 private val ShoulderWidth = 26.dp
 private val ShoulderHeight = 18.dp
+private val ShoulderSize = DpSize(ShoulderWidth, ShoulderHeight)
 private val PillHeight = 18.dp
-private val DPadSize = FaceSize
+private val DPadSize = 20.dp
 
 /** How much of the glyph color an unpressed d-pad arm's outline takes. */
 private const val RestingArms = 0.3f

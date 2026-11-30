@@ -288,7 +288,7 @@ private fun GamePage(
             Modifier.weight(1f).verticalScroll(sections),
             verticalArrangement = Arrangement.spacedBy(Space.xxl),
           ) {
-            GameSections(game, shown)
+            GameSections(game, shown) { state.navigator.push(Screen.SaveHistory(it.id, it.title)) }
             Spacer(Modifier.height(Space.s))
           }
         }

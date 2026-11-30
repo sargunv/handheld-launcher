@@ -229,6 +229,25 @@ class QuickMenuTest {
   }
 
   @Test
+  fun theLowerScreensShortcutsSaveGoBackAndResume() = runComposeUiTest {
+    val session = FakeSession()
+    showMenu(session)
+    fun tap(tag: String) {
+      onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+      waitForIdle()
+    }
+    tap("state:save")
+    onNodeWithTag("slot:1").assertIsFocused()
+    tap("state:4")
+    assertEquals(listOf("save 4"), session.calls)
+    tap("state:load")
+    tap("state:back")
+    onNodeWithTag("slot:1").assertDoesNotExist()
+    tap("state:resume")
+    assertEquals(listOf("save 4", "resume"), session.calls)
+  }
+
+  @Test
   fun fastForwardToggles() = runComposeUiTest {
     val session = FakeSession()
     showMenu(session)

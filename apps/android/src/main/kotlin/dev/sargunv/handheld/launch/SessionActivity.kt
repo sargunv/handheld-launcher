@@ -223,8 +223,8 @@ class SessionActivity : ComponentActivity() {
    * What shows over the game on this display, and on the second display when there is one. While
    * the game runs, its toasts and fast forward's mark show over it, and the second display shows
    * the game's lower screen with [twoScreens], or else the black [PlayLowerScreen], which a tap
-   * wakes to show the manual and the saves. While the quick menu is open, it shows over the game,
-   * with the save-state slots for touch on the second display.
+   * wakes to show the manual and the saves, and a shortcut to the quick menu. While the quick menu
+   * is open, it shows over the game, with the save-state slots for touch on the second display.
    */
   @Composable
   private fun SessionContent() {
@@ -262,6 +262,7 @@ class SessionActivity : ComponentActivity() {
             launch.saveEmulator,
             manual = manual,
             achievements = sessionMenu?.let { it::achievements },
+            onMenu = ::openMenu,
           )
         }
         if (menuOpen && state != null) StateSlotsPanel(state)

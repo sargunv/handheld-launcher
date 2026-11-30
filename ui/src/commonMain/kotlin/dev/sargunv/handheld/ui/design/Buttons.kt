@@ -90,7 +90,8 @@ fun Button(
 /**
  * A touch shortcut on the [LowerPage]'s plate, in its [slot], which it fills: every shortcut is one
  * size, whatever its label, and a label too long for its slot ends in an ellipsis, so keep labels
- * to a word or two. It never takes the controller's focus. A screen reader can press it too.
+ * to a word or two. It never takes the controller's focus, and shows a press with a faint wash. A
+ * screen reader can press it too.
  *
  * @param hint the controller's button for the same action, shown beside the label so the player
  *   learns it, when the upper screen has no hint for it. Only on a button that isn't [primary].
@@ -113,7 +114,10 @@ fun PlateScope.TouchButton(
     modifier
       .layoutId(slot)
       .then(if (tag != null) Modifier.testTag(tag) else Modifier)
-      .then(if (enabled) Modifier.touchOnly(onTap = onTap) else Modifier.semantics { disabled() })
+      .then(
+        if (enabled) Modifier.touchOnly(indication = pressWash(onInk = primary), onTap = onTap)
+        else Modifier.semantics { disabled() },
+      )
       .background(
         when {
           primary -> colors.ink

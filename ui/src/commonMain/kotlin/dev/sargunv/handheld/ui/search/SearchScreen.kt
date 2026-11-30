@@ -188,7 +188,6 @@ internal fun SearchScreen(state: AppState) {
     Column(
       Modifier.fillMaxSize().onAction { action ->
         when {
-          action == Action.Menu && focusedGame != null -> menuFor = focusedGame
           // Y on Search goes back to its entry, rather than opening another search.
           action == Action.Search -> scope.launch { searchScope?.focus(FIELD_KEY) }
           else -> return@onAction false
@@ -246,6 +245,11 @@ internal fun SearchScreen(state: AppState) {
                   mark = coverMark(game, status),
                   description = coverDescription(game, status),
                   onConfirm = { state.navigator.push(Screen.Game(game.key, game.title)) },
+                  // Its own, so the menu is this game's however focus came here, as by a press.
+                  onAction = { action ->
+                    if (action == Action.Menu) menuFor = Focused.OnGame(game)
+                    action == Action.Menu
+                  },
                   aspect = aspect,
                 )
               }

@@ -522,6 +522,8 @@ private fun Stage.playing(awake: Boolean) {
             labelShows = !awake,
             {},
             {},
+            // In the built-in session, as its achievements say, with the menu to open.
+            onMenu = {},
           )
         }
       },

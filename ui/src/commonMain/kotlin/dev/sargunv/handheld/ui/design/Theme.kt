@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fitInside
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -12,6 +13,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.WindowInsetsRulers
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -74,6 +76,9 @@ object Design {
  * so a dp means the same share of every screen, and [Design.metrics] adapts what doesn't scale,
  * such as cover heights on a short screen.
  *
+ * Its ground runs under the system's bars, while its content stays clear of them, of a display's
+ * cutout, and of the on-screen keyboard while it shows, where they cover the screen.
+ *
  * A [Dialog] opened anywhere inside shows over all of it.
  *
  * @param backdrop draws the ground behind the content, with its tint, vignette and grille. Without
@@ -115,7 +120,7 @@ fun DesignScreen(
     ) {
       Box(Modifier.fillMaxSize().onPlaced { stage.root = it }) {
         if (backdrop) Backdrop(stage, colors, Modifier.matchParentSize())
-        content()
+        Box(Modifier.fillMaxSize().fitInside(WindowInsetsRulers.SafeDrawing.current)) { content() }
         LaunchShade(stage)
         dialogs.Dialogs()
       }
