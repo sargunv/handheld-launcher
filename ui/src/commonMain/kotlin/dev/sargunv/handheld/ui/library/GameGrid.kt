@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -33,6 +32,7 @@ import dev.sargunv.handheld.ui.design.EmptyState
 import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PlaceholderCover
 import dev.sargunv.handheld.ui.design.PlatformTone
+import dev.sargunv.handheld.ui.design.Turning
 import dev.sargunv.handheld.ui.design.rememberShelfGridState
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.focus.LocalFocusScope
@@ -101,6 +101,7 @@ internal fun ShelfGames(
       source = source,
       title = shelf.title,
       backHint = if (view.openedFrom == OpenedFrom.Home) "Home" else "Back",
+      turn = at,
     ) {
       NeighborHeader(
         previous = shelves.getOrNull(at - 1)?.title,
@@ -126,6 +127,7 @@ internal fun GameGridPane(
   source: GridSource,
   title: String,
   backHint: String,
+  turn: Int = 0,
   header: @Composable () -> Unit = {},
 ) {
   val view = state.libraryView
@@ -146,21 +148,19 @@ internal fun GameGridPane(
   ) {
     Column(Modifier.fillMaxSize()) {
       header()
-      Box(Modifier.fillMaxWidth().weight(1f)) {
-        val shownView = view.viewOf(source)
-        val filter = if (source.filters) shownView.filter else LibraryFilter.All
-        val stateKey = "${source.key}/${shownView.sort}/$filter"
+      val shownView = view.viewOf(source)
+      val filter = if (source.filters) shownView.filter else LibraryFilter.All
+      val stateKey = "${source.key}/${shownView.sort}/$filter"
+      // L and R turn to the neighboring shelf's games; a new sort or filter shows at once.
+      Turning(stateKey, order = { turn }, Modifier.fillMaxWidth().weight(1f)) {
         gridStates.SaveableStateProvider(stateKey) {
-          key(stateKey) {
-            FocusScope(Modifier.fillMaxSize()) {
-              when {
-                grid == null -> Unit
-                grid.games.isEmpty() && sync.beforeFirstSync && source.fromServer ->
-                  PlaceholderGrid()
-                grid.games.isEmpty() -> EmptyGames(source)
-                grid.shown.isEmpty() -> EmptyState(noMatches(grid.filter))
-                else -> GameGrid(state, grid, source.isPlatform, onMenu = { menuFor = it })
-              }
+          FocusScope(Modifier.fillMaxSize()) {
+            when {
+              grid == null -> Unit
+              grid.games.isEmpty() && sync.beforeFirstSync && source.fromServer -> PlaceholderGrid()
+              grid.games.isEmpty() -> EmptyGames(source)
+              grid.shown.isEmpty() -> EmptyState(noMatches(grid.filter))
+              else -> GameGrid(state, grid, source.isPlatform, onMenu = { menuFor = it })
             }
           }
         }

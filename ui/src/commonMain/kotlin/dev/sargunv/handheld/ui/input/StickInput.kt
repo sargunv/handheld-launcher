@@ -14,7 +14,7 @@ private const val PRESS_THRESHOLD = 0.5f
 private const val RELEASE_THRESHOLD = 0.3f
 
 private val REPEAT_DELAY = 400.milliseconds
-private val REPEAT_INTERVAL = 100.milliseconds
+private val REPEAT_INTERVAL = 125.milliseconds
 
 /**
  * Reads a direction from an analog stick or hat, with hysteresis so a stick resting near the

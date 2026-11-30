@@ -30,6 +30,7 @@ import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.domain.Rom
+import dev.sargunv.handheld.ui.design.Turning
 import dev.sargunv.handheld.ui.game.AppCatalog
 import dev.sargunv.handheld.ui.navigation.Navigator
 import dev.sargunv.handheld.ui.places.AppState
@@ -377,8 +378,18 @@ internal fun LibraryPlace(state: AppState) {
   val view = libraryModel(state)
   // Each grid of games, sort and filter keeps its own focus and scroll position.
   val gridStates = rememberSaveableStateHolder()
-  when (val source = view.source) {
-    is GridSource.OfShelf -> ShelfGames(state, source, gridStates)
-    else -> LibraryTabs(state, source, gridStates)
+  // A shelf's games open from its tile, and Back returns to it.
+  val source = view.source
+  Turning(
+    source,
+    order = { if (it is GridSource.OfShelf) 1 else 0 },
+    key = { it is GridSource.OfShelf },
+    into = true,
+  ) {
+    if (source is GridSource.OfShelf) {
+      ShelfGames(state, source, gridStates)
+    } else {
+      LibraryTabs(state, source, gridStates)
+    }
   }
 }

@@ -1,8 +1,7 @@
 package dev.sargunv.handheld.ui.design
 
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -18,6 +17,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -56,6 +56,9 @@ enum class Lift {
 fun Modifier.lift(focused: Boolean, lift: Lift, shape: Shape = Shapes.control): Modifier {
   if (lift == Lift.None) return this
   val progress = liftProgress(focused)
+  // With reduced motion the item doesn't travel: it stands lifted at once, and only its shadow and
+  // surface fade in.
+  val travel = if (Design.motion.reduced) liftTarget(focused) else progress
   val colors = Design.colors
   val surface = if (LocalOnPanel.current) colors.raisedOnPanel else colors.raised
   val (rise, grow) =
@@ -66,7 +69,7 @@ fun Modifier.lift(focused: Boolean, lift: Lift, shape: Shape = Shapes.control): 
     }
   return this.markFocused(focused)
     .graphicsLayer {
-      val p = progress.value
+      val p = travel.value
       translationY = -rise.toPx() * p
       scaleX = 1f + grow * p
       scaleY = 1f + grow * p
@@ -84,10 +87,18 @@ fun Modifier.lift(focused: Boolean, lift: Lift, shape: Shape = Shapes.control): 
     )
 }
 
-/** How far a lift has come: 1 while [focused], easing there and back. */
+/**
+ * How far a lift has come: 1 while [focused], easing there as it lifts and as it settles. With
+ * reduced motion, a short fade.
+ */
 @Composable
 internal fun liftProgress(focused: Boolean): State<Float> =
-  animateFloatAsState(if (focused) 1f else 0f, tween(LiftMillis, easing = FastOutSlowInEasing))
+  animateFloatAsState(if (focused) 1f else 0f, Design.motion.arrive(Durations.Lift))
+
+/** Where a lift is headed: 1 while [focused]. */
+@Composable
+private fun liftTarget(focused: Boolean): State<Float> =
+  rememberUpdatedState(if (focused) 1f else 0f)
 
 /** The lift shadow in [shape], showing as much as [progress]. */
 internal fun Modifier.liftShadow(
@@ -189,8 +200,10 @@ private class InsetBringIntoViewSpec(
   private val start: Float,
   private val end: Float,
 ) : BringIntoViewSpec {
+  @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+  override val scrollAnimationSpec: AnimationSpec<Float>
+    get() = inner.scrollAnimationSpec
+
   override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
     inner.calculateScrollDistance(offset - start, size, containerSize - start - end)
 }
-
-private const val LiftMillis = 160

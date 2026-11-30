@@ -9,8 +9,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -76,13 +79,27 @@ class Stage internal constructor() {
 
   private var focusOwner: Any? = null
 
+  /** A game starting on this screen: see [GameStart]. */
+  internal val launch = LaunchState()
+
+  /**
+   * The focused item that a page opened now would fly from, such as a cover on a shelf, or null.
+   * Not snapshot state: only a page opening reads it.
+   */
+  internal var focusFlight: Flight? = null
+
   // Not snapshot state: only a transition starting reads it, and nothing redraws when it moves.
   private var focusCenter: Offset = Offset.Unspecified
 
   /** Notes [item] as the focused one, which [owner] holds until it calls [unfocused]. */
+  /** How many times focus has moved to another item. Reading this observes it. */
+  internal var focusMoves by mutableIntStateOf(0)
+    private set
+
   internal fun focused(owner: Any, item: LayoutCoordinates) {
     val root = root?.takeIf { it.isAttached } ?: return
     if (!item.isAttached) return
+    if (focusOwner !== owner) focusMoves++
     focusOwner = owner
     focusCenter = root.localPositionOf(item, item.size.center.toOffset())
   }
@@ -92,6 +109,10 @@ class Stage internal constructor() {
     focusOwner = null
     focusCenter = Offset.Unspecified
   }
+
+  /** Where the middle of the focused item is on the screen, or null when nothing has focus. */
+  internal val focusPoint: Offset?
+    get() = focusCenter.takeIf { it.isSpecified && root?.isAttached == true }
 
   /**
    * Where the focused item is, as a share of the screen, so a screen it opens can grow from it. The

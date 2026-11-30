@@ -16,9 +16,14 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import dev.sargunv.handheld.ui.design.Design
+import dev.sargunv.handheld.ui.design.FlightLayer
 import dev.sargunv.handheld.ui.design.LocalStage
+import dev.sargunv.handheld.ui.design.PageVisibility
 import dev.sargunv.handheld.ui.design.closeScreen
+import dev.sargunv.handheld.ui.design.motion
 import dev.sargunv.handheld.ui.design.openScreen
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.input.Action
@@ -152,8 +157,16 @@ fun <T : Any> NavigationHost(
   entryProvider: (T) -> NavEntry<T>,
 ) {
   val stage = LocalStage.current
+  val motion = Design.motion
+  // Where each screen opened from, so it closes back toward the same place.
+  val origins = remember { mutableMapOf<Any, TransformOrigin>() }
   val focusScopeDecorator = remember {
-    NavEntryDecorator<T> { entry -> FocusScope(Modifier.fillMaxSize()) { entry.Content() } }
+    NavEntryDecorator<T> { entry ->
+      // Its transition, for what flies between screens as it opens and closes.
+      PageVisibility(LocalNavAnimatedContentScope.current) {
+        FocusScope(Modifier.fillMaxSize()) { entry.Content() }
+      }
+    }
   }
   // Each entry's holders, from the store the navigator keeps for it.
   val holdersDecorator =
@@ -162,25 +175,39 @@ fun <T : Any> NavigationHost(
         EntryHolders(navigator, entry.contentKey) { entry.Content() }
       }
     }
-  NavDisplay(
-    backStack = navigator.backStack,
-    modifier =
-      modifier.onAction { action ->
-        if (action != Action.Back) return@onAction false
-        // Back on the first screen does nothing, rather than leaving the app.
-        navigator.back()
-        true
+  FlightLayer(modifier) {
+    NavDisplay(
+      backStack = navigator.backStack,
+      modifier =
+        Modifier.onAction { action ->
+          if (action != Action.Back) return@onAction false
+          // Back on the first screen does nothing, rather than leaving the app.
+          navigator.back()
+          true
+        },
+      onBack = { navigator.back() },
+      entryDecorators =
+        listOf(
+          rememberSaveableStateHolderNavEntryDecorator(),
+          holdersDecorator,
+          focusScopeDecorator,
+        ),
+      // The focused item is still the one that opened the screen when its transition starts.
+      transitionSpec = {
+        val origin = stage?.focusOrigin ?: TransformOrigin.Center
+        origins[targetState.key] = origin
+        motion.openScreen(origin)
       },
-    onBack = { navigator.back() },
-    entryDecorators =
-      listOf(rememberSaveableStateHolderNavEntryDecorator(), holdersDecorator, focusScopeDecorator),
-    // The focused item is still the one that opened the screen when its transition starts.
-    transitionSpec = { openScreen(stage?.focusOrigin ?: TransformOrigin.Center) },
-    popTransitionSpec = { closeScreen() },
-    predictivePopTransitionSpec = { closeScreen() },
-    entryProvider = { screen ->
-      val entry = entryProvider(screen)
-      NavEntry(screen, Navigator.contentKey(screen), entry.metadata) { entry.Content() }
-    },
-  )
+      popTransitionSpec = {
+        motion.closeScreen(origins[initialState.key] ?: TransformOrigin.Center)
+      },
+      predictivePopTransitionSpec = {
+        motion.closeScreen(origins[initialState.key] ?: TransformOrigin.Center)
+      },
+      entryProvider = { screen ->
+        val entry = entryProvider(screen)
+        NavEntry(screen, Navigator.contentKey(screen), entry.metadata) { entry.Content() }
+      },
+    )
+  }
 }

@@ -41,6 +41,7 @@ import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.design.ToggleRow
+import dev.sargunv.handheld.ui.design.Turning
 import dev.sargunv.handheld.ui.design.dimmed
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.input.Action
@@ -485,27 +486,37 @@ private fun Menu(state: QuickMenuState, manual: GameManual?) {
   // The menu leaves while the overwrite question shows, so it comes back on the entry it left.
   SideMenu(onDismissRequest = state::back, title = state.title, initialFocus = state.entry) {
     Column {
-      when (val action = state.picking) {
-        null if state.showsAchievements ->
-          FocusScope(Modifier.testTag("quick:achievementList")) {
-            Column {
-              Heading("Achievements")
-              AchievementList(state.achievements)
+      // Going into a list turns to it from the end, and going back turns back.
+      val page =
+        when {
+          state.picking != null -> "slots"
+          state.showsAchievements -> "achievements"
+          state.showsSettings -> "settings"
+          else -> "main"
+        }
+      Turning(page, order = { if (it == "main") 0 else 1 }) {
+        when (val action = state.picking) {
+          null if state.showsAchievements ->
+            FocusScope(Modifier.testTag("quick:achievementList")) {
+              Column {
+                Heading("Achievements")
+                AchievementList(state.achievements)
+              }
             }
-          }
-        null if state.showsSettings ->
-          FocusScope(Modifier.testTag("quick:settingsList")) {
-            Column {
-              Heading("Settings")
-              PlayerSettings(state)
+          null if state.showsSettings ->
+            FocusScope(Modifier.testTag("quick:settingsList")) {
+              Column {
+                Heading("Settings")
+                PlayerSettings(state)
+              }
             }
-          }
-        null -> MainList(state, hasManual = manual != null)
-        else ->
-          // A scope of its own, so the main list gets its focus back on returning.
-          FocusScope(initialFocus = "slot:${state.focusedSlot ?: state.lastSlot}") {
-            SlotList(state, action)
-          }
+          null -> MainList(state, hasManual = manual != null)
+          else ->
+            // A scope of its own, so the main list gets its focus back on returning.
+            FocusScope(initialFocus = "slot:${state.focusedSlot ?: state.lastSlot}") {
+              SlotList(state, action)
+            }
+        }
       }
       state.message?.let {
         Text(

@@ -30,6 +30,7 @@ import dev.sargunv.handheld.ui.about.AboutModel
 import dev.sargunv.handheld.ui.about.AboutScreen
 import dev.sargunv.handheld.ui.about.AboutSecondary
 import dev.sargunv.handheld.ui.about.LicenceScreen
+import dev.sargunv.handheld.ui.design.GameStart
 import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.design.PageName
@@ -97,6 +98,8 @@ fun MainPrimary(state: AppState) {
     }
   }
   LaunchedEffect(state) { state.followAdoptions() }
+  val playing by state.platform.launcher.playing.collectAsState()
+  GameStart(starting = playing != null)
   NavigationHost(
     state.navigator,
     // Y opens search from any screen; a dialog that's open keeps it.

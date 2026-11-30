@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -22,6 +21,7 @@ import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.design.CoverShelf
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.Field
+import dev.sargunv.handheld.ui.design.LowerChange
 import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.PlaceholderText
 import dev.sargunv.handheld.ui.design.PlaceholderTouchButton
@@ -41,9 +41,10 @@ import kotlin.time.Clock
 
 // The lower screen's descriptions of the focused item, which Home and the Library share. Each
 // draws the whole lower screen, its LowerPage with its touch shortcuts on the plate. Each draws a
-// Description, which is all of one item, keyed by that item, so nothing of the last item, such as
-// its cover's image, carries over. Every part has a slot of fixed size, and a part not read yet
-// holds its place, so nothing moves as focus moves or as the parts arrive.
+// Description, which is all of one item, composed afresh for each item, so nothing of the last
+// item carries over but its screenshot, which stays until the next one loads. Every part has a slot
+// of fixed size, and a part not read yet holds its place, so nothing moves as focus moves or as the
+// parts arrive.
 
 /**
  * The lower screen's [description] of the focused item: a game, a platform or a collection, with
@@ -51,17 +52,25 @@ import kotlin.time.Clock
  */
 @Composable
 fun Description(state: AppState, description: Description) {
-  when (description) {
-    is Description.OfGame -> key(description.game.key) { GameDescription(state, description) }
-    is Description.OfPlatform ->
-      key(description.platform.id) { PlatformDescription(state, description) }
-    is Description.OfCollection ->
-      key(description.collection.kind, description.collection.id) {
-        CollectionDescription(state, description)
-      }
-    Description.None -> LowerPage {}
+  LowerChange(description.itemKey) {
+    when (description) {
+      is Description.OfGame -> GameDescription(state, description)
+      is Description.OfPlatform -> PlatformDescription(state, description)
+      is Description.OfCollection -> CollectionDescription(state, description)
+      Description.None -> LowerPage {}
+    }
   }
 }
+
+/** What tells the item a description is of apart from others. */
+private val Description.itemKey: Any?
+  get() =
+    when (this) {
+      is Description.OfGame -> game.key
+      is Description.OfPlatform -> platform.id
+      is Description.OfCollection -> collection.kind to collection.id
+      Description.None -> null
+    }
 
 /**
  * A game on the lower screen, as the back of its box: a screenshot in a screen slot, and beside it

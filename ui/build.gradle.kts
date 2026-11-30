@@ -77,3 +77,20 @@ tasks.register<JavaExec>("screens") {
   jvmArgs("-Djava.awt.headless=true")
   systemProperty("handheld.licences", rootProject.file("licences/licenses").path)
 }
+
+// Renders the app's motion frame by frame, in the directory the `reelsDir` property names.
+tasks.register<JavaExec>("reels") {
+  description = "Renders the app's motion frame by frame to PNGs."
+  val test = kotlin.jvm().compilations["test"]
+  classpath = files(test.output.allOutputs, test.runtimeDependencyFiles)
+  mainClass = "dev.sargunv.handheld.ui.screens.ReelsKt"
+  val dir = providers.gradleProperty("reelsDir")
+  val options = providers.gradleProperty("reelsArgs").orElse("")
+  argumentProviders.add(
+    CommandLineArgumentProvider {
+      listOf(dir.get()) + options.get().split(' ').filter { it.isNotEmpty() }
+    },
+  )
+  jvmArgs("-Djava.awt.headless=true")
+  systemProperty("handheld.licences", rootProject.file("licences/licenses").path)
+}

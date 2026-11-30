@@ -1,5 +1,6 @@
 package dev.sargunv.handheld.ui.design
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -16,10 +17,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -190,7 +196,8 @@ fun Cover(
  * A [Cover] standing on its own, as on a game's page, with its contact shadow on the ground under
  * it, and its [card] under it, such as the game's catalogue card, as wide as the cover or
  * [CardWidth] if that's wider, within the room. On a short screen the cover shrinks so the card
- * still fits under it.
+ * still fits under it. When the page opened from the game's [CoverTile], the cover flies here from
+ * the tile, and back as the page closes.
  */
 @Composable
 fun StandingCover(
@@ -205,9 +212,21 @@ fun StandingCover(
     if (colors.isDark) Color.Black.copy(alpha = 0.55f) else colors.cast.copy(alpha = 0.35f)
   val shadow =
     LiftShadow(far = ShadowLayer(18, -10, 10, colors.cast), near = ShadowLayer(2, 0, 1, contact))
+  // The cover that opened the page, if one did, flies here from its shelf, and back as it closes.
+  val stage = LocalStage.current
+  val flight by rememberSaveable {
+    mutableStateOf(stage?.focusFlight?.takeIf { it.title == art.title }?.key)
+  }
   Layout(
     content = {
-      Cover(art, height, Modifier.liftShadow(shadow, Shapes.cover), mark)
+      Cover(
+        art,
+        height,
+        Modifier.flight(flight, Durations.Open)
+          .launchLift(subject = true)
+          .liftShadow(shadow, Shapes.cover),
+        mark,
+      )
       Box { card() }
     },
     modifier = modifier,
@@ -548,16 +567,20 @@ fun CoverTile(
 ) {
   val interactions = remember { MutableInteractionSource() }
   val focused by interactions.collectIsFocusedAsState()
+  FlightSource(Flight(key, art.title), focused)
   Layout(
     content = {
       Cover(
         art,
         height,
-        coverModifier.lift(focused, Lift.Object, Shapes.cover),
+        coverModifier
+          .flight(key, Durations.Close)
+          .launchLift(subject = focused)
+          .lift(focused, Lift.Object, Shapes.cover),
         mark,
         aspect = aspect,
       )
-      if (focused) CoverLabel(art.title, facts)
+      SwappingLabel(focused) { CoverLabel(art.title, facts) }
     },
     modifier =
       modifier.focusItem(
@@ -609,6 +632,37 @@ internal fun standingPolicy(height: Dp, labelWidth: Dp, kept: Boolean): MeasureP
     }
   }
 }
+
+/**
+ * A label that shows while [shown], as under the focused cover: it rises a little into place as it
+ * arrives, after the last one has begun to go, and fades as it goes.
+ */
+@Composable
+private fun SwappingLabel(shown: Boolean, content: @Composable () -> Unit) {
+  val motion = Design.motion
+  val reveal = remember { Animatable(if (shown) 1f else 0f) }
+  LaunchedEffect(shown, motion) {
+    if (shown) {
+      reveal.animateTo(1f, motion.arrive(Durations.LabelIn, Durations.LabelDelay))
+    } else {
+      reveal.animateTo(0f, motion.leave(Durations.LabelOut))
+    }
+  }
+  val showing by remember { derivedStateOf { reveal.value > 0f } }
+  if (!shown && !showing) return
+  val rise = if (shown && !motion.reduced) LabelRise else 0.dp
+  Box(
+    Modifier.graphicsLayer {
+      alpha = reveal.value
+      translationY = rise.toPx() * (1f - reveal.value)
+    },
+  ) {
+    content()
+  }
+}
+
+/** How far a label rises into place. */
+private val LabelRise = 4.dp
 
 /** The focused cover's label: its title, and its facts under it. */
 @Composable

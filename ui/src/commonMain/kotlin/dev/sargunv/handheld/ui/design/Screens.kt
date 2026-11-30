@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -129,7 +130,12 @@ private fun Screen(
   onTap: (() -> Unit)?,
 ) {
   val painter = picture?.let { rememberAsyncImagePainter(it) }
-  val failed = painter?.state?.collectAsState()?.value is AsyncImagePainter.State.Error
+  val state = painter?.state?.collectAsState()?.value
+  val failed = state is AsyncImagePainter.State.Error
+  // On the lower screen, the last screenshot shows until this one has loaded.
+  val held = LocalHeldPicture.current
+  val loaded = (state as? AsyncImagePainter.State.Success)?.painter
+  if (held != null && loaded != null) SideEffect { held.painter = loaded }
   val tap = if (onTap != null) Modifier.touchOnly(onTap = onTap) else Modifier
   if (painter == null || failed) {
     // The cover stands in, and still turns the gallery when tapped.
@@ -146,6 +152,15 @@ private fun Screen(
       // A screen is black whatever the theme.
       .background(Color.Black),
   ) {
+    val standIn = held?.painter
+    if (loaded == null && standIn != null) {
+      Image(
+        standIn,
+        contentDescription = null,
+        modifier = Modifier.matchParentSize(),
+        contentScale = ContentScale.Fit,
+      )
+    }
     Image(
       painter,
       contentDescription = null,

@@ -48,6 +48,8 @@ It sets the scope and the priorities.
   fake RomM library, to PNGs with a `manifest.json`, and prints where: upper
   screens at 960x540 and 800x360, lower screens at 620x540, in both themes.
   `--only` picks states by name and `--frame` adds both screens together.
+- `mise run reels` renders the app's motion, such as a page opening or a tab
+  turning, frame by frame on the test clock, to a folder of PNGs per reel.
 - session/README.md covers the session's fixtures and its desktop runner.
 
 ## Pull requests

@@ -93,6 +93,22 @@ args=""
 ./gradlew -q :ui:screens -PscreensDir="$(cd "$dir" && pwd)" -PscreensArgs="$args"
 '''
 
+[tasks.reels]
+description = "Render the app's motion frame by frame on the test clock, a folder of PNGs per reel, and print where"
+usage = """
+arg "[dir]" help="The directory to write them to, a new temporary one by default"
+flag "--dark" help="Render in the dark theme"
+flag "--only <names>" help="Render only the reels whose names start with one of these, comma-separated, such as open,tab"
+"""
+run = '''
+dir="${usage_dir:-$(mktemp -d)}"
+mkdir -p "$dir"
+args=""
+[ "${usage_dark:-false}" = true ] && args="--dark"
+[ -n "${usage_only:-}" ] && args="$args --only=$usage_only"
+./gradlew -q :ui:reels -PreelsDir="$(cd "$dir" && pwd)" -PreelsArgs="$args"
+'''
+
 [tasks."run:desktop"]
 description = "Run the desktop app"
 run = "./gradlew :apps:desktop:run"

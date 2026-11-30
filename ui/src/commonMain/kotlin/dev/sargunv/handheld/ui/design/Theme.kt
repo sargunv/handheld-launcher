@@ -102,9 +102,11 @@ fun DesignScreen(
       }
     val stage = remember { Stage() }
     val dialogs = remember { DialogLayer() }
+    val motion = if (systemReducesMotion()) Motion.Reduced else Motion.Full
     CompositionLocalProvider(
       LocalDensity provides density,
       LocalDesign provides values,
+      LocalMotion provides motion,
       LocalStage provides stage,
       LocalDialogLayer provides dialogs,
       // Text that doesn't pick a role still takes the typeface.
@@ -114,6 +116,7 @@ fun DesignScreen(
       Box(Modifier.fillMaxSize().onPlaced { stage.root = it }) {
         if (backdrop) Backdrop(stage, colors, Modifier.matchParentSize())
         content()
+        LaunchShade(stage)
         dialogs.Dialogs()
       }
     }
