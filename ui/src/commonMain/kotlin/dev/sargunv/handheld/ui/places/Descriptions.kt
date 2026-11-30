@@ -43,9 +43,9 @@ import kotlin.time.Clock
 // The lower screen's descriptions of the focused item, which Home and the Library share. Each
 // draws the whole lower screen, its LowerPage with its touch shortcuts on the plate. Each draws a
 // Description, which is all of one item, composed afresh for each item, so nothing of the last
-// item carries over but its screenshot, which stays until the next one loads. Every part has a slot
-// of fixed size, and a part not read yet holds its place, so nothing moves as focus moves or as the
-// parts arrive.
+// item carries over. Every part has a slot of fixed size, and a part not read yet holds its place,
+// as a screenshot's slot holds the game's cover until it loads, so nothing moves as focus moves or
+// as the parts arrive.
 
 /**
  * The lower screen's [description] of the focused item: a game, a platform or a collection, with

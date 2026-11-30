@@ -74,6 +74,16 @@
       android:exported="false"
       android:taskAffinity="${applicationId}.companion" />
 
+    <!-- Comes and goes on the first display to give it back the controller. Its own task affinity
+         keeps it out of the launcher's task, so the launcher doesn't come to the front with it. -->
+    <activity
+      android:name=".FocusReturnActivity"
+      android:excludeFromRecents="true"
+      android:exported="false"
+      android:noHistory="true"
+      android:taskAffinity="${applicationId}.focus"
+      android:theme="@android:style/Theme.NoDisplay" />
+
     <!-- A game in the built-in session. Like the launcher, it handles configuration changes
          itself, so connecting a gamepad doesn't restart the game. -->
     <activity

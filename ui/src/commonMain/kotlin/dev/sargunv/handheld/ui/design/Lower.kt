@@ -17,18 +17,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
@@ -142,9 +137,8 @@ private fun LowerPlate(shortcuts: @Composable PlateScope.() -> Unit) {
 
 /**
  * The lower screen's page for the item with [key], which changes as focus does: the last item's
- * contents fade from their slots, then the next one's fade in, while the plate stays still. A
- * screenshot stays until the next one has loaded, so a slot is never blank. Content of each [key]
- * is composed afresh.
+ * contents fade from their slots, then the next one's fade in, while the plate stays still. Content
+ * of each [key] is composed afresh, so nothing of the last item shows in the next one's slots.
  */
 @Composable
 fun LowerChange(key: Any?, content: @Composable () -> Unit) {
@@ -173,7 +167,6 @@ fun LowerChange(key: Any?, content: @Composable () -> Unit) {
     ghosts.drop()
   }
   val relay = remember { PlateRelay() }
-  val pictures = remember { HeldPicture() }
   Box(
     Modifier.fillMaxSize().drawBehind {
       val ghost = ghosts.ghost ?: return@drawBehind
@@ -186,7 +179,7 @@ fun LowerChange(key: Any?, content: @Composable () -> Unit) {
         .graphicsLayer { if (ghosts.ghost != null || shown.value < 1f) alpha = shown.value }
         .recordInto(ghosts),
     ) {
-      CompositionLocalProvider(LocalPlateRelay provides relay, LocalHeldPicture provides pictures) {
+      CompositionLocalProvider(LocalPlateRelay provides relay) {
         key(key) { content() }
       }
     }
@@ -205,17 +198,6 @@ private class ChangeCount(private var key: Any?) {
     count++
   }
 }
-
-/**
- * The last screenshot a [LowerChange]'s screen slot showed, which the next item's slot shows until
- * its own has loaded.
- */
-@Stable
-internal class HeldPicture {
-  var painter by mutableStateOf<Painter?>(null)
-}
-
-internal val LocalHeldPicture = staticCompositionLocalOf<HeldPicture?> { null }
 
 /** How far a [LowerPage]'s content is inset from the screen's sides and its top. */
 internal data class LowerInset(val sides: Dp, val top: Dp)
