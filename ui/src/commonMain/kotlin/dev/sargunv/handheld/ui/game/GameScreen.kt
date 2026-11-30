@@ -22,7 +22,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,12 +35,12 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sargunv.handheld.data.HandheldData
-import dev.sargunv.handheld.data.downloads.LocalGameState
 import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.downloads.UploadPhase
 import dev.sargunv.handheld.data.downloads.formatSize
-import dev.sargunv.handheld.domain.GameKey
+import dev.sargunv.handheld.data.library.GameRecord
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Rom
@@ -72,51 +71,7 @@ import dev.sargunv.handheld.ui.saves.SaveConflictScreen
 import dev.sargunv.handheld.ui.saves.StillRunningDialog
 import dev.sargunv.handheld.ui.saves.playedLines
 import kotlin.time.Clock
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-
-/** What the Game screen knows of its game. */
-private sealed interface ShownGame {
-  data object Loading : ShownGame
-
-  data class Found(val game: LibraryGame) : ShownGame
-
-  /** A local game whose file is gone. */
-  data object Gone : ShownGame
-}
-
-/**
- * The game [key] names: a ROM from the library, or a local game while its file matches nothing. A
- * local game that a scan matches to a ROM shows as it was until the ROM's screen takes its place.
- */
-@Composable
-private fun rememberShownGame(state: AppState, key: GameKey): ShownGame {
-  val shown by
-    produceState<ShownGame>(ShownGame.Loading, key) {
-      when (key) {
-        is GameKey.Romm -> state.data.library.rom(key.romId)?.let { value = ShownGame.Found(it) }
-        is GameKey.Local ->
-          state.data.games.localGame(key.path).collect {
-            when (it) {
-              is LocalGameState.Local -> value = ShownGame.Found(it.game)
-              LocalGameState.Gone -> value = ShownGame.Gone
-              is LocalGameState.Matched,
-              null -> Unit
-            }
-          }
-      }
-    }
-  return shown
-}
-
-/** The name of [game]'s platform, as the server names it. */
-@Composable
-internal fun rememberPlatformName(state: AppState, game: LibraryGame?): String {
-  val platforms by
-    remember(state.data.library) { state.data.library.platforms() }.collectAsState(emptyList())
-  if (game == null) return ""
-  return platforms.find { it.id == game.platformId }?.name ?: game.platformSlug.value
-}
 
 /**
  * A game: its cover, its title and facts, and one primary action, focused first, that plays the
@@ -133,17 +88,10 @@ internal fun rememberPlatformName(state: AppState, game: LibraryGame?): String {
 internal fun GameScreen(state: AppState, screen: Screen.Game) {
   val scope = rememberCoroutineScope()
   val actions = remember { GameActions(state, scope) }
-  val shown = rememberShownGame(state, screen.key)
-  val current = (shown as? ShownGame.Found)?.game
-  val status by
-    remember(current) {
-        when (current) {
-          is Rom -> state.data.downloads.status(current)
-          is LocalGame -> flowOf(RomStatus.OnDevice(current.path))
-          null -> flowOf(null)
-        }
-      }
-      .collectAsState(null)
+  val game by gameModel(state, screen.key).state.collectAsStateWithLifecycle()
+  val shown = game.shown
+  val current = game.game
+  val status = game.status
   // Whether the play the screen was opened for has started, so it starts only once.
   var autoPlayed by rememberSaveable { mutableStateOf(false) }
 
@@ -222,9 +170,7 @@ internal fun GameScreen(state: AppState, screen: Screen.Game) {
         GamePage(
           state,
           screen,
-          current,
-          shown == ShownGame.Gone,
-          status,
+          game,
           primary,
           actions,
           sections,
@@ -261,9 +207,7 @@ internal fun GameScreen(state: AppState, screen: Screen.Game) {
 private fun GamePage(
   state: AppState,
   screen: Screen.Game,
-  game: LibraryGame?,
-  gone: Boolean,
-  status: RomStatus?,
+  shown: GameState,
   primary: PrimaryAction?,
   actions: GameActions,
   sections: ScrollState,
@@ -271,7 +215,10 @@ private fun GamePage(
   onScroll: (down: Boolean) -> Unit,
 ) {
   val metrics = Design.metrics
-  val platformName = rememberPlatformName(state, game)
+  val game = shown.game
+  val status = shown.status
+  val gone = shown.shown == ShownGame.Gone
+  val platformName = shown.platform
   BoxWithConstraints(modifier) {
     // A wide box, such as a Nintendo 64's, shrinks to leave the rest room on a narrow screen.
     val coverRoom = maxWidth * 0.34f
@@ -317,7 +264,7 @@ private fun GamePage(
         }
         if (game != null && primary != null) {
           Spacer(Modifier.height(Space.xl))
-          PrimaryRow(state, game, status, primary, actions, onScroll)
+          PrimaryRow(state, game, status, shown.record, primary, actions, onScroll)
         }
         val lines = statusLines(status)
         val notes = lines + actions.notes
@@ -341,7 +288,7 @@ private fun GamePage(
             Modifier.weight(1f).verticalScroll(sections),
             verticalArrangement = Arrangement.spacedBy(Space.xxl),
           ) {
-            GameSections(state, game)
+            GameSections(game, shown)
             Spacer(Modifier.height(Space.s))
           }
         }
@@ -356,11 +303,11 @@ private fun PrimaryRow(
   state: AppState,
   game: LibraryGame,
   status: RomStatus?,
+  record: GameRecord?,
   primary: PrimaryAction,
   actions: GameActions,
   onScroll: (down: Boolean) -> Unit,
 ) {
-  val record by remember(game.key) { state.data.record(game.key) }.collectAsState(null)
   Row(
     horizontalArrangement = Arrangement.spacedBy(Space.l),
     verticalAlignment = Alignment.CenterVertically,

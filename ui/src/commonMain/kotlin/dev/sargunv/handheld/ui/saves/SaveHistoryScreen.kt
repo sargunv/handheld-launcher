@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -21,8 +19,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.saves.EarlierSave
+import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.design.ConfirmDialog
 import dev.sargunv.handheld.ui.design.Design
@@ -38,8 +38,11 @@ import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.design.TwoPanes
 import dev.sargunv.handheld.ui.focus.FocusLazyColumn
+import dev.sargunv.handheld.ui.game.GameSaves
+import dev.sargunv.handheld.ui.game.GameState
 import dev.sargunv.handheld.ui.game.collectionsOf
-import dev.sargunv.handheld.ui.game.rememberSaves
+import dev.sargunv.handheld.ui.game.gameModel
+import dev.sargunv.handheld.ui.game.read
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.labelled
@@ -57,11 +60,13 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 internal fun SaveHistoryScreen(state: AppState, screen: Screen.SaveHistory) {
-  val rom by produceState<Rom?>(null, screen.romId) { value = state.data.library.rom(screen.romId) }
+  // The game's, which the lower screen shows too.
+  val game by gameModel(state, GameKey.Romm(screen.romId)).state.collectAsStateWithLifecycle()
+  val rom = game.game as? Rom
   PlatformTone(rom?.platformSlug)
   Column(Modifier.fillMaxSize().testTag("save-history")) {
     PageHeader(screen.title, status = "Save history")
-    rom?.let { SaveHistoryPanes(state, it, Modifier.fillMaxWidth().weight(1f)) }
+    rom?.let { SaveHistoryPanes(state, it, game, Modifier.fillMaxWidth().weight(1f)) }
       ?: Column(Modifier.weight(1f)) {}
     HintBar(
       listOf(
@@ -74,11 +79,11 @@ internal fun SaveHistoryScreen(state: AppState, screen: Screen.SaveHistory) {
 }
 
 @Composable
-private fun SaveHistoryPanes(state: AppState, rom: Rom, modifier: Modifier) {
-  val saves = rememberSaves(state, rom)
+private fun SaveHistoryPanes(state: AppState, rom: Rom, game: GameState, modifier: Modifier) {
+  val saves = game.saves.read ?: GameSaves(emptyList(), null)
   val history = saves.history
   val now = remember(saves) { Clock.System.now() }
-  val status by remember(rom) { state.data.downloads.status(rom) }.collectAsState(null)
+  val status = game.status
   val scope = rememberCoroutineScope()
   var asking by remember(rom) { mutableStateOf<EarlierSave?>(null) }
   var restoring by remember(rom) { mutableStateOf(false) }

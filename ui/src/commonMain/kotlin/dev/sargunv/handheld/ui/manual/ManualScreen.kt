@@ -2,15 +2,15 @@ package dev.sargunv.handheld.ui.manual
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -20,6 +20,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.design.Cover
@@ -37,30 +44,94 @@ import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.places.AppState
+import dev.sargunv.handheld.ui.places.SERVER_PART
 import dev.sargunv.handheld.ui.places.Screen
 import dev.sargunv.handheld.ui.places.coverArt
+import dev.sargunv.handheld.ui.places.gameInMemory
 import dev.sargunv.handheld.ui.places.platformName
-import dev.sargunv.handheld.ui.places.rememberPlatformNames
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** The [ManualReaderState] of ROM [romId]'s manual, which both screens share. */
 internal fun AppState.manualReader(romId: Long): ManualReaderState =
   manualReaders.getOrPut(GameKey.Romm(romId)) { ManualReaderState() }
 
-/** ROM [romId], once it's read from the library. */
-@Composable
-private fun rememberRom(state: AppState, romId: Long): Rom? =
-  produceState<Rom?>(null, romId) { value = state.data.library.rom(romId) }.value
+/**
+ * What the Manual screen shows: the ROM's [manual] at the place both screens share, and the name of
+ * its [platform], once [loaded], or nulls while the ROM is read.
+ */
+@Immutable
+internal data class ManualState(val manual: GameManual?, val platform: String?, val loaded: Boolean)
 
-/** ROM [romId]'s manual, at the place both screens share, once the ROM is read from the library. */
-@Composable
-private fun rememberManual(state: AppState, romId: Long): GameManual? {
-  val rom = rememberRom(state, romId)
-  val reader = state.manualReader(romId)
-  return remember(rom, reader) { rom?.let { GameManual(state.data.manuals, it, reader) } }
+/**
+ * The Manual screen's state holder, in the store of its back stack entry, which both screens read:
+ * the ROM whose manual it is, from memory when a screen had it, and its manual at the place both
+ * screens share. [ready] says once the ROM is known.
+ */
+internal class ManualModel(
+  private val data: HandheldData,
+  romId: Long,
+  inMemory: Rom?,
+  private val reader: ManualReaderState,
+  scope: CoroutineScope,
+) : ViewModel(scope) {
+
+  // The ROM once read, or the one in memory meanwhile, with whether it has been read.
+  private val read = MutableStateFlow(inMemory to (inMemory != null))
+
+  private fun stateOf(read: Pair<Rom?, Boolean>, names: Map<Long, String>?): ManualState {
+    val (rom, loaded) = read
+    return ManualState(
+      rom?.let { GameManual(data.manuals, it, reader) },
+      rom?.let { platformName(it, names.orEmpty()) },
+      loaded,
+    )
+  }
+
+  val state: StateFlow<ManualState> =
+    combine(read, data.platformNames, ::stateOf)
+      .stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        stateOf(read.value, data.platformNames.value),
+      )
+
+  val ready: StateFlow<Boolean> =
+    state.map { it.loaded }.stateIn(viewModelScope, SharingStarted.Eagerly, inMemory != null)
+
+  init {
+    viewModelScope.launch {
+      read.value = (data.library.rom(romId) ?: inMemory) to true
+    }
+  }
+
+  companion object {
+    fun factory(state: AppState, romId: Long) = viewModelFactory {
+      initializer {
+        ManualModel(
+          state.data,
+          romId,
+          state.gameInMemory(GameKey.Romm(romId)) as? Rom,
+          state.manualReader(romId),
+          state.holderScope(),
+        )
+      }
+    }
+  }
 }
+
+/** The holder of ROM [romId]'s Manual screen, from the current entry's store. */
+@Composable
+internal fun manualModel(state: AppState, romId: Long): ManualModel =
+  viewModel(factory = remember(state, romId) { ManualModel.factory(state, romId) })
 
 /**
  * A game's manual, from its menu: a [ManualPage] that opens where the manual was left. Y opens
@@ -69,8 +140,9 @@ private fun rememberManual(state: AppState, romId: Long): GameManual? {
  */
 @Composable
 internal fun ManualScreen(state: AppState, screen: Screen.Manual) {
+  val shown by manualModel(state, screen.romId).state.collectAsStateWithLifecycle()
   ManualPage(
-    rememberManual(state, screen.romId),
+    shown.manual,
     state.manualReader(screen.romId),
     Modifier.testTag("manual"),
     hints = listOf(Hint(Action.Search, "Search"), Hint(Action.Back, "Back")),
@@ -153,66 +225,61 @@ private val NoteFor = 3.seconds
 /**
  * The lower screen while a manual is open, for reading by touch beside the page above: the game's
  * cover and the page it's at, the booklet's pages along a track to turn to any of them, and on the
- * plate, shortcuts to turn and zoom, each showing the controller's button that does the same.
+ * plate, shortcuts to turn and zoom, each showing the controller's button that does the same. The
+ * page and the track come once the manual RomM keeps has opened, in the place held for them, and
+ * the shortcuts wait for it.
  */
 @Composable
 internal fun ManualSecondary(state: AppState, screen: Screen.Manual) {
-  val rom = rememberRom(state, screen.romId)
-  val names = rememberPlatformNames(state)
+  val shown by manualModel(state, screen.romId).state.collectAsStateWithLifecycle()
+  val platform = shown.platform
+  val rom = shown.manual?.rom
   val reader = state.manualReader(screen.romId)
+  val open = reader.isOpen
   LowerPage(
-    shortcuts =
-      if (reader.isOpen) {
-        {
-          TouchButton(
-            "Previous",
-            { reader.previous() },
-            hint = Action.PreviousShelf,
-            tag = "manual:previous",
-          )
-          TouchButton(
-            if (reader.zoomed) "Fit page" else "Zoom",
-            { reader.toggleZoom() },
-            hint = Action.Confirm,
-          )
-          TouchButton(
-            "Next",
-            { reader.next() },
-            hint = Action.NextShelf,
-            tag = "manual:next",
-          )
-        }
-      } else {
-        null
-      },
+    shortcuts = {
+      TouchButton(
+        "Previous",
+        { reader.previous() },
+        hint = Action.PreviousShelf,
+        tag = "manual:previous",
+        enabled = open,
+      )
+      TouchButton(
+        if (reader.zoomed) "Fit page" else "Zoom",
+        { reader.toggleZoom() },
+        hint = Action.Confirm,
+        enabled = open,
+      )
+      TouchButton(
+        "Next",
+        { reader.next() },
+        hint = Action.NextShelf,
+        tag = "manual:next",
+        enabled = open,
+      )
+    },
   ) {
     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
       if (rom != null) {
         Cover(
-          coverArt(rom, platformName(rom, names), large = true),
+          coverArt(rom, platform ?: rom.platformSlug.value, large = true),
           Design.metrics.lowerCoverHeight,
         )
       }
     }
-    Row(
-      Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(Space.m),
-      verticalAlignment = Alignment.CenterVertically,
+    Text(screen.title, Modifier.semantics { heading() }, role = TextRole.Item, maxLines = 1)
+    Column(
+      Modifier.fillMaxWidth().testTag(SERVER_PART),
+      verticalArrangement = Arrangement.spacedBy(Space.m),
     ) {
-      Text(
-        screen.title,
-        Modifier.weight(1f).semantics { heading() },
-        role = TextRole.Item,
-        maxLines = 1,
-      )
       Text(
         reader.position?.let { "Page $it" } ?: "Manual",
         Modifier.testTag("manual:position"),
         role = TextRole.Body,
         quiet = true,
+        maxLines = 1,
       )
-    }
-    if (reader.isOpen) {
       PageTrack(reader.page, reader.pageCount, reader::turnTo, tag = "manual:track")
     }
   }

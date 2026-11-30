@@ -13,11 +13,13 @@ import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.ui.AppPlatform
 import dev.sargunv.handheld.ui.achievements.RetroAchievementsState
+import dev.sargunv.handheld.ui.downloads.DownloadsModel
 import dev.sargunv.handheld.ui.home.HomeModel
 import dev.sargunv.handheld.ui.library.LibraryModel
 import dev.sargunv.handheld.ui.library.OpenedFrom
 import dev.sargunv.handheld.ui.manual.ManualReaderState
 import dev.sargunv.handheld.ui.navigation.Navigator
+import dev.sargunv.handheld.ui.search.SearchModel
 import dev.sargunv.handheld.ui.settings.SettingsView
 import dev.sargunv.handheld.ui.signin.SignInState
 import kotlin.coroutines.CoroutineContext
@@ -50,12 +52,6 @@ class AppState(
   val navigator = Navigator<Screen>(Screen.Places)
   var place: Place by mutableStateOf(Place.Home)
 
-  /**
-   * The focused item on the screens that don't keep it in a holder yet: Search, Downloads and
-   * About. Home and the Library keep theirs in their holders.
-   */
-  var focused: Focused? by mutableStateOf(null)
-
   /** A new scope for a holder, which the holder cancels when it's cleared. */
   internal fun holderScope(): CoroutineScope = CoroutineScope(holderContext + SupervisorJob())
 
@@ -77,6 +73,28 @@ class AppState(
           navigator.owner(Navigator.contentKey(Screen.Places)),
           HomeModel.factory(this),
         )[HomeModel::class]
+
+  /**
+   * Downloads' holder, in the Places entry's store, as its screens get it with `downloadsModel`.
+   */
+  internal val downloads: DownloadsModel
+    get() =
+      ViewModelProvider.create(
+          navigator.owner(Navigator.contentKey(Screen.Places)),
+          DownloadsModel.factory(this),
+        )[DownloadsModel::class]
+
+  /** Search's holder, while Search is on the back stack. */
+  internal val search: SearchModel?
+    get() =
+      if (Screen.Search in navigator.backStack) {
+        ViewModelProvider.create(
+            navigator.owner(Navigator.contentKey(Screen.Search)),
+            SearchModel.factory(this),
+          )[SearchModel::class]
+      } else {
+        null
+      }
 
   val settingsView = SettingsView()
 
@@ -162,7 +180,8 @@ class AppState(
 
 /**
  * The game [key] names, when a screen's state has it in memory now: the focused item's description,
- * or the recent games. A screen shows it on its first frame while it reads the game.
+ * a search's results, the download queue's games, or the recent games. A screen shows it on its
+ * first frame while it reads the game.
  */
 internal fun AppState.gameInMemory(key: GameKey): LibraryGame? {
   val described =
@@ -172,9 +191,9 @@ internal fun AppState.gameInMemory(key: GameKey): LibraryGame? {
       )
       .filterIsInstance<Description.OfGame>()
       .map { it.game }
-  val focusedGame = (focused as? Focused.OnGame)?.game
   return (described +
-      listOfNotNull(focusedGame) +
+      search?.results?.value.orEmpty() +
+      downloads.roms.value?.values.orEmpty() +
       data.recentlyPlayed.value.orEmpty() +
       data.recentlyAdded.value.orEmpty())
     .find { it.key == key }

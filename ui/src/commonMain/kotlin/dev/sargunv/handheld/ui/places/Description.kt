@@ -1,10 +1,6 @@
 package dev.sargunv.handheld.ui.places
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.library.CollectionShelf
@@ -198,7 +194,6 @@ internal fun HandheldData.descriptionOf(
           )
         }
       }
-      is Focused.OnComponent,
       null -> flow { emit(Description.None) }
     }
   return description.distinctUntilChanged()
@@ -227,16 +222,3 @@ internal fun describeGame(
     if (statuses != null || game is LocalGame) statusOf(game, statuses.orEmpty()) else null,
     records?.get(game.key),
   )
-
-/**
- * [game]'s description, for a screen without a holder of its own yet. It reads the data layer's hot
- * state, so it's whole on its first frame.
- */
-@Composable
-internal fun rememberGameDescription(state: AppState, game: LibraryGame): Description.OfGame {
-  val data = state.data
-  val names by data.platformNames.collectAsStateWithLifecycle()
-  val statuses by data.statuses.collectAsStateWithLifecycle()
-  val records by data.records.collectAsStateWithLifecycle()
-  return remember(game, names, statuses, records) { describeGame(game, names, statuses, records) }
-}

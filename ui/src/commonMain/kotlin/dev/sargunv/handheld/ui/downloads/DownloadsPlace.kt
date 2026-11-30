@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -20,6 +21,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.downloads.ActiveDownload
 import dev.sargunv.handheld.data.downloads.Download
 import dev.sargunv.handheld.data.downloads.DownloadManager
@@ -27,7 +35,6 @@ import dev.sargunv.handheld.data.downloads.RomStatus
 import dev.sargunv.handheld.data.downloads.StorageSettings
 import dev.sargunv.handheld.data.downloads.StorageSpace
 import dev.sargunv.handheld.data.downloads.formatSize
-import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.domain.platform.PlatformSlug
 import dev.sargunv.handheld.ui.design.CoverArt
@@ -48,13 +55,116 @@ import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.labelled
 import dev.sargunv.handheld.ui.library.progress
 import dev.sargunv.handheld.ui.places.AppState
+import dev.sargunv.handheld.ui.places.Description
 import dev.sargunv.handheld.ui.places.Focused
 import dev.sargunv.handheld.ui.places.GameDescription
 import dev.sargunv.handheld.ui.places.SyncHintBar
-import dev.sargunv.handheld.ui.places.describes
-import dev.sargunv.handheld.ui.places.rememberGameDescription
+import dev.sargunv.handheld.ui.places.descriptionOf
+import dev.sargunv.handheld.ui.places.rested
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** What Downloads' lower screen shows. */
+@Immutable
+internal sealed interface DownloadsPage {
+  /** Each storage's free space, as last read, or null until it's first read. */
+  data class Storage(val spaces: List<StorageSpace>?) : DownloadsPage
+
+  /** The focused download's game, and the storage it's going to, when known. */
+  data class OfGame(val description: Description.OfGame, val goingTo: StorageSpace?) : DownloadsPage
+}
+
+/**
+ * Downloads' state holder, in the Places entry's store, as Home's and the Library's are, which both
+ * screens read: the queue's games, the focused download, and what the lower screen shows. It's made
+ * with the places, so Downloads shows whole the first time it opens.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class DownloadsModel(private val data: HandheldData, scope: CoroutineScope) :
+  ViewModel(scope) {
+  private val downloads = data.downloads
+
+  /** The library's game of each download in the queue, by ROM id, or null until they're read. */
+  val roms: StateFlow<Map<Long, Rom>?> =
+    downloads.queue
+      .map { queue -> queue.map { it.romId } }
+      .distinctUntilChanged()
+      .mapLatest { ids -> data.library.roms(ids).associateBy { it.id } }
+      .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+  private val focusedId = MutableStateFlow<Long?>(null)
+
+  /** The download that last had focus, while it's in the queue. */
+  val focused: StateFlow<Download?> =
+    combine(focusedId, downloads.queue) { id, queue -> queue.find { it.romId == id } }
+      .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+  private val spaces = MutableStateFlow<List<StorageSpace>?>(null)
+
+  /** What the lower screen shows: the focused download's game once focus has rested, or storage. */
+  val page: StateFlow<DownloadsPage> =
+    combine(
+        combine(focused, roms) { download, roms -> download?.let { roms?.get(it.romId) } }
+          .rested(keyOf = { it?.key })
+          .flatMapLatest { data.descriptionOf(it?.let(Focused::OnGame)) },
+        focused,
+        spaces,
+        data.settings.settings,
+      ) { description, download, spaces, settings ->
+        if (description is Description.OfGame && download != null) {
+          DownloadsPage.OfGame(
+            description,
+            spaces?.let { destination(download, it, settings.storage) },
+          )
+        } else {
+          DownloadsPage.Storage(spaces)
+        }
+      }
+      .stateIn(viewModelScope, SharingStarted.Eagerly, DownloadsPage.Storage(null))
+
+  init {
+    viewModelScope.launch { spaces.value = downloads.storageSpace() }
+  }
+
+  /** Notes that the download of ROM [romId] has focus. */
+  fun focus(romId: Long) {
+    focusedId.value = romId
+  }
+
+  /**
+   * Reads the room each storage target has left every few seconds, since downloads and other apps
+   * change it, until cancelled.
+   */
+  suspend fun followStorage(): Nothing {
+    while (true) {
+      spaces.value = downloads.storageSpace()
+      delay(5.seconds)
+    }
+  }
+
+  companion object {
+    fun factory(state: AppState) = viewModelFactory {
+      initializer { DownloadsModel(state.data, state.holderScope()) }
+    }
+  }
+}
+
+/** Downloads' holder, from the current entry's store, the Places entry's. */
+@Composable
+internal fun downloadsModel(state: AppState): DownloadsModel =
+  viewModel(factory = remember(state) { DownloadsModel.factory(state) })
 
 /**
  * Downloads: the queue, in the order it downloads, each game with its cover, platform and progress.
@@ -66,17 +176,18 @@ internal fun DownloadsPlace(state: AppState, onOpen: (Download) -> Unit) {
   val downloads = state.data.downloads
   val queue by downloads.queue.collectAsState()
   val active by downloads.active.collectAsState()
-  val platforms by
-    remember(state.data.library) { state.data.library.platforms() }.collectAsState(emptyList())
-  var focusedId by remember { mutableStateOf<Long?>(null) }
+  val model = downloadsModel(state)
+  val roms by model.roms.collectAsStateWithLifecycle()
+  val names by state.data.platformNames.collectAsStateWithLifecycle()
   var menuFor by remember { mutableStateOf<Long?>(null) }
-  val focused = queue.find { it.romId == focusedId }
-  val focusedHasMenu = focused != null && focused.menu(active).isNotEmpty()
+  val focused by model.focused.collectAsStateWithLifecycle()
+  val focusedDownload = focused
+  val focusedHasMenu = focusedDownload != null && focusedDownload.menu(active).isNotEmpty()
 
   FocusScope(
     Modifier.fillMaxSize().onAction { action ->
-      if (action == Action.Menu && focused != null && focusedHasMenu) {
-        menuFor = focused.romId
+      if (action == Action.Menu && focusedDownload != null && focusedHasMenu) {
+        menuFor = focusedDownload.romId
         true
       } else {
         false
@@ -102,11 +213,11 @@ internal fun DownloadsPlace(state: AppState, onOpen: (Download) -> Unit) {
           ) {
             items(queue, key = { it.romId }) { download ->
               DownloadRow(
-                state,
                 download,
+                roms?.get(download.romId),
                 active,
-                platforms,
-                Modifier.onFocusChanged { if (it.isFocused) focusedId = download.romId },
+                names.orEmpty(),
+                Modifier.onFocusChanged { if (it.isFocused) model.focus(download.romId) },
                 onOpen = { onOpen(download) },
               )
             }
@@ -116,7 +227,7 @@ internal fun DownloadsPlace(state: AppState, onOpen: (Download) -> Unit) {
       SyncHintBar(
         state,
         buildList {
-          if (focused != null) add(Hint(Action.Confirm, "Open"))
+          if (focusedDownload != null) add(Hint(Action.Confirm, "Open"))
           if (focusedHasMenu) add(Hint(Action.Menu, "Menu"))
           add(Hint(Action.Back, "Home"))
         },
@@ -165,29 +276,26 @@ private fun Download.menu(active: ActiveDownload?): List<DownloadChoice> = build
 
 @Composable
 private fun DownloadRow(
-  state: AppState,
   download: Download,
+  rom: Rom?,
   active: ActiveDownload?,
-  platforms: List<Platform>,
+  platformNames: Map<Long, String>,
   modifier: Modifier,
   onOpen: () -> Unit,
 ) {
-  val rom by rememberRom(state, download.romId)
-  val platform = platforms.find { it.id == rom?.platformId }
-  val platformName = platform?.name ?: download.platformFolder
+  val platformName = rom?.let { platformNames[it.platformId] } ?: download.platformFolder
   val status = download.status(active)
   val installing = active?.romId == download.romId && active.installing
-  val shown = rom
   GameRow(
     "download:${download.romId}",
     CoverArt(
       download.title,
-      platform?.slug ?: PlatformSlug(download.platformFolder),
+      rom?.platformSlug ?: PlatformSlug(download.platformFolder),
       platformName,
-      shown?.coverSmallUrl,
+      rom?.coverSmallUrl,
     ),
     facts = "$platformName, ${sizeText(download, status)}",
-    modifier = if (shown != null) modifier.describes(state, Focused.OnGame(shown)) else modifier,
+    modifier = modifier,
     status = if (installing) "Installing" else statusText(status),
     failed = status is RomStatus.Failed,
     showsProgress = status is RomStatus.Downloading,
@@ -195,11 +303,6 @@ private fun DownloadRow(
     onConfirm = onOpen,
   )
 }
-
-/** The game of the library with RomM id [romId], once it's read from the cache. */
-@Composable
-private fun rememberRom(state: AppState, romId: Long): State<Rom?> =
-  produceState<Rom?>(null, state.data.library, romId) { value = state.data.library.rom(romId) }
 
 /** How much of the game there is to download, and how much has come when it's under way. */
 private fun sizeText(download: Download, status: RomStatus): String =
@@ -243,26 +346,23 @@ internal fun rememberStorageSpaces(
  */
 @Composable
 internal fun DownloadsSecondary(state: AppState) {
-  val downloads = state.data.downloads
-  val queue by downloads.queue.collectAsState()
-  val settings by state.data.settings.settings.collectAsState()
-  val spaces by rememberStorageSpaces(downloads, active = true)
-  val game = (state.focused as? Focused.OnGame)?.game as? Rom
-  val download = game?.let { queue.find { download -> download.romId == it.id } }
-  if (game != null && download != null) {
-    GameDescription(state, rememberGameDescription(state, game)) {
-      destination(download, spaces, settings.storage)?.let { space ->
-        Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-          Text("Going to", role = TextRole.Small, quiet = true)
-          StorageLine(space)
+  val model = downloadsModel(state)
+  LaunchedEffect(model) { model.followStorage() }
+  when (val page = model.page.collectAsStateWithLifecycle().value) {
+    is DownloadsPage.OfGame ->
+      GameDescription(state, page.description) {
+        page.goingTo?.let { space ->
+          Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+            Text("Going to", role = TextRole.Small, quiet = true)
+            StorageLine(space)
+          }
         }
       }
-    }
-  } else {
-    LowerPage {
-      Text("Storage", Modifier.semantics { heading() }, role = TextRole.Display)
-      for (space in spaces) StorageLine(space)
-    }
+    is DownloadsPage.Storage ->
+      LowerPage {
+        Text("Storage", Modifier.semantics { heading() }, role = TextRole.Display)
+        for (space in page.spaces.orEmpty()) StorageLine(space)
+      }
   }
 }
 

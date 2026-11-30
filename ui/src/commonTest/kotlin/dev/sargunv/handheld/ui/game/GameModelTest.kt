@@ -9,6 +9,7 @@ import dev.sargunv.handheld.data.saves.SaveState
 import dev.sargunv.handheld.data.saves.SaveStatus
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.domain.platform.PlatformSlug
+import dev.sargunv.handheld.ui.saves.NO_SAVE_HERE
 import dev.sargunv.handheld.ui.saves.NO_SAVE_YET
 import dev.sargunv.handheld.ui.saves.SaveLine
 import dev.sargunv.handheld.ui.saves.saveStatusLines
@@ -108,6 +109,11 @@ class GameModelTest {
     assertEquals(
       listOf(SaveLine(NO_SAVE_YET)),
       saveStatusLines(emptyList(), SaveHistory(emptyList(), emptyList(), null), now),
+    )
+    // Out of reach, RomM may have saves the device doesn't know of.
+    assertEquals(
+      listOf(SaveLine(NO_SAVE_HERE, "RomM out of reach")),
+      saveStatusLines(emptyList(), SaveHistory(emptyList(), emptyList(), "Offline"), now),
     )
   }
 }
