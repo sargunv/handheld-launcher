@@ -64,10 +64,12 @@ import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.navigation.BackHandler
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.NOT_ON_SERVER
+import dev.sargunv.handheld.ui.places.ON_THIS_DEVICE
 import dev.sargunv.handheld.ui.places.Screen
+import dev.sargunv.handheld.ui.places.where
 import dev.sargunv.handheld.ui.saves.SaveConflictScreen
 import dev.sargunv.handheld.ui.saves.StillRunningDialog
-import dev.sargunv.handheld.ui.saves.recordLine
+import dev.sargunv.handheld.ui.saves.playedLines
 import kotlin.time.Clock
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -280,20 +282,27 @@ private fun GamePage(
         Text(
           screen.title,
           Modifier.semantics { heading() },
-          role = TextRole.GameTitle,
+          role = TextRole.Display,
           maxLines = 2,
         )
         if (game != null) {
           Spacer(Modifier.height(Space.s))
-          Text(gameFacts(game, platformName), role = TextRole.Facts, maxLines = 1)
+          for (line in gameFacts(game, platformName)) {
+            Text(line, role = TextRole.Body, quiet = true, maxLines = 1)
+          }
         }
         if (gone) {
           Spacer(Modifier.height(Space.s))
-          Text("File no longer on this device", Modifier.testTag("note"), role = TextRole.Facts)
+          Text(
+            "File no longer on this device",
+            Modifier.testTag("note"),
+            role = TextRole.Body,
+            quiet = true,
+          )
         }
         if (game != null && primary != null) {
           Spacer(Modifier.height(Space.xl))
-          PrimaryRow(state, game, primary, actions, onScroll)
+          PrimaryRow(state, game, status, primary, actions, onScroll)
         }
         val lines = statusLines(status)
         val notes = lines + actions.notes
@@ -307,7 +316,7 @@ private fun GamePage(
             Modifier.testTag("note").semantics {
               if (failed || index >= lines.size) liveRegion = LiveRegionMode.Polite
             },
-            role = TextRole.Facts,
+            role = TextRole.Body,
             color = if (failed) Design.colors.fail else Design.colors.quiet,
           )
         }
@@ -331,6 +340,7 @@ private fun GamePage(
 private fun PrimaryRow(
   state: AppState,
   game: LibraryGame,
+  status: RomStatus?,
   primary: PrimaryAction,
   actions: GameActions,
   onScroll: (down: Boolean) -> Unit,
@@ -367,9 +377,15 @@ private fun PrimaryRow(
       )
       if (primary.showsProgress) ProgressBar(primary.progress)
     }
-    record?.let {
-      val now = remember(it) { Clock.System.now() }
-      Text(recordLine(it, now), Modifier.weight(1f, fill = false), role = TextRole.Facts)
+    val where = if (game is LocalGame) ON_THIS_DEVICE else status?.where
+    val now = remember(record) { Clock.System.now() }
+    val lines = listOfNotNull(where) + record?.let { playedLines(it, now) }.orEmpty()
+    if (lines.isNotEmpty()) {
+      Column(Modifier.weight(1f, fill = false)) {
+        lines.forEachIndexed { index, line ->
+          Text(line, role = TextRole.Small, quiet = index > 0 || where == null)
+        }
+      }
     }
   }
 }
@@ -390,22 +406,28 @@ private fun coverMark(game: LibraryGame?, status: RomStatus?): CoverMark? =
   }
 
 /**
- * The game's facts on one line: its platform, release year and maker; its catalogue card under the
- * cover has the rest. A local game has its platform, and that it isn't on the server.
+ * The game's facts, as catalogue lines of one kind each: who made it and when, as in "Intelligent
+ * Systems, 2001", then its platform and players, as in "Game Boy Advance, 1–4 players". Its
+ * catalogue card under the cover has the rest. A local game has its platform, and that it isn't on
+ * the server.
  */
-internal fun gameFacts(game: LibraryGame, platformName: String): String {
-  val facts =
-    when (game) {
-      // An ISO instant starts with its year.
-      is Rom ->
-        listOfNotNull(
-          platformName,
-          game.releaseDate?.toString()?.take(4),
-          game.makers.firstOrNull(),
+internal fun gameFacts(game: LibraryGame, platformName: String): List<String> =
+  when (game) {
+    is Rom ->
+      listOf(
+          // An ISO instant starts with its year.
+          listOfNotNull(game.makers.firstOrNull(), game.releaseDate?.toString()?.take(4)),
+          listOfNotNull(platformName, game.playerCount?.let(::players)),
         )
-      is LocalGame -> listOf(platformName, NOT_ON_SERVER)
-    }
-  return facts.joinToString(" · ")
+        .filter { it.isNotEmpty() }
+        .map { it.joinToString(", ") }
+    is LocalGame -> listOf(platformName, NOT_ON_SERVER)
+  }
+
+/** A player count as the metadata gives it, such as "1-4", in words: "1–4 players". */
+private fun players(count: String): String {
+  val shown = count.trim().replace('-', '–')
+  return if (shown == "1") "1 player" else "$shown players"
 }
 
 /** Who made the game: its developers when the metadata says, else every company it names. */

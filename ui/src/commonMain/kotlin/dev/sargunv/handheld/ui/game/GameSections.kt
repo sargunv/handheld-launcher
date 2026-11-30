@@ -23,6 +23,7 @@ import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.design.Fact
 import dev.sargunv.handheld.ui.design.FactCard
 import dev.sargunv.handheld.ui.design.FactList
+import dev.sargunv.handheld.ui.design.Field
 import dev.sargunv.handheld.ui.design.InfoRow
 import dev.sargunv.handheld.ui.design.Section
 import dev.sargunv.handheld.ui.design.Text
@@ -30,6 +31,7 @@ import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.design.Thumbnail
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.saves.ON_THIS_DEVICE_ONLY
+import dev.sargunv.handheld.ui.saves.SaveLine
 import dev.sargunv.handheld.ui.saves.saveStatusLines
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -102,7 +104,8 @@ private fun AboutSection(state: AppState, rom: Rom) {
     val summary = rom.summary?.ifBlank { null }
     if (summary != null) Text(summary, role = TextRole.Body)
     if (facts.isNotEmpty()) FactList(facts)
-    if (summary == null && facts.isEmpty()) Text("No details on your server", role = TextRole.Facts)
+    if (summary == null && facts.isEmpty())
+      Text("No details on your server", role = TextRole.Body, quiet = true)
   }
 }
 
@@ -123,14 +126,14 @@ private val ReleaseDateFormat = DateTimeFormatter.ofPattern("d MMM yyyy", Locale
 private fun SavesSection(state: AppState, rom: Rom) {
   Section("Saves", Modifier.testTag("game:saves")) {
     for (line in rememberSaveStatusLines(state, rom)) {
-      Text(line, Modifier.testTag("game:saves:line"), role = TextRole.Facts)
+      Field(line.state, Modifier.testTag("game:saves:line"), name = line.app, detail = line.detail)
     }
   }
 }
 
 /** [rom]'s save status lines, as [saveStatusLines] puts them. */
 @Composable
-private fun rememberSaveStatusLines(state: AppState, rom: Rom): List<String> {
+private fun rememberSaveStatusLines(state: AppState, rom: Rom): List<SaveLine> {
   val saves = rememberSaves(state, rom)
   val now = remember(saves) { Clock.System.now() }
   return saveStatusLines(saves.statuses, saves.history, now)

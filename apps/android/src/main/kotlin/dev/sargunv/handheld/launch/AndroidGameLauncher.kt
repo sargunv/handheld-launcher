@@ -294,7 +294,7 @@ internal class AndroidGameLauncher(
       val name = appName(target)
       val command =
         target.commandFor(file, platform, app.apps.versionName(packageName))
-          ?: return note("No core for this platform · $name")
+          ?: return note("No core for this platform\n$name")
       val save = lookUpSave(target)
       val probe = DeviceProbe(activity, useRoot = closeEmulators)
       if (save != null) {
@@ -325,7 +325,7 @@ internal class AndroidGameLauncher(
             } else {
               // Nothing started, so the emulator still holds whatever game it held.
               emulators.records.launchFailed(packageName, before)
-              note("Launch failed · $name")
+              note("Launch failed\n$name")
             }
           }
         }
@@ -338,7 +338,7 @@ internal class AndroidGameLauncher(
       when (lookup) {
         is SaveLookup.Found -> log.i { "The save syncs as ${lookup.save}" }
         SaveLookup.NotSupported -> log.i { "${target.packageName}'s saves don't sync yet" }
-        SaveLookup.NoGameId -> note("Save won't sync · No game id in the file")
+        SaveLookup.NoGameId -> note("Save won't sync\nNo game id in the file")
       }
       return (lookup as? SaveLookup.Found)?.save
     }
@@ -363,9 +363,9 @@ internal class AndroidGameLauncher(
       log.i { "Firmware for $platform: $result" }
       when (result) {
         is FirmwareInstall.Unreachable ->
-          note("BIOS not placed · Can't write ${result.folders.joinToString()}")
+          note("BIOS not placed\nCan't write ${result.folders.joinToString()}")
         is FirmwareInstall.Done ->
-          for ((name, reason) in result.failed) note("BIOS not placed · $name: $reason")
+          for ((name, reason) in result.failed) note("BIOS not placed\n$name: $reason")
         FirmwareInstall.NoneOnServer -> Unit
       }
     }

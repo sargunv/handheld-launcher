@@ -66,7 +66,7 @@ class PlayLowerScreenTest {
     onNodeWithTag("play:resting").performSemanticsAction(SemanticsActions.OnClick)
     mainClock.advanceTimeByFrame()
     onNodeWithTag("fact:origin").assertTextEquals("Save from", "Steam Deck")
-    onNodeWithTag("fact:synced").assertTextEquals("Last sync", "Synced · 2 hours ago")
+    onNodeWithTag("fact:synced").assertTextEquals("Last sync", "Synced 2 hours ago")
     onNodeWithTag("fact:next").assertTextEquals("Next sync", "After play")
 
     mainClock.advanceTimeBy(2_100)

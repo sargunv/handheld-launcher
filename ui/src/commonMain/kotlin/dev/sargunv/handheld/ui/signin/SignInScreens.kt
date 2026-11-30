@@ -152,7 +152,7 @@ fun SignInSecondary(state: AppState) {
       is SignInScreen.Licence -> AboutSecondary(state, screen.componentId)
       else ->
         state.signIn.help.shown?.let { help ->
-          Text(help.label, Modifier.semantics { heading() }, role = TextRole.LowerTitle)
+          Text(help.label, Modifier.semantics { heading() }, role = TextRole.Display)
           Text(help.text, role = TextRole.Body)
         }
     }
@@ -239,22 +239,22 @@ private fun CodeScreen(state: SignInState, baseUrl: String) {
           Labelled("Open") {
             // The whole address, code and all: RomM's page takes the code only from its address,
             // with no field to type it into.
-            Text(shown.verificationUrl, role = TextRole.SectionTitle)
+            Text(shown.verificationUrl, role = TextRole.Item)
           }
           Labelled("Code") {
             Text(
               shown.userCode,
               // Spelled out, a character at a time, the way it's typed.
               Modifier.semantics { contentDescription = shown.userCode.toList().joinToString(" ") },
-              role = TextRole.GameTitle,
+              role = TextRole.Display,
               maxLines = 1,
             )
           }
         }
         when {
           error != null -> Failure(error.orEmpty())
-          shown == null -> Text("Getting a code", role = TextRole.Facts)
-          else -> Text("Waiting for approval", role = TextRole.Facts)
+          shown == null -> Text("Getting a code", role = TextRole.Body, quiet = true)
+          else -> Text("Waiting for approval", role = TextRole.Body, quiet = true)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
           if (error != null) {
@@ -349,7 +349,7 @@ private fun TokenScreen(state: SignInState, baseUrl: String) {
     }
     UnencryptedNote(baseUrl)
     when {
-      checking -> Text("Checking token", role = TextRole.Facts)
+      checking -> Text("Checking token", role = TextRole.Body, quiet = true)
       error != null -> Failure(error.orEmpty())
     }
     Button("sign-in", "Sign in", onConfirm = ::submit, kind = ButtonKind.Primary)
@@ -367,7 +367,7 @@ internal const val SIGN_IN_NOT_SAVED = "Sign-in not saved"
 @Composable
 private fun UnencryptedNote(url: String?) {
   if (url != null && parseUrl(url)?.protocol == URLProtocol.HTTP) {
-    Text("Unencrypted connection", role = TextRole.Detail)
+    Text("Unencrypted connection", role = TextRole.Body, quiet = true)
   }
 }
 
@@ -386,7 +386,7 @@ private fun Failure(text: String) {
 @Composable
 private fun Labelled(label: String, content: @Composable () -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-    Text(label, role = TextRole.ShelfTitle)
+    Text(label, role = TextRole.Small, quiet = true)
     content()
   }
 }
@@ -416,7 +416,7 @@ private fun SignInPage(
           if (width != null) Modifier.widthIn(max = width) else Modifier,
           verticalArrangement = Arrangement.spacedBy(Space.l),
         ) {
-          Text(title, Modifier.semantics { heading() }, role = TextRole.PageTitle, maxLines = 1)
+          Text(title, Modifier.semantics { heading() }, role = TextRole.Title, maxLines = 1)
           content()
         }
       }

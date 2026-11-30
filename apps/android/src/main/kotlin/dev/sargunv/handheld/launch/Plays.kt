@@ -86,7 +86,7 @@ internal class Plays(
           if (it == null) publish(list + PendingPlay(game, title))
         }
       }
-    if (holder != null) return listOf("Already playing · ${holder.title}")
+    if (holder != null) return listOf("Already playing\n${holder.title}")
     val play = Play(game, title)
     try {
       return play.launch()
@@ -146,9 +146,9 @@ internal class Plays(
         },
       ) { note ->
         when (val result = end.await()) {
-          is SessionEnd.StartFailed -> return@startGame note("Launch failed · ${result.reason}")
+          is SessionEnd.StartFailed -> return@startGame note("Launch failed\n${result.reason}")
           is SessionEnd.Stopped ->
-            if (result.saveError != null) note("Save write failed · ${result.saveError}")
+            if (result.saveError != null) note("Save write failed\n${result.saveError}")
             else log.i { "Back from the game" }
         }
         gameOver()

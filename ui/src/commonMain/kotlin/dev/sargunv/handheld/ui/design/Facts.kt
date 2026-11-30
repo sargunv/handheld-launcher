@@ -47,7 +47,8 @@ fun FactList(facts: List<Fact>, modifier: Modifier = Modifier) {
         Text(
           fact.name,
           Modifier.weight(0.36f).alignByBaseline(),
-          role = TextRole.Facts,
+          role = TextRole.Small,
+          quiet = true,
           maxLines = 1,
         )
         Text(
@@ -70,8 +71,8 @@ fun FactCard(facts: List<Fact>, modifier: Modifier = Modifier) {
   Layout(
     content = {
       for (fact in facts) {
-        Text(fact.name, role = TextRole.Detail, maxLines = 1)
-        Text(fact.value, role = TextRole.Value, color = Design.colors.ink, maxLines = 2)
+        Text(fact.name, role = TextRole.Small, quiet = true, maxLines = 1)
+        Text(fact.value, role = TextRole.Body, maxLines = 2)
       }
     },
     modifier = modifier,
@@ -104,5 +105,26 @@ fun FactCard(facts: List<Fact>, modifier: Modifier = Modifier) {
         values[i].place(nameWidth + gap, rows[i])
       }
     }
+  }
+}
+
+/**
+ * A named field, as on a catalogue card: its [name], small and quiet, over its [value], with a
+ * quiet [detail] under that, such as "Built-in" over "Synced" over "Saved on Thor, 2 hours ago".
+ * Without a name, the value leads. The field is one element for accessibility services.
+ */
+@Composable
+fun Field(
+  value: String,
+  modifier: Modifier = Modifier,
+  name: String? = null,
+  detail: String? = null,
+) {
+  Column(modifier.semantics(mergeDescendants = true) {}) {
+    if (name != null) {
+      Text(name, Modifier.padding(bottom = Space.xxs), role = TextRole.Small, quiet = true)
+    }
+    Text(value, role = TextRole.Body)
+    if (detail != null) Text(detail, role = TextRole.Body, quiet = true)
   }
 }

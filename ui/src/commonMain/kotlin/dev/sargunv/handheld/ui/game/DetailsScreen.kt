@@ -199,14 +199,14 @@ private fun LaunchSection(state: AppState, game: LibraryGame) {
     Text(
       context.opensIn(launch) ?: noEmulator(game.platformSlug),
       Modifier.testTag("details:opensIn").semantics { heading() },
-      role = TextRole.ItemTitle,
+      role = TextRole.Item,
     )
     Spacer(Modifier.height(Space.xs))
     for (line in
       chainLines(chain.steps, context.collections, context.platformName, context::name)) {
-      InfoRow(line.text, Modifier.testTag("chain"), quiet = !line.wins)
+      InfoRow(line.text, Modifier.testTag("chain"), detail = line.status, quiet = !line.wins)
     }
-    Text("Game, then collection, then platform", role = TextRole.Detail)
+    Text("Game, then collection, then platform", role = TextRole.Body, quiet = true)
   }
 }
 
@@ -217,7 +217,7 @@ internal fun DetailsSecondary(state: AppState, screen: Screen.Details) {
   val current = game ?: return
   val context = rememberOpenWithContext(state, OpenWithScope.Game(current.key)) ?: return
   val launch = state.data.settings.settings.collectAsState().value.launch
-  Text(screen.title, Modifier.semantics { heading() }, role = TextRole.LowerTitle, maxLines = 2)
+  Text(screen.title, Modifier.semantics { heading() }, role = TextRole.Title, maxLines = 2)
   FactList(
     listOfNotNull(
       Fact("Platform", context.platformName),

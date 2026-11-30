@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
@@ -110,7 +109,8 @@ fun PlatformTile(
       .background(ground, Shapes.control)
       .background(Glow(colors.glow(ground)), Shapes.control)
       .height(metrics.platformTileHeight)
-      .padding(Space.m),
+      // Less inset at the end, where the name is ragged, so a name like "Nintendo GameCube" fits.
+      .padding(start = Space.m, top = Space.m, end = Space.s, bottom = Space.m),
     verticalArrangement = Arrangement.Bottom,
   ) {
     if (typeset) {
@@ -118,12 +118,16 @@ fun PlatformTile(
         name,
         Modifier.weight(1f, fill = false),
         style =
-          Design.type[TextRole.ItemTitle].copy(
+          Design.type[TextRole.Item].copy(
             color = lerp(ground, colors.ink, 0.72f),
             lineHeight = 1.08.em,
           ),
         maxLines = 3,
-        autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = 23.sp),
+        autoSize =
+          TextAutoSize.StepBased(
+            minFontSize = Design.type[TextRole.Item].fontSize,
+            maxFontSize = Design.type[TextRole.Title].fontSize,
+          ),
       )
     } else {
       Box(Modifier.weight(1f).fillMaxWidth().padding(top = Space.xs, bottom = Space.s)) {
@@ -132,9 +136,9 @@ fun PlatformTile(
           Hardware(success.painter, lift, Modifier.matchParentSize())
         }
       }
-      Text(name, role = TextRole.ItemTitle, maxLines = 2)
+      Text(name, role = TextRole.Item, maxLines = 2)
     }
-    if (facts != null) Text(facts, role = TextRole.Detail, maxLines = 1)
+    if (facts != null) Text(facts, role = TextRole.Small, quiet = true, maxLines = 1)
   }
 }
 

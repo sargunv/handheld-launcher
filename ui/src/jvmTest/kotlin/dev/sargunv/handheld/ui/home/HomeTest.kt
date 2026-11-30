@@ -267,7 +267,7 @@ class HomeTest {
     press(listOf(Key.DirectionDown, Key.DirectionDown))
     assertFocused("collection:Regular:1")
     onNodeWithTag("collection:Regular:1")
-      .assertContentDescriptionEquals("Favourites, 2 games · 0 on this device")
+      .assertContentDescriptionEquals("Favourites, 2 games")
       .assertHasClickAction()
     onNodeWithTag("hint:Confirm").assertTextEquals("A", "Open")
     press(Key.ButtonA)
@@ -390,7 +390,7 @@ class HomeTest {
     press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     awaitTag("download:2")
     // The test server doesn't serve the game, so the download fails and waits for a retry.
-    awaitText("Download failed · Not found")
+    awaitText("Download failed\nNot found")
     // Confirm opens the game's page.
     onNodeWithTag("hint:Confirm").assertTextEquals("A", "Open")
     press(Key.ButtonA)

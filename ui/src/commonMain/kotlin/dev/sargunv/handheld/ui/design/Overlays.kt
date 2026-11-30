@@ -75,7 +75,7 @@ fun ToastPanel(
       .padding(horizontal = Space.l, vertical = Space.m),
     verticalArrangement = Arrangement.spacedBy(Space.xxs),
   ) {
-    Text(title, role = TextRole.ItemTitle)
-    if (detail != null) Text(detail, role = TextRole.Detail)
+    Text(title, role = TextRole.Item)
+    if (detail != null) Text(detail, role = TextRole.Body, quiet = true)
   }
 }

@@ -162,8 +162,8 @@ private val PadButton.position: FacePosition
  */
 @Composable
 internal fun CapCentered(text: String, modifier: Modifier, color: Color = Color.Unspecified) {
-  val style = Design.type[TextRole.Glyph]
-  Layout({ Text(text, role = TextRole.Glyph, color = color, maxLines = 1) }, modifier) {
+  val style = Design.type.glyph
+  Layout({ StyledText(text, style, color = color, maxLines = 1) }, modifier) {
     measurables,
     constraints ->
     val label = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))

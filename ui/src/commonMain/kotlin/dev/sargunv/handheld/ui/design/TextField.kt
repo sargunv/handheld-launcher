@@ -81,7 +81,7 @@ fun TextField(
   val textStyle = Design.type[TextRole.Body].copy(color = colors.ink)
   Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s)) {
     // The field's description says it, so it's said once.
-    Text(label, Modifier.clearAndSetSemantics {}, role = TextRole.ShelfTitle)
+    Text(label, Modifier.clearAndSetSemantics {}, role = TextRole.Small, quiet = true)
     Box(
       Modifier.fillMaxWidth()
         .focusRequester(itemRequester)

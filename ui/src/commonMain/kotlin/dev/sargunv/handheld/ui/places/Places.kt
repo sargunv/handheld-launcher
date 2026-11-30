@@ -187,13 +187,25 @@ internal const val NOT_ON_SERVER = "Not on your server"
 
 internal fun gameCount(count: Int) = if (count == 1) "1 game" else "$count games"
 
-internal fun onDeviceCount(count: Int) = "$count on this device"
+/**
+ * How many [games] a shelf holds and how many of them are [onDevice], as in "14 games, 6 on
+ * device", "5 games, all on device" or "8 games".
+ */
+internal fun shelfFacts(games: Int, onDevice: Int): String =
+  when {
+    onDevice <= 0 -> gameCount(games)
+    onDevice >= games && games > 1 -> "${gameCount(games)}, all on device"
+    else -> "${gameCount(games)}, $onDevice on device"
+  }
+
+/** Where a game on the device is. */
+internal const val ON_THIS_DEVICE = "On this device"
 
 /** Whether a game with this status is on the device, in words. */
 internal val RomStatus.where: String
   get() =
     when (this) {
-      is RomStatus.OnDevice -> "On this device"
+      is RomStatus.OnDevice -> ON_THIS_DEVICE
       RomStatus.Queued,
       is RomStatus.Downloading -> "Downloading"
       is RomStatus.Failed,

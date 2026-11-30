@@ -36,7 +36,7 @@ class PlaysTest {
         started = true
         emptyList()
       }
-    assertEquals(listOf("Already playing · First"), notes)
+    assertEquals(listOf("Already playing\nFirst"), notes)
     assertFalse(started)
     assertEquals(first, plays.playing.value)
     assertEquals(setOf(first), unfinished.value)

@@ -47,6 +47,7 @@ import dev.sargunv.handheld.ui.places.NOT_ON_SERVER
 import dev.sargunv.handheld.ui.places.Place
 import dev.sargunv.handheld.ui.places.Screen
 import dev.sargunv.handheld.ui.places.SyncHintBar
+import dev.sargunv.handheld.ui.places.gameFacts
 import dev.sargunv.handheld.ui.places.where
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -269,7 +270,7 @@ private fun GameGrid(
       art = coverArt(game, games.platforms[game.platformId]),
       height = height,
       modifier = Modifier.onFocusChanged { if (it.isFocused) view.focusGame(game.key) },
-      facts = gameFacts(game, games.platforms[game.platformId]),
+      facts = gameFacts(game, games.platforms[game.platformId] ?: game.platformSlug.value),
       mark = coverMark(game, status),
       description =
         when (game) {
@@ -305,19 +306,6 @@ private fun coverArt(game: LibraryGame, platform: String?): CoverArt =
     platform ?: game.platformSlug.value,
     (game as? Rom)?.coverSmallUrl,
   )
-
-/** The facts under the focused cover: its platform, and a ROM's year and first genre. */
-private fun gameFacts(game: LibraryGame, platform: String?): String {
-  val name = platform ?: game.platformSlug.value
-  val facts =
-    when (game) {
-      // An ISO instant starts with its year.
-      is Rom ->
-        listOfNotNull(name, game.releaseDate?.toString()?.take(4), game.genres.firstOrNull())
-      is LocalGame -> listOf(name)
-    }
-  return facts.joinToString(" · ")
-}
 
 /** The mark of [game]'s state on its cover, or null for a game of the server not on the device. */
 private fun coverMark(game: LibraryGame, status: RomStatus): CoverMark? =

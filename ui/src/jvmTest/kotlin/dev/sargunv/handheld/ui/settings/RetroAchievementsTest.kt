@@ -175,7 +175,7 @@ class RetroAchievementsTest {
     signIn("player", "wrong")
     awaitText("Invalid user/password combination.")
     onNodeWithTag("settings:ra:status")
-      .assertTextEquals("Sign-in failed · Invalid user/password combination. Please try again.")
+      .assertTextEquals("Sign-in failed\nInvalid user/password combination. Please try again.")
     assertNull(vault.read())
     onNodeWithTag("settings:ra:password").assertContentDescriptionEquals("Password: empty")
   }

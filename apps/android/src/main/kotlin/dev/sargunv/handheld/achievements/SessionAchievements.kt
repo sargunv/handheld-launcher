@@ -24,13 +24,13 @@ private val log = Logger.withTag("SessionAchievements")
 /** What the player reads when the session's achievements fail. */
 internal fun AchievementFailure.message(): String =
   when (this) {
-    AchievementFailure.SignInExpired -> "Sign-in expired · Settings → Built-in player"
-    is AchievementFailure.SignIn -> "Sign-in failed · $detail"
+    AchievementFailure.SignInExpired -> "Sign-in expired\nSettings → Built-in player"
+    is AchievementFailure.SignIn -> "Sign-in failed\n$detail"
     is AchievementFailure.LoadGame -> unavailable(detail)
   }
 
 /** What the player reads when the achievements can't be read, for [reason]. */
-internal fun unavailable(reason: String): String = "Achievements unavailable · $reason"
+internal fun unavailable(reason: String): String = "Achievements unavailable\n$reason"
 
 /** The session's achievements as the quick menu shows them. */
 internal fun AchievementStatus.toGameAchievements(): GameAchievements =

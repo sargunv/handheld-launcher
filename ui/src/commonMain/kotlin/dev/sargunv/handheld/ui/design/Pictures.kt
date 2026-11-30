@@ -64,11 +64,11 @@ fun PictureRow(
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
       Text(
         title,
-        role = TextRole.ItemTitle,
+        role = TextRole.Item,
         color = if (enabled) Design.colors.ink else Design.colors.quiet,
         maxLines = 1,
       )
-      if (detail != null) Text(detail, role = TextRole.Detail, maxLines = 1)
+      if (detail != null) Text(detail, role = TextRole.Body, quiet = true, maxLines = 1)
     }
   }
 }
@@ -99,8 +99,8 @@ fun PictureTile(
     verticalArrangement = Arrangement.spacedBy(Space.xs),
   ) {
     PictureFrame(picture, Modifier.fillMaxWidth())
-    Text(title, role = TextRole.ItemTitle, maxLines = 1)
-    if (detail != null) Text(detail, role = TextRole.Detail, maxLines = 1)
+    Text(title, role = TextRole.Item, maxLines = 1)
+    if (detail != null) Text(detail, role = TextRole.Body, quiet = true, maxLines = 1)
   }
 }
 

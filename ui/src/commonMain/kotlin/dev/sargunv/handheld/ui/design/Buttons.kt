@@ -79,9 +79,9 @@ fun Button(
     verticalAlignment = Alignment.CenterVertically,
   ) {
     val shown = if (enabled) text else text.copy(alpha = 0.45f)
-    Text(label, role = TextRole.Button, color = shown, maxLines = 1)
+    StyledText(label, Design.type.button, color = shown, maxLines = 1)
     if (detail != null) {
-      Text(detail, role = TextRole.Value, color = shown.copy(alpha = shown.alpha * 0.7f))
+      Text(detail, role = TextRole.Body, color = shown.copy(alpha = shown.alpha * 0.7f))
     }
   }
 }
@@ -118,9 +118,9 @@ fun TouchButton(
       ?.takeUnless { primary }
       ?.let(::buttonFor)
       ?.let { ButtonGlyph(it, Modifier.clearAndSetSemantics {}) }
-    Text(
+    StyledText(
       label,
-      role = TextRole.ItemTitle,
+      Design.type.button,
       color = if (primary) colors.onInk else colors.ink,
       maxLines = 1,
     )

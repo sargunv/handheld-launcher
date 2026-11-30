@@ -16,52 +16,48 @@ import dev.sargunv.handheld.ui.labelled
 import kotlin.time.Instant
 
 /**
- * The player's [record] with a game on one line, as of [now]: when it was last played, and the
- * short form of its saves' state, such as "Last played 3 days ago · Synced".
+ * When the player last played a game, from its [record], as of [now], such as "Played 3 days ago",
+ * and for a game whose saves don't sync, that they stay here.
  */
-internal fun recordLine(record: GameRecord, now: Instant): String =
+internal fun playedLines(record: GameRecord, now: Instant): List<String> =
   listOfNotNull(
-      record.lastPlayed?.let { "Last played ${ago(it, now)}" } ?: "Never played",
-      if (record.savesSync) record.saves.firstOrNull()?.state?.label else SAVES_ON_DEVICE_ONLY,
-    )
-    .joinToString(" · ")
-
-/** A save's state, as a label. */
-internal val SaveState.label: String
-  get() =
-    when (this) {
-      SaveState.Synced -> "Synced"
-      SaveState.ServerNewer -> "Newer save on RomM"
-      SaveState.Conflict -> "Save conflict"
-      SaveState.NoFolder -> "Save on RomM"
-      is SaveState.NotSynced -> "Not synced"
-    }
+    record.lastPlayed?.let { "Played ${ago(it, now)}" } ?: "Never played",
+    SAVES_ON_DEVICE_ONLY.takeUnless { record.savesSync },
+  )
 
 /** What a local game's record says of its saves, which stay on the device. */
 internal const val SAVES_ON_DEVICE_ONLY = "Saves kept on this device"
 
 /**
+ * Where one app's saves of a game stand: its [state], such as "Synced", and under it the [detail],
+ * such as "Saved on Steam Deck, 2 hours ago". [app] names the app when the game has saves of more
+ * than one.
+ */
+internal data class SaveLine(val state: String, val detail: String? = null, val app: String? = null)
+
+/**
  * Where a game's saves stand, one line per app it has saves of, as of [now]: from [statuses], the
  * game's saves on this device, and [history], its saves on RomM, or null while they load or when
- * RomM is out of reach. Each line names its app only when there's more than one, such as "Built-in
- * · Saved on Steam Deck · 2 hours ago · Synced". None while there's nothing to go on yet.
+ * RomM is out of reach. None while there's nothing to go on yet.
  */
 internal fun saveStatusLines(
   statuses: List<SaveStatus>,
   history: SaveHistory?,
   now: Instant,
-): List<String> {
+): List<SaveLine> {
   val current = history?.current.orEmpty()
   val apps =
     (statuses.map { saveApp(it.emulator) } + current.map { it.app } + history?.apps.orEmpty())
       .distinct()
-  if (apps.isEmpty()) return if (history == null) emptyList() else listOf(NO_SAVE_YET)
+  if (apps.isEmpty()) return if (history == null) emptyList() else listOf(SaveLine(NO_SAVE_YET))
   return apps.map { app ->
     val status = statuses.find { saveApp(it.emulator) == app }
     val onRomm = current.find { it.app == app }
     val line =
       when (val state = status?.state) {
-        null -> if (onRomm != null) labelled("Save on RomM", from(onRomm)) else "Earlier saves only"
+        null ->
+          if (onRomm != null) SaveLine("Save on RomM", from(onRomm))
+          else SaveLine("Earlier saves only")
         SaveState.Synced -> {
           // The save on RomM that was the same as the device's, which says when it was made.
           val inStep =
@@ -70,27 +66,31 @@ internal fun saveStatusLines(
             }
           if (onRomm != null && inStep != null && onRomm.savedAt > inStep.savedAt) {
             // Another device sent a newer save since, which the next play takes.
-            labelled("Newer save on RomM", from(onRomm))
+            SaveLine("Newer save on RomM", from(onRomm))
           } else {
-            listOfNotNull(
-                status.origin?.let(::savedOn),
-                (inStep?.savedAt ?: status.syncedAt)?.let { ago(it, now) },
-                "Synced",
-              )
-              .joinToString(" · ")
+            val at = (inStep?.savedAt ?: status.syncedAt)?.let { ago(it, now) }
+            val origin = status.origin
+            SaveLine(
+              "Synced",
+              when {
+                origin != null -> listOfNotNull(savedOn(origin), at).joinToString(", ")
+                at != null -> "Saved $at"
+                else -> null
+              },
+            )
           }
         }
-        SaveState.ServerNewer -> labelled("Newer save on RomM", onRomm?.let(::from))
-        SaveState.Conflict -> "Conflict · Choose at the next play"
-        SaveState.NoFolder -> "Save on RomM · Emulator has no save folder yet"
-        is SaveState.NotSynced -> labelled("Not synced", state.reason)
+        SaveState.ServerNewer -> SaveLine("Newer save on RomM", onRomm?.let(::from))
+        SaveState.Conflict -> SaveLine("Conflict", "Choose at the next play")
+        SaveState.NoFolder -> SaveLine("Save on RomM", "Emulator has no save folder yet")
+        is SaveState.NotSynced -> SaveLine("Not synced", state.reason)
       }
-    if (apps.size > 1) "${appName(app)} · $line" else line
+    if (apps.size > 1) line.copy(app = appName(app)) else line
   }
 }
 
-/** Where [version] came from, such as "from Thor". */
-private fun from(version: EarlierSave) = "from ${deviceName(version.from).decapitalized()}"
+/** Where [version] came from, such as "From Thor". */
+private fun from(version: EarlierSave) = "From ${deviceName(version.from).decapitalized()}"
 
 /** What a game's saves say before it has any. */
 internal const val NO_SAVE_YET = "No save yet"
@@ -164,7 +164,7 @@ internal fun restoreLabel(version: EarlierSave, outcome: RestoreOutcome, now: In
           savedOnAt(version, now),
           "Goes to RomM at the next sync".takeIf { outcome.uploadError != null },
         )
-        .joinToString(" · ")
+        .joinToString("\n")
     is RestoreOutcome.Failed -> labelled("Restore failed", outcome.reason)
   }
 

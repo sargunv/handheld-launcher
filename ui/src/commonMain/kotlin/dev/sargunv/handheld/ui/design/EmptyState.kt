@@ -24,8 +24,9 @@ fun EmptyState(title: String, modifier: Modifier = Modifier, detail: String? = n
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
-      Text(title, role = TextRole.ItemTitle, textAlign = TextAlign.Center)
-      if (detail != null) Text(detail, role = TextRole.Facts, textAlign = TextAlign.Center)
+      Text(title, role = TextRole.Item, textAlign = TextAlign.Center)
+      if (detail != null)
+        Text(detail, role = TextRole.Body, quiet = true, textAlign = TextAlign.Center)
     }
   }
 }

@@ -258,7 +258,7 @@ class SettingsTest {
         .fetchSemanticsNodes()
         .isNotEmpty()
     }
-    onNodeWithTag("settings:lower:library").assertTextEquals("Library", "1 game · 1 platform")
+    onNodeWithTag("settings:lower:library").assertTextEquals("Library", "1 game, 1 platform")
     assertEquals(1, syncs.get())
     press(Key.DirectionRight)
     focusDownTo("settings:romm:syncNow")
@@ -275,13 +275,13 @@ class SettingsTest {
     awaitFocused("settings:OpenWith")
     awaitTag("settings:openWith:gb")
     // What the resolver picks for the platform.
-    onNodeWithTag("settings:openWith:gb").assertTextEquals("Game Boy", "Built-in · Gambatte")
+    onNodeWithTag("settings:openWith:gb").assertTextEquals("Game Boy", "Built-in, Gambatte")
 
     press(Key.DirectionRight)
     focusDownTo("settings:openWith:gb")
     press(Key.ButtonA)
     awaitText("Open Game Boy games with")
-    awaitText("Opens in Built-in · Gambatte")
+    awaitText("Opens in Built-in, Gambatte")
     onNodeWithTag("openWith:rule").assertTextEquals("Game Boy default")
     onNodeWithTag("openWith:current").assert(hasText("Nothing chosen"))
     awaitFocusedApp()
@@ -298,11 +298,11 @@ class SettingsTest {
     // Clearing the choice goes back to the default.
     press(Key.ButtonA)
     awaitTag("openWith:cleared")
-    onNodeWithTag("openWith:cleared").assert(hasText("Built-in · Gambatte"))
+    onNodeWithTag("openWith:cleared").assert(hasText("Built-in, Gambatte"))
     awaitFocusedApp()
     press(listOf(Key.DirectionRight, Key.ButtonA))
     awaitFocused("settings:openWith:gb")
-    onNodeWithTag("settings:openWith:gb").assertTextEquals("Game Boy", "Built-in · Gambatte")
+    onNodeWithTag("settings:openWith:gb").assertTextEquals("Game Boy", "Built-in, Gambatte")
     assertEquals(emptyMap(), saved.launch.platformDefaults)
   }
 

@@ -119,7 +119,8 @@ fun SideMenu(
       Text(
         title,
         Modifier.padding(start = 16.dp, top = Space.s, bottom = Space.m).semantics { heading() },
-        role = TextRole.ShelfTitle,
+        role = TextRole.Small,
+        quiet = true,
       )
       LiftingScroll(Modifier.weight(1f, fill = false)) { content() }
     }
@@ -161,7 +162,7 @@ fun ConfirmDialog(
 /** A dialog's heading. */
 @Composable
 fun DialogTitle(title: String, modifier: Modifier = Modifier) {
-  Text(title, modifier.semantics { heading() }, role = TextRole.PageTitle)
+  Text(title, modifier.semantics { heading() }, role = TextRole.Title)
 }
 
 /**

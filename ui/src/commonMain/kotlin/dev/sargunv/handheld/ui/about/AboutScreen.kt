@@ -66,7 +66,7 @@ internal fun AboutScreen(state: AppState, onLicence: (Library) -> Unit) {
           modifier.padding(horizontal = RowTextInset, vertical = Space.s).testTag("about:app"),
           verticalArrangement = Arrangement.spacedBy(Space.s),
         ) {
-          Text(AppName, Modifier.semantics { heading() }, role = TextRole.SectionTitle)
+          Text(AppName, Modifier.semantics { heading() }, role = TextRole.Item)
           FactList(
             listOf(
               Fact("Version", state.platform.appInfo.version, tag = "about:version"),
@@ -82,7 +82,8 @@ internal fun AboutScreen(state: AppState, onLicence: (Library) -> Unit) {
           Text(
             "Third-party components",
             Modifier.padding(horizontal = RowTextInset, vertical = Space.s).semantics { heading() },
-            role = TextRole.ShelfTitle,
+            role = TextRole.Small,
+            quiet = true,
           )
           when {
             libraries == null -> Unit
@@ -90,7 +91,8 @@ internal fun AboutScreen(state: AppState, onLicence: (Library) -> Unit) {
               Text(
                 "No components listed",
                 Modifier.padding(horizontal = RowTextInset),
-                role = TextRole.Facts,
+                role = TextRole.Body,
+                quiet = true,
               )
             else ->
               FocusLazyColumn(
@@ -104,7 +106,7 @@ internal fun AboutScreen(state: AppState, onLicence: (Library) -> Unit) {
                     library.name,
                     Modifier.describes(state, Focused.OnComponent(library)),
                     value = library.version,
-                    detail = library.licenses.joinToString(" · ") { it.id }.ifEmpty { null },
+                    detail = library.licenses.joinToString(", ") { it.id }.ifEmpty { null },
                     onConfirm = { onLicence(library) },
                   )
                 }
@@ -167,7 +169,7 @@ internal fun LicenceScreen(state: AppState, componentId: String, name: String) {
               Modifier.padding(top = if (index > 0) Space.xl else Space.xxs)
                 .testTag("licence:${licence.id}")
                 .semantics { heading() },
-              role = TextRole.SectionTitle,
+              role = TextRole.Item,
             )
           }
           // A paragraph at a time, so a long licence composes only what shows.
@@ -203,13 +205,13 @@ internal fun AboutSecondary(state: AppState, licenceOf: String? = null) {
       else -> libraries?.find { it.uniqueId == licenceOf }
     } ?: return
   Column(verticalArrangement = Arrangement.spacedBy(Space.l)) {
-    Text(library.name, Modifier.semantics { heading() }, role = TextRole.LowerTitle)
+    Text(library.name, Modifier.semantics { heading() }, role = TextRole.Title)
     library.description?.ifBlank { null }?.let { Text(it, role = TextRole.Body, maxLines = 6) }
     FactList(
       listOfNotNull(
         library.version?.let { Fact("Version", it) },
         library.licenses
-          .joinToString(" · ") { it.name }
+          .joinToString(", ") { it.name }
           .ifEmpty { null }
           ?.let { Fact("Licence", it, tag = "about:licence") },
         library.website?.ifBlank { null }?.let { Fact("Website", it.substringAfter("://")) },

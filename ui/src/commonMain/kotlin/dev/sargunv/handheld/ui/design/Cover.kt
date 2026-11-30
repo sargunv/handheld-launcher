@@ -481,7 +481,7 @@ private fun BoxScope.CoverMarkView(mark: CoverMark) {
         },
         contentAlignment = Alignment.Center,
       ) {
-        Text("!", role = TextRole.Glyph, color = Color.White)
+        StyledText("!", Design.type.glyph, color = Color.White)
       }
     is CoverMark.Downloading ->
       ArtStrip {
@@ -490,7 +490,7 @@ private fun BoxScope.CoverMarkView(mark: CoverMark) {
           horizontalAlignment = Alignment.End,
         ) {
           mark.progress?.let {
-            Text("${(it * 100).toInt()}%", role = TextRole.Glyph, color = colors.onArt)
+            StyledText("${(it * 100).toInt()}%", Design.type.glyph, color = colors.onArt)
           }
           Box(
             Modifier.fillMaxWidth()
@@ -508,7 +508,7 @@ private fun BoxScope.CoverMarkView(mark: CoverMark) {
     // Along the top, where a made cover's band is, since its title is at the bottom.
     CoverMark.NotOnServer ->
       ArtStrip(top = true) {
-        Text(NotOnServer, role = TextRole.Glyph, color = colors.onArt, maxLines = 2)
+        StyledText(NotOnServer, Design.type.glyph, color = colors.onArt, maxLines = 2)
       }
   }
 }
@@ -537,8 +537,8 @@ const val NotOnServer = "Not on your server"
 
 /**
  * A cover that takes focus, standing on a [Shelf] or a [ShelfGrid]'s shelf. Focus lifts it off the
- * shelf, with its label under the shelf's front: the [CoverArt.title], and [facts] joined with " ·
- * ". The label overflows the tile's width, over its neighbors' empty label space, but stays on the
+ * shelf, with its label under the shelf's front: the [CoverArt.title], and its [facts] line under
+ * it. The label overflows the tile's width, over its neighbors' empty label space, but stays on the
  * screen. The tile is as wide as its cover, or centers it in a wider slot.
  *
  * @param height the cover's height; the tile adds the shelf's front and the room for the label.
@@ -629,8 +629,8 @@ internal fun standingPolicy(height: Dp, labelWidth: Dp, kept: Boolean): MeasureP
 @Composable
 internal fun CoverLabel(title: String, facts: String?) {
   Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-    Text(title, role = TextRole.LabelTitle, maxLines = 1)
-    if (!facts.isNullOrEmpty()) Text(facts, role = TextRole.LabelFacts, maxLines = 1)
+    Text(title, role = TextRole.Item, maxLines = 1)
+    if (!facts.isNullOrEmpty()) Text(facts, role = TextRole.Body, quiet = true, maxLines = 1)
   }
 }
 

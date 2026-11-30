@@ -61,7 +61,7 @@ fun PageHeader(
     Text(
       title,
       titleModifier.semantics { heading() },
-      role = TextRole.PageTitle,
+      role = TextRole.Title,
       maxLines = 1,
     )
     Spacer(Modifier.weight(1f))
@@ -105,18 +105,30 @@ fun NeighborHeader(
       // The neighbors' names give way first when the row is short of room.
       if (previous != null) {
         ShelfGlyph(Action.PreviousShelf)
-        Text(previous, Modifier.weight(1f, fill = false), role = TextRole.Hint, maxLines = 1)
+        Text(
+          previous,
+          Modifier.weight(1f, fill = false),
+          role = TextRole.Item,
+          quiet = true,
+          maxLines = 1,
+        )
         Spacer(Modifier.width(Space.s))
       }
       Text(
         title,
         titleModifier.semantics { heading() },
-        role = TextRole.PageTitle,
+        role = TextRole.Title,
         maxLines = 1,
       )
       if (next != null) {
         Spacer(Modifier.width(Space.s))
-        Text(next, Modifier.weight(1f, fill = false), role = TextRole.Hint, maxLines = 1)
+        Text(
+          next,
+          Modifier.weight(1f, fill = false),
+          role = TextRole.Item,
+          quiet = true,
+          maxLines = 1,
+        )
         ShelfGlyph(Action.NextShelf)
       }
     }
@@ -185,7 +197,7 @@ fun Tabs(
         ) {
           Text(
             tab,
-            role = TextRole.Tab,
+            role = TextRole.Item,
             color = lerp(colors.quiet, colors.ink, emphasis),
             maxLines = 1,
           )
@@ -236,7 +248,8 @@ private fun Status(status: String?, modifier: Modifier) {
   Text(
     status,
     modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    role = TextRole.Hint,
+    role = TextRole.Small,
+    quiet = true,
     maxLines = 1,
   )
 }
@@ -277,7 +290,7 @@ fun HintBar(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         if (button != null) ButtonGlyph(button, axis = hint.axis)
-        Text(hint.label, role = TextRole.Hint, maxLines = 1)
+        Text(hint.label, role = TextRole.Small, quiet = true, maxLines = 1)
       }
     }
   }

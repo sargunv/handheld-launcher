@@ -128,7 +128,7 @@ class QuickMenuTest {
     onNodeWithTag("state:1").assert(expectValue(SemanticsProperties.Selected, true))
     press(listOf(Key.DirectionDown, Key.ButtonA))
     assertEquals(listOf("save 2"), session.calls)
-    onNodeWithTag("quick:message").assertTextEquals("Saved · Slot 2")
+    onNodeWithTag("quick:message").assertTextEquals("Saved to slot 2")
     onNodeWithTag("quick:save").assertIsFocused()
     onNodeWithTag("state:2").assertTextEquals("Slot 2", "just now")
     onNodeWithTag("state:1").assertTextEquals("Slot 1", "Empty")
@@ -153,7 +153,7 @@ class QuickMenuTest {
     // Overwrite writes over it.
     press(listOf(Key.ButtonA, Key.DirectionRight, Key.ButtonA))
     assertEquals(listOf("save 1", "save 1"), session.calls)
-    onNodeWithTag("quick:message").assertTextEquals("Saved · Slot 1")
+    onNodeWithTag("quick:message").assertTextEquals("Saved to slot 1")
     onNodeWithTag("quick:save").assertIsFocused()
 
     // An empty slot doesn't ask.
@@ -303,11 +303,11 @@ class QuickMenuTest {
 
   @Test
   fun aFailedReadSaysWhatFailed() = runComposeUiTest {
-    val failed = GameAchievements.Failed("Achievements unavailable · Game stopped")
+    val failed = GameAchievements.Failed("Achievements unavailable\nGame stopped")
     showMenu(FakeSession(achievements = failed))
     onNodeWithTag("quick:achievements").assertTextEquals("Achievements", "Unavailable")
     press(List(4) { Key.DirectionDown } + Key.ButtonA)
-    onNodeWithTag("achievements:note").assertTextEquals("Achievements unavailable · Game stopped")
+    onNodeWithTag("achievements:note").assertTextEquals("Achievements unavailable\nGame stopped")
   }
 
   @Test
@@ -376,9 +376,9 @@ class QuickMenuTest {
     toasts.show(unlockedToast("Mushroom Man", 1))
     toasts.show(unlockedToast("Pocket Change", 2))
     mainClock.advanceTimeByFrame()
-    onNodeWithTag("toast").assertTextEquals("Achievement unlocked · Mushroom Man", "1\u00A0point")
+    onNodeWithTag("toast").assertTextEquals("Achievement unlocked", "Mushroom Man\n1\u00A0point")
     mainClock.advanceTimeBy(4_100)
-    onNodeWithTag("toast").assertTextEquals("Achievement unlocked · Pocket Change", "2\u00A0points")
+    onNodeWithTag("toast").assertTextEquals("Achievement unlocked", "Pocket Change\n2\u00A0points")
     mainClock.advanceTimeBy(4_100)
     onNodeWithTag("toast").assertDoesNotExist()
   }

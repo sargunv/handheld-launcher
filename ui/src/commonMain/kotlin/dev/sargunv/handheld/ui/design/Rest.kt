@@ -61,7 +61,7 @@ private fun DriftingLabel(label: String, drift: Duration) {
         placeable.place(x.roundToInt(), y.roundToInt())
       }
     },
-    role = TextRole.Hint,
+    role = TextRole.Small,
     color = Design.colors.onArt.copy(alpha = 0.32f),
     maxLines = 1,
   )

@@ -53,24 +53,25 @@ internal fun coverMark(game: LibraryGame, status: RomStatus): CoverMark? =
   }
 
 /**
- * [game]'s facts, most important first: its platform, its release year and up to [genres] genres,
- * as in "PlayStation 2 · 2001 · Platformer". A local game has its platform and that it isn't on the
- * server.
+ * [game]'s platform and its release year, as in "PlayStation 2, 2001". A local game has its
+ * platform.
  */
-internal fun gameFacts(game: LibraryGame, platformName: String, genres: Int = 2): String =
+internal fun gameFacts(game: LibraryGame, platformName: String): String =
   when (game) {
     // An ISO instant starts with its year.
-    is Rom ->
-      (listOfNotNull(platformName, game.releaseDate?.toString()?.take(4)) +
-        game.genres.take(genres))
-    is LocalGame -> listOf(platformName, NOT_ON_SERVER)
-  }.joinToString(" · ")
+    is Rom -> listOfNotNull(platformName, game.releaseDate?.toString()?.take(4))
+    is LocalGame -> listOf(platformName)
+  }.joinToString(", ")
+
+/** Up to [count] of [game]'s genres, as in "Strategy, Turn-based strategy", or null for none. */
+internal fun genreLine(game: LibraryGame, count: Int = 3): String? =
+  (game as? Rom)?.genres?.take(count)?.joinToString(", ")?.ifEmpty { null }
 
 /**
- * The player's [record] with a game as [now] sees it: when it was last played, and its saves'
- * state, as in "Played 2 days ago · Saves synced".
+ * The player's [record] with a game as [now] sees it, a line each: when it was last played, as in
+ * "Played 2 days ago", and its saves' state, as in "Saves synced".
  */
-internal fun recordLine(record: GameRecord, now: Instant): String {
+internal fun recordLines(record: GameRecord, now: Instant): List<String> {
   val played = record.lastPlayed?.let { "Played ${ago(it, now)}" } ?: "Never played"
   val latest = record.saves.firstOrNull()?.state
   val saves =
@@ -84,7 +85,7 @@ internal fun recordLine(record: GameRecord, now: Instant): String {
       latest is SaveState.NotSynced -> labelled("Saves not synced", latest.reason)
       else -> null
     }
-  return listOfNotNull(played, saves).joinToString(" · ")
+  return listOfNotNull(played, saves)
 }
 
 /** The covers of [collection]'s newest games, for its stack, or null while they load. */

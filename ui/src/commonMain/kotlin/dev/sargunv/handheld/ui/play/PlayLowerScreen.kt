@@ -33,6 +33,7 @@ import dev.sargunv.handheld.ui.design.RestingScreen
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
+import dev.sargunv.handheld.ui.labelled
 import dev.sargunv.handheld.ui.manual.GameManual
 import dev.sargunv.handheld.ui.manual.ManualReader
 import dev.sargunv.handheld.ui.saves.ago
@@ -162,15 +163,15 @@ private fun Awake(
     val pageHeight = maxHeight - Space.xl * 2
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
       LowerPage {
-        Text(title, Modifier.semantics { heading() }, role = TextRole.LowerTitle, maxLines = 2)
+        Text(title, Modifier.semantics { heading() }, role = TextRole.Title, maxLines = 2)
         if (record != null) FactList(saveFacts(record, saveEmulator, Clock.System.now()))
         if (manual != null) {
           Column(
             Modifier.padding(top = Space.l),
             verticalArrangement = Arrangement.spacedBy(Space.xs),
           ) {
-            Text("Manual", role = TextRole.ShelfTitle)
-            manual.reader.position?.let { Text("Page $it", role = TextRole.Facts) }
+            Text("Manual", role = TextRole.Small, quiet = true)
+            manual.reader.position?.let { Text("Page $it", role = TextRole.Body, quiet = true) }
           }
           ManualReader(manual, Modifier.fillMaxWidth().height(pageHeight))
         }
@@ -203,11 +204,11 @@ internal fun saveFacts(record: GameRecord, emulator: String?, now: Instant): Lis
     }
   val synced =
     when (val state = save.state) {
-      SaveState.Synced -> "Synced · ${ago(save.syncedAt ?: save.checkedAt, now)}"
+      SaveState.Synced -> "Synced ${ago(save.syncedAt ?: save.checkedAt, now)}"
       SaveState.ServerNewer -> "Newer save on RomM"
-      SaveState.Conflict -> "Conflict · Choose at the next play"
+      SaveState.Conflict -> "Conflict\nChoose at the next play"
       SaveState.NoFolder -> "No save folder"
-      is SaveState.NotSynced -> listOfNotNull("Not synced", state.reason).joinToString(" · ")
+      is SaveState.NotSynced -> labelled("Not synced", state.reason)
     }
   return listOfNotNull(
     origin?.let { Fact("Save from", it, "fact:origin") },

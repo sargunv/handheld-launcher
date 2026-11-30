@@ -34,6 +34,7 @@ import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.SyncHintBar
 import dev.sargunv.handheld.ui.places.rememberStackCovers
+import dev.sargunv.handheld.ui.places.shelfFacts
 
 /**
  * The tabs, with the player's showing: the grid of games from [source], or without one, the tab's

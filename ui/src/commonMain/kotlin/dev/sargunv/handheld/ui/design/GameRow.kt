@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.sargunv.handheld.ui.focus.focusItem
 import dev.sargunv.handheld.ui.input.Action
@@ -54,16 +55,18 @@ fun GameRow(
       Cover(art, RowCoverHeight, mark = mark)
     }
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-      Text(art.title, role = TextRole.ItemTitle, maxLines = 1)
-      Text(facts, role = TextRole.Detail, maxLines = 1)
+      Text(art.title, role = TextRole.Item, maxLines = 1)
+      Text(facts, role = TextRole.Body, quiet = true, maxLines = 1)
       if (showsProgress) ProgressBar(progress, Modifier.padding(top = Space.xs))
     }
     if (status != null) {
       Text(
         status,
-        role = TextRole.Value,
+        role = TextRole.Body,
         color = if (failed) Design.colors.fail else Design.colors.quiet,
-        maxLines = 1,
+        // What failed, over why.
+        maxLines = 2,
+        textAlign = TextAlign.End,
       )
     }
   }

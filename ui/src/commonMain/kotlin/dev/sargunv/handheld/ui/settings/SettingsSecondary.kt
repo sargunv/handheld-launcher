@@ -34,7 +34,7 @@ internal fun SettingsSecondary(state: AppState) {
     Text(
       section.title,
       Modifier.testTag("settings:lower:title").semantics { heading() },
-      role = TextRole.LowerTitle,
+      role = TextRole.Display,
     )
     when (section) {
       SettingsSection.RomM -> RommPicture(state)
@@ -56,8 +56,8 @@ internal fun SettingsSecondary(state: AppState) {
           val space = byId.getValue(target.id)
           val on = if (storage.isOn(target)) "On" else "Off"
           Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Text(target.label, role = TextRole.ItemTitle)
-            Text("${space.free} · $on", role = TextRole.Facts)
+            Text(target.label, role = TextRole.Item)
+            Text("${space.free}\n$on", role = TextRole.Body, quiet = true)
             space.fill?.let { ProgressBar(it) }
           }
         }
@@ -89,7 +89,7 @@ private fun RommPicture(state: AppState) {
       platforms?.let { list ->
         val games = gameCount(list.sumOf { it.romCount })
         val count = if (list.size == 1) "1 platform" else "${list.size} platforms"
-        Fact("Library", "$games · $count", tag = "settings:lower:library")
+        Fact("Library", "$games, $count", tag = "settings:lower:library")
       },
       uploads?.let { Fact("Uploads", it.label) },
     ),
@@ -111,7 +111,7 @@ private fun BuiltInPlayerPicture(state: AppState) {
     listOfNotNull(
       aButton,
       signIn?.let { Fact("RetroAchievements", account?.username ?: "Not signed in") },
-      points?.let { Fact("Points", "${it.hardcore} hardcore · ${it.softcore} softcore") },
+      points?.let { Fact("Points", "${it.hardcore} hardcore, ${it.softcore} softcore") },
     ),
   )
 }

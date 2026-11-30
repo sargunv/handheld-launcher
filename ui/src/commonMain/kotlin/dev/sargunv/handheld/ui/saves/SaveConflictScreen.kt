@@ -70,7 +70,7 @@ fun SaveConflictScreen(
     initialFocus = conflict.newer.name,
   ) {
     Column(Modifier.fillMaxSize()) {
-      PageHeader("Choose a save · ${conflict.gameName}")
+      PageHeader("Choose a save", status = conflict.gameName)
       Column(
         Modifier.fillMaxWidth()
           .weight(1f)
@@ -78,8 +78,9 @@ fun SaveConflictScreen(
         verticalArrangement = Arrangement.spacedBy(Space.xl),
       ) {
         Text(
-          "Changed on both since the last sync · Other copy kept in save history",
-          role = TextRole.Facts,
+          "Changed on both since the last sync\nOther copy kept in save history",
+          role = TextRole.Body,
+          quiet = true,
         )
         // The cards take one height, the taller one's.
         Row(

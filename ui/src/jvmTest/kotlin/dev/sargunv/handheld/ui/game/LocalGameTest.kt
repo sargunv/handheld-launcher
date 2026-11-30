@@ -177,12 +177,11 @@ class LocalGameTest {
     openLibrary()
     // The platforms count them, and the N64, with only a local game, is listed for it.
     waitUntil(timeoutMillis = 5_000) {
-      onAllNodes(hasContentDescription("Game Boy, 2 games, 1 on this device"))
+      onAllNodes(hasContentDescription("Game Boy, 2 games, 1 on device"))
         .fetchSemanticsNodes()
         .isNotEmpty()
     }
-    onNodeWithTag("library:platform:2")
-      .assertContentDescriptionEquals("N64, 1 game, 1 on this device")
+    onNodeWithTag("library:platform:2").assertContentDescriptionEquals("N64, 1 game, 1 on device")
     assertFocused("library:platform:1")
     press(Key.ButtonA)
     assertFocused("game:1")
@@ -222,7 +221,7 @@ class LocalGameTest {
   fun aLocalGamePlaysWithoutARomIdAndItsSavesStayOnTheDevice() = runComposeUiTest {
     val launcher = FakeLauncher()
     openHomebrew(launcher)
-    onNodeWithText("Game Boy · Not on your server").assertExists()
+    onNodeWithTag("game:not-on-server").assertTextEquals("Not on your server")
     onNodeWithTag("game:saves-local").assert(hasText("On this device only"))
 
     press(Key.ButtonA)
@@ -368,7 +367,7 @@ class LocalGameTest {
     press(Key.ButtonA)
     waitForIdle()
     onNodeWithTag("signInAgain:cancel").assertDoesNotExist()
-    onNodeWithText("Upload refused · No upload permission").assertExists()
+    onNodeWithText("Upload refused\nNo upload permission").assertExists()
     assertEquals(listOf("roms/upload/start"), uploadRequests.toList())
     onNodeWithTag("primary").assertTextEquals("Play")
     onNodeWithTag("game:saves-local").assertExists()
@@ -385,7 +384,7 @@ class LocalGameTest {
     press(listOf(Key.ButtonX, Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
     awaitTag("upload:confirm")
     press(listOf(Key.DirectionRight, Key.ButtonA))
-    awaitText("Upload refused · No upload permission")
+    awaitText("Upload refused\nNo upload permission")
     onNodeWithTag("signInAgain:cancel").assertDoesNotExist()
   }
 

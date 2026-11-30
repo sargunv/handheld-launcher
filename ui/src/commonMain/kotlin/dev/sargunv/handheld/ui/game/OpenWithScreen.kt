@@ -165,7 +165,7 @@ private fun OpenWithPanes(state: AppState, context: OpenWithContext, launch: Lau
             ListRow(
               option.key,
               option.label,
-              value = notes.joinToString(" · ").ifEmpty { null },
+              value = notes.joinToString(", ").ifEmpty { null },
               selected = option.choice == current,
               onConfirm = { choose(option.choice) },
             )
@@ -191,7 +191,11 @@ private fun OpenWithPanes(state: AppState, context: OpenWithContext, launch: Lau
           )
         }
         if ((scope as? OpenWithScope.Game)?.game is GameKey.Local) {
-          Text("Kept for this file · Moves to its game once on your server", role = TextRole.Detail)
+          Text(
+            "Kept for this file\nMoves to its game once on your server",
+            role = TextRole.Body,
+            quiet = true,
+          )
         }
         if (current != null) Button("clear", "Clear choice", onConfirm = { choose(null) })
       }
@@ -206,8 +210,8 @@ private fun Choice(label: String, value: String, tag: String) {
     Modifier.testTag(tag).semantics(mergeDescendants = true) {},
     verticalArrangement = Arrangement.spacedBy(Space.xxs),
   ) {
-    Text(label, role = TextRole.Facts)
-    Text(value, role = TextRole.ItemTitle)
+    Text(label, role = TextRole.Body, quiet = true)
+    Text(value, role = TextRole.Item)
   }
 }
 
@@ -223,14 +227,14 @@ internal fun OpenWithSecondary(state: AppState, screen: Screen.OpenWith) {
   val opensIn = context.opensIn(launch)
   val subject =
     if (context.forGame) screen.title else context.subject.replaceFirstChar { it.uppercase() }
-  Text(subject, role = TextRole.Facts, maxLines = 1)
+  Text(subject, role = TextRole.Body, quiet = true, maxLines = 1)
   Text(
     opensIn?.let { "Opens in $it" } ?: noEmulator(context.platform),
     Modifier.testTag("openWith:opensIn").semantics { heading() },
-    role = TextRole.LowerTitle,
+    role = TextRole.Title,
   )
   decidingRule(chain, context.collections, context.platformName)?.let {
-    Text(it, Modifier.testTag("openWith:rule"), role = TextRole.Facts)
+    Text(it, Modifier.testTag("openWith:rule"), role = TextRole.Body, quiet = true)
   }
 }
 

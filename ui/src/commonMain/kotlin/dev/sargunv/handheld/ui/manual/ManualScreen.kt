@@ -173,13 +173,14 @@ internal fun ColumnScope.ManualSecondary(state: AppState, screen: Screen.Manual)
     Text(
       screen.title,
       Modifier.weight(1f).semantics { heading() },
-      role = TextRole.ItemTitle,
+      role = TextRole.Item,
       maxLines = 1,
     )
     Text(
       reader.position?.let { "Page $it" } ?: "Manual",
       Modifier.testTag("manual:position"),
-      role = TextRole.Facts,
+      role = TextRole.Body,
+      quiet = true,
     )
   }
   if (reader.isOpen) {

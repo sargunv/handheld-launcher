@@ -84,16 +84,28 @@ fun GameDescription(
         mark = status?.let { coverMark(game, it) },
       )
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        Text(game.title, Modifier.semantics { heading() }, role = TextRole.LowerTitle, maxLines = 3)
-        Text(
-          gameFacts(game, platform, genres = 3),
-          if (game is LocalGame) Modifier.testTag("game:not-on-server") else Modifier,
-          role = TextRole.Facts,
-        )
-        if (status != null) Text(statusLabel(status), role = TextRole.Facts)
-        else PlaceholderText(TextRole.Facts)
-        if (record != null) Text(recordLine(record, now), role = TextRole.Facts)
-        else PlaceholderText(TextRole.Facts)
+        Text(game.title, Modifier.semantics { heading() }, role = TextRole.Title, maxLines = 3)
+        Column {
+          Text(gameFacts(game, platform), role = TextRole.Body, quiet = true)
+          genreLine(game)?.let { Text(it, role = TextRole.Body, quiet = true) }
+          if (game is LocalGame) {
+            Text(
+              NOT_ON_SERVER,
+              Modifier.testTag("game:not-on-server"),
+              role = TextRole.Body,
+              quiet = true,
+            )
+          }
+        }
+        if (status != null) Text(statusLabel(status), role = TextRole.Body, quiet = true)
+        else PlaceholderText(TextRole.Body)
+        if (record != null) {
+          Column {
+            for (line in recordLines(record, now)) Text(line, role = TextRole.Body, quiet = true)
+          }
+        } else {
+          PlaceholderText(TextRole.Body)
+        }
       }
     }
     // The full summary, which touch scrolls when it runs long.
@@ -213,11 +225,11 @@ fun CollectionDescription(state: AppState, description: Description.OfCollection
 @Composable
 private fun ShelfHeading(title: String, games: Int?, onDevice: Int?) {
   Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-    Text(title, Modifier.semantics { heading() }, role = TextRole.LowerTitle, maxLines = 2)
+    Text(title, Modifier.semantics { heading() }, role = TextRole.Display, maxLines = 2)
     if (games != null && onDevice != null) {
-      Text("${gameCount(games)} · ${onDeviceCount(onDevice)}", role = TextRole.Facts)
+      Text(shelfFacts(games, onDevice), role = TextRole.Body, quiet = true)
     } else {
-      PlaceholderText(TextRole.Facts)
+      PlaceholderText(TextRole.Body)
     }
   }
 }
@@ -244,7 +256,7 @@ private fun ShelfTouchButtons(
   val single = choices?.singleOrNull()
   Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
     if (choices != null && choices.size > 1) {
-      Text("Open with", role = TextRole.ShelfTitle)
+      Text("Open with", role = TextRole.Small, quiet = true)
       FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Space.s),
         verticalArrangement = Arrangement.spacedBy(Space.s),

@@ -150,7 +150,7 @@ internal class GameActions(private val state: AppState, private val scope: Corou
       notes =
         when (removal) {
           is Removal.HoldsOtherFiles ->
-            listOf("Nothing removed · The folder also holds ${removal.names.joinToString()}")
+            listOf("Nothing removed\nThe folder also holds ${removal.names.joinToString()}")
           is Removal.Failed -> listOf(labelled("Remove failed", removal.reason))
           Removal.Removed,
           Removal.NotOnDevice -> emptyList()
@@ -210,12 +210,12 @@ internal class GameActions(private val state: AppState, private val scope: Corou
   }
 }
 
-private const val UPLOAD_FORBIDDEN = "Upload refused · No upload permission"
+private const val UPLOAD_FORBIDDEN = "Upload refused\nNo upload permission"
 
 private fun uploadNote(outcome: UploadOutcome): String =
   when (outcome) {
     UploadResult.Added -> "Uploaded to RomM"
-    UploadResult.AwaitingScan -> "Uploaded to RomM · In your library after its next scan"
+    UploadResult.AwaitingScan -> "Uploaded to RomM\nIn your library after its next scan"
     UploadOutcome.Stopped -> "Upload stopped"
     is UploadOutcome.Failed ->
       when (val cause = outcome.cause) {

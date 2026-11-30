@@ -10,6 +10,7 @@ import dev.sargunv.handheld.data.saves.SaveStatus
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.domain.platform.PlatformSlug
 import dev.sargunv.handheld.ui.saves.NO_SAVE_YET
+import dev.sargunv.handheld.ui.saves.SaveLine
 import dev.sargunv.handheld.ui.saves.saveStatusLines
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -90,22 +91,22 @@ class GameModelTest {
       )
     val history = SaveHistory(emptyList(), listOf(EarlierSave.OnRomm(pizzaBoy, null)), null)
     assertEquals(
-      listOf("Saved on Steam Deck · 2 hours ago · Synced"),
+      listOf(SaveLine("Synced", "Saved on Steam Deck, 2 hours ago")),
       saveStatusLines(listOf(builtIn), null, now),
     )
     assertEquals(
       listOf(
-        "Built-in · Saved on Steam Deck · 2 hours ago · Synced",
-        "Pizza Boy GBA Pro · Save on RomM · from another device",
+        SaveLine("Synced", "Saved on Steam Deck, 2 hours ago", app = "Built-in"),
+        SaveLine("Save on RomM", "From another device", app = "Pizza Boy GBA Pro"),
       ),
       saveStatusLines(listOf(builtIn), history, now),
     )
     assertEquals(
-      listOf("Conflict · Choose at the next play"),
+      listOf(SaveLine("Conflict", "Choose at the next play")),
       saveStatusLines(listOf(builtIn.copy(state = SaveState.Conflict)), null, now),
     )
     assertEquals(
-      listOf(NO_SAVE_YET),
+      listOf(SaveLine(NO_SAVE_YET)),
       saveStatusLines(emptyList(), SaveHistory(emptyList(), emptyList(), null), now),
     )
   }
