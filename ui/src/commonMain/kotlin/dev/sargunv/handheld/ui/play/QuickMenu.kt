@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,12 +36,15 @@ import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.PictureRow
 import dev.sargunv.handheld.ui.design.PictureTile
+import dev.sargunv.handheld.ui.design.PlateScope
+import dev.sargunv.handheld.ui.design.PlateSlot
 import dev.sargunv.handheld.ui.design.RowTextInset
 import dev.sargunv.handheld.ui.design.SideMenu
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.design.ToggleRow
+import dev.sargunv.handheld.ui.design.TouchButton
 import dev.sargunv.handheld.ui.design.Turning
 import dev.sargunv.handheld.ui.design.dimmed
 import dev.sargunv.handheld.ui.focus.FocusScope
@@ -301,8 +305,12 @@ class QuickMenuState(private val session: QuickMenuSession, private val scope: C
     }
   }
 
-  /** Lists the slots, for [action]. */
+  /** Lists the slots, for [action], in place of whatever the menu shows. */
   fun pick(action: SlotAction) {
+    // From the lower screen, a pick can come while another list or the manual shows.
+    showsAchievements = false
+    showsSettings = false
+    showsManual = false
     picking = action
     entry = if (action == SlotAction.Save) "quick:save" else "quick:load"
     message = null
@@ -615,8 +623,9 @@ private fun StateSlot.describe(now: Instant): String =
 /**
  * The lower screen while the quick menu is open: the game's save-state slots, each with a picture
  * of the game as it was saved. While the menu lists the slots, the focused one is marked and a tap
- * on one chooses it. Nothing here takes focus, so the controller stays with the menu. It dims with
- * the menu.
+ * on one chooses it. Its shortcuts resume, save and load, or while the menu lists the slots, go
+ * back, so a touch player can do all of that here. Nothing here takes focus, so the controller
+ * stays with the menu. It dims with the menu.
  */
 @Composable
 fun StateSlotsPanel(state: QuickMenuState, modifier: Modifier = Modifier) {
@@ -627,7 +636,7 @@ fun StateSlotsPanel(state: QuickMenuState, modifier: Modifier = Modifier) {
 @Composable
 internal fun StateSlotsContent(state: QuickMenuState) {
   val now = Clock.System.now()
-  LowerPage(plate = false) {
+  LowerPage(scroll = rememberScrollState(), shortcuts = { SlotShortcuts(state) }) {
     Text(
       when (state.picking) {
         SlotAction.Save -> "Save state"
@@ -655,6 +664,29 @@ internal fun StateSlotsContent(state: QuickMenuState) {
       }
     }
   }
+}
+
+/** The slots' shortcuts: Resume, Save state and Load state, or while picking a slot, Back. */
+@Composable
+private fun PlateScope.SlotShortcuts(state: QuickMenuState) {
+  if (state.picking != null) {
+    TouchButton(PlateSlot.First, "Back", state::back, tag = "state:back")
+    return
+  }
+  TouchButton(PlateSlot.First, "Resume", state::resume, primary = true, tag = "state:resume")
+  TouchButton(
+    PlateSlot.Second,
+    "Save state",
+    { state.pick(SlotAction.Save) },
+    tag = "state:save",
+  )
+  TouchButton(
+    PlateSlot.Third,
+    "Load state",
+    { state.pick(SlotAction.Load) },
+    tag = "state:load",
+    enabled = state.canLoad,
+  )
 }
 
 private const val RESUME = "quick:resume"

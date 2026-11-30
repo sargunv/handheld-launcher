@@ -51,11 +51,13 @@ import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.PageHeader
+import dev.sargunv.handheld.ui.design.PlateSlot
 import dev.sargunv.handheld.ui.design.QrCode
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextField
 import dev.sargunv.handheld.ui.design.TextRole
+import dev.sargunv.handheld.ui.design.TouchButton
 import dev.sargunv.handheld.ui.focus.HelpHolder
 import dev.sargunv.handheld.ui.focus.help
 import dev.sargunv.handheld.ui.input.Action
@@ -149,12 +151,21 @@ fun SignInPrimary(state: AppState) {
 
 /**
  * The sign-in's bottom screen: what the focused item is for, or what About shows. On Settings it's
- * empty, as once signed in.
+ * empty, as once signed in. On the sign-in's steps, its shortcut shows Settings, as Start does.
  */
 @Composable
 fun SignInSecondary(state: AppState) {
-  LowerPage {
-    when (val screen = state.signIn.navigator.current) {
+  val screen = state.signIn.navigator.current
+  val step =
+    screen is SignInScreen.Address || screen is SignInScreen.Code || screen is SignInScreen.Token
+  LowerPage(
+    shortcuts = {
+      if (step) {
+        TouchButton(PlateSlot.Third, "Settings", state.signIn::showSettings, tag = "touch:settings")
+      }
+    },
+  ) {
+    when (screen) {
       SignInScreen.Settings -> Unit
       SignInScreen.About -> AboutSecondary(state)
       is SignInScreen.Licence -> AboutSecondary(state, screen.componentId)

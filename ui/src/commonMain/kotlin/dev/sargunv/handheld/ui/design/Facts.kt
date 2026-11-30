@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import dev.sargunv.handheld.ui.focus.touchOnly
 
 /**
  * A fact about something: its [name] and its [value], such as "Server" and "romm.example.com".
@@ -119,6 +120,8 @@ fun FactCard(facts: List<Fact>, modifier: Modifier = Modifier) {
  * @param valueTag the value's own test tag.
  * @param holdsDetail whether the field keeps a line for its [detail] while it has none, so one that
  *   arrives later moves nothing.
+ * @param onTap opens the page the field sums up on a tap, such as the saves' history, without
+ *   moving the controller's focus.
  */
 @Composable
 fun Field(
@@ -129,8 +132,13 @@ fun Field(
   maxLines: Int = Int.MAX_VALUE,
   valueTag: String? = null,
   holdsDetail: Boolean = false,
+  onTap: (() -> Unit)? = null,
 ) {
-  Column(modifier.semantics(mergeDescendants = true) {}) {
+  Column(
+    modifier
+      .semantics(mergeDescendants = true) {}
+      .then(if (onTap != null) Modifier.touchOnly(onTap = onTap) else Modifier),
+  ) {
     if (name != null) {
       Text(name, Modifier.padding(bottom = Space.xxs), role = TextRole.Small, quiet = true)
     }

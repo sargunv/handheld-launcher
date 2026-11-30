@@ -2,8 +2,10 @@ package dev.sargunv.handheld.ui.design
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.LayoutScopeMarker
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -42,12 +45,15 @@ import kotlinx.coroutines.launch
  * under the plate. It adds to what the upper screen shows, such as the focused item at more length;
  * the controller never needs a shortcut.
  *
- * @param plate false during play, where the page has no shortcuts and can scroll as a whole.
+ * @param plate false during play in another app, where the page has no shortcuts.
+ * @param scroll scrolls the content with this state, when it may run longer than the screen, as
+ *   during play; a [Modifier.fillLowerPage] inside it takes the room the page shows at once.
  */
 @Composable
 fun LowerPage(
   modifier: Modifier = Modifier,
   plate: Boolean = true,
+  scroll: ScrollState? = null,
   shortcuts: @Composable PlateScope.() -> Unit = {},
   content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -55,11 +61,24 @@ fun LowerPage(
   @Composable
   fun Content(modifier: Modifier, bottom: Dp) {
     CompositionLocalProvider(LocalLowerInset provides LowerInset(margin, LowerTop)) {
-      Column(
-        modifier.padding(start = margin, end = margin, top = LowerTop, bottom = bottom),
-        verticalArrangement = Arrangement.spacedBy(Space.m),
-        content = content,
-      )
+      val padding = Modifier.padding(start = margin, end = margin, top = LowerTop, bottom = bottom)
+      if (scroll == null) {
+        Column(
+          modifier.then(padding),
+          verticalArrangement = Arrangement.spacedBy(Space.m),
+          content = content,
+        )
+      } else {
+        BoxWithConstraints(modifier) {
+          CompositionLocalProvider(LocalLowerRoom provides maxHeight - LowerTop - bottom) {
+            Column(
+              Modifier.fillMaxSize().verticalScroll(scroll).then(padding),
+              verticalArrangement = Arrangement.spacedBy(Space.m),
+              content = content,
+            )
+          }
+        }
+      }
     }
   }
   if (!plate) {
@@ -201,6 +220,17 @@ private class ChangeCount(private var key: Any?) {
 
 /** How far a [LowerPage]'s content is inset from the screen's sides and its top. */
 internal data class LowerInset(val sides: Dp, val top: Dp)
+
+/** The height a scrolling [LowerPage] shows at once, inside its margins. */
+private val LocalLowerRoom = staticCompositionLocalOf<Dp?> { null }
+
+/**
+ * Makes this element as tall as the scrolling [LowerPage] around it shows at once, inside its
+ * margins, so scrolling to it shows it whole, as for a manual's page. Outside one, it changes
+ * nothing.
+ */
+@Composable
+fun Modifier.fillLowerPage(): Modifier = LocalLowerRoom.current?.let { height(it) } ?: this
 
 /** The inset of the [LowerPage] around, or none outside one. */
 internal val LocalLowerInset = staticCompositionLocalOf { LowerInset(0.dp, 0.dp) }

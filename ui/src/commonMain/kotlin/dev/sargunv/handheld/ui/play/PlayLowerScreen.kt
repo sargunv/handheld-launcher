@@ -1,14 +1,10 @@
 package dev.sargunv.handheld.ui.play
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,10 +25,13 @@ import dev.sargunv.handheld.ui.design.DesignScreen
 import dev.sargunv.handheld.ui.design.Fact
 import dev.sargunv.handheld.ui.design.FactList
 import dev.sargunv.handheld.ui.design.LowerPage
+import dev.sargunv.handheld.ui.design.PlateSlot
 import dev.sargunv.handheld.ui.design.RestingScreen
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
+import dev.sargunv.handheld.ui.design.TouchButton
+import dev.sargunv.handheld.ui.design.fillLowerPage
 import dev.sargunv.handheld.ui.labelled
 import dev.sargunv.handheld.ui.manual.GameManual
 import dev.sargunv.handheld.ui.manual.ManualReader
@@ -51,8 +50,11 @@ import kotlinx.coroutines.delay
  * the state of the save of [saveEmulator], the emulator the game plays in, from [record] once it
  * has loaded, or that the game's save doesn't sync when that's null, the game's [manual] when RomM
  * has one, to read beside the game by touch, and with [achievements], which reads them, the game's
- * achievements. It has no actions, and takes no focus, so the controller stays with the game.
+ * achievements. It takes no focus, so the controller stays with the game.
  *
+ * @param onMenu opens the quick menu, during the built-in session, which the awake screen's Menu
+ *   shortcut does, so a touch player can pause without the system's Back. A game in another app has
+ *   no menu to open.
  * @param labelFor how long the label drifts before the screen is fully black.
  * @param awakeFor how long it stays awake after the last touch.
  */
@@ -64,6 +66,7 @@ fun PlayLowerScreen(
   modifier: Modifier = Modifier,
   manual: GameManual? = null,
   achievements: (suspend () -> GameAchievements)? = null,
+  onMenu: (() -> Unit)? = null,
   labelFor: Duration = LABEL_FOR,
   awakeFor: Duration = AWAKE_FOR,
 ) {
@@ -93,6 +96,7 @@ fun PlayLowerScreen(
         awake = true
       },
       onTouch = { touches++ },
+      onMenu = onMenu,
       labelFor = labelFor,
     )
   }
@@ -110,6 +114,7 @@ internal fun PlayLowerContent(
   labelShows: Boolean,
   onWake: () -> Unit,
   onTouch: () -> Unit,
+  onMenu: (() -> Unit)? = null,
   labelFor: Duration = LABEL_FOR,
 ) {
   if (awake) {
@@ -119,6 +124,7 @@ internal fun PlayLowerContent(
       saveEmulator,
       manual,
       achievements,
+      onMenu,
       Modifier.pointerInput(Unit) {
         awaitPointerEventScope {
           while (true) {
@@ -145,6 +151,7 @@ private fun Awake(
   saveEmulator: String?,
   manual: GameManual?,
   read: (suspend () -> GameAchievements)?,
+  onMenu: (() -> Unit)?,
   modifier: Modifier,
 ) {
   var achievements by remember { mutableStateOf<GameAchievements?>(null) }
@@ -157,30 +164,31 @@ private fun Awake(
       }
     }
   }
-  BoxWithConstraints(modifier.fillMaxSize().testTag("play:awake")) {
-    // The manual's page takes the screen's height, less the page's margins, so scrolling to it
-    // shows it whole.
-    val pageHeight = maxHeight - Space.xl * 2
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-      LowerPage(plate = false) {
-        Text(title, Modifier.semantics { heading() }, role = TextRole.Title, maxLines = 2)
-        if (record != null) FactList(saveFacts(record, saveEmulator, Clock.System.now()))
-        if (manual != null) {
-          Column(
-            Modifier.padding(top = Space.l),
-            verticalArrangement = Arrangement.spacedBy(Space.xs),
-          ) {
-            Text("Manual", role = TextRole.Small, quiet = true)
-            manual.reader.position?.let { Text("Page $it", role = TextRole.Body, quiet = true) }
-          }
-          ManualReader(manual, Modifier.fillMaxWidth().height(pageHeight))
-        }
-        // A game that doesn't take part in RetroAchievements doesn't mention them.
-        achievements
-          ?.takeIf { it != GameAchievements.Off }
-          ?.let { AchievementsSection(it, Modifier.padding(top = Space.l)) }
+  LowerPage(
+    modifier.testTag("play:awake"),
+    plate = onMenu != null,
+    scroll = rememberScrollState(),
+    shortcuts = {
+      if (onMenu != null) TouchButton(PlateSlot.First, "Menu", onMenu, tag = "play:menu")
+    },
+  ) {
+    Text(title, Modifier.semantics { heading() }, role = TextRole.Title, maxLines = 2)
+    if (record != null) FactList(saveFacts(record, saveEmulator, Clock.System.now()))
+    if (manual != null) {
+      Column(
+        Modifier.padding(top = Space.l),
+        verticalArrangement = Arrangement.spacedBy(Space.xs),
+      ) {
+        Text("Manual", role = TextRole.Small, quiet = true)
+        manual.reader.position?.let { Text("Page $it", role = TextRole.Body, quiet = true) }
       }
+      // As tall as the page shows at once, so scrolling to it shows it whole.
+      ManualReader(manual, Modifier.fillMaxWidth().fillLowerPage())
     }
+    // A game that doesn't take part in RetroAchievements doesn't mention them.
+    achievements
+      ?.takeIf { it != GameAchievements.Off }
+      ?.let { AchievementsSection(it, Modifier.padding(top = Space.l)) }
   }
 }
 
