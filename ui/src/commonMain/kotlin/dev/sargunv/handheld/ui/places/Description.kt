@@ -141,14 +141,14 @@ internal fun HandheldData.descriptionOf(
           library.recentlyAddedOnPlatform(platform.id, DESCRIPTION_COVERS).map { roms ->
             roms.map { coverArt(it, platform.name) }
           }
-        // The server's plays, and the latest ones, which include this device's.
+        // The server's plays, and every play on this device, which it may not have heard of.
         val played =
           combine(
             library.recentlyPlayedOnPlatform(platform.id, PLAYED_COVERS),
-            recentlyPlayed,
+            playedHere,
             records,
-          ) { server, recent, records ->
-            latestPlayed(server + recent.orEmpty().filter { it.platformId == platform.id }, records)
+          ) { server, here, records ->
+            latestPlayed(server + here.orEmpty().filter { it.platformId == platform.id }, records)
               .take(PLAYED_COVERS)
               .map { coverArt(it.game, platform.name) }
           }
@@ -176,12 +176,12 @@ internal fun HandheldData.descriptionOf(
         val lastPlayed =
           combine(
             library.recentlyPlayedInCollection(collection.kind, collection.id, 1),
-            recentlyPlayed,
+            playedHere,
             members,
             records,
-          ) { server, recent, members, records ->
-            val latest = recent.orEmpty().filter { it is Rom && it.id in members }
-            latestPlayed(server + latest, records).firstOrNull()
+          ) { server, here, members, records ->
+            val playedHere = here.orEmpty().filter { it is Rom && it.id in members }
+            latestPlayed(server + playedHere, records).firstOrNull()
           }
         combine(shelves.collections, platformNames, roms, lastPlayed) {
           shelves,

@@ -188,7 +188,10 @@ internal fun GameScreen(state: AppState, screen: Screen.Game) {
   LaunchedEffect(state, screen.key, actions) {
     state.plays.collect { key ->
       val (game, path) = playable ?: return@collect
-      if (key == screen.key && actions.saveConflict == null) actions.play(game, path)
+      // Not while the page asks something, such as whether to remove the game.
+      val asking =
+        actions.saveConflict != null || actions.dialog != null || actions.stillRunning != null
+      if (key == screen.key && !asking) actions.play(game, path)
     }
   }
   PlatformTone(current?.platformSlug)

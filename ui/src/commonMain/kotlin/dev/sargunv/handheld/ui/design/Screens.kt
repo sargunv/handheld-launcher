@@ -130,15 +130,17 @@ private fun Screen(
 ) {
   val painter = picture?.let { rememberAsyncImagePainter(it) }
   val failed = painter?.state?.collectAsState()?.value is AsyncImagePainter.State.Error
+  val tap = if (onTap != null) Modifier.touchOnly(onTap = onTap) else Modifier
   if (painter == null || failed) {
-    BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
+    // The cover stands in, and still turns the gallery when tapped.
+    BoxWithConstraints(modifier.then(tap), contentAlignment = Alignment.CenterStart) {
       Cover(cover, maxHeight)
     }
     return
   }
   Box(
     modifier
-      .then(if (onTap != null) Modifier.touchOnly(onTap = onTap) else Modifier)
+      .then(tap)
       .clearAndSetSemantics { description?.let { contentDescription = it } }
       .clip(Shapes.cover)
       // A screen is black whatever the theme.
