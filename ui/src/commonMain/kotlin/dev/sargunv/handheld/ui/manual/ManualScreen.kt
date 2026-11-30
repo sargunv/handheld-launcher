@@ -34,6 +34,7 @@ import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.PageNote
 import dev.sargunv.handheld.ui.design.PageTrack
+import dev.sargunv.handheld.ui.design.PlateSlot
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
@@ -239,6 +240,7 @@ internal fun ManualSecondary(state: AppState, screen: Screen.Manual) {
   LowerPage(
     shortcuts = {
       TouchButton(
+        PlateSlot.First,
         "Previous",
         { reader.previous() },
         hint = Action.PreviousShelf,
@@ -246,12 +248,14 @@ internal fun ManualSecondary(state: AppState, screen: Screen.Manual) {
         enabled = open,
       )
       TouchButton(
+        PlateSlot.Second,
         if (reader.zoomed) "Fit page" else "Zoom",
         { reader.toggleZoom() },
         hint = Action.Confirm,
         enabled = open,
       )
       TouchButton(
+        PlateSlot.Third,
         "Next",
         { reader.next() },
         hint = Action.NextShelf,

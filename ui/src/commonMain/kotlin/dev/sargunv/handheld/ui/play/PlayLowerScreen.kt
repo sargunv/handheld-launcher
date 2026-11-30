@@ -162,7 +162,7 @@ private fun Awake(
     // shows it whole.
     val pageHeight = maxHeight - Space.xl * 2
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-      LowerPage {
+      LowerPage(plate = false) {
         Text(title, Modifier.semantics { heading() }, role = TextRole.Title, maxLines = 2)
         if (record != null) FactList(saveFacts(record, saveEmulator, Clock.System.now()))
         if (manual != null) {

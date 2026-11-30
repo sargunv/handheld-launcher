@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +25,8 @@ import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Rom
 import dev.sargunv.handheld.ui.design.Field
 import dev.sargunv.handheld.ui.design.LowerPage
+import dev.sargunv.handheld.ui.design.PlateScope
+import dev.sargunv.handheld.ui.design.PlateSlot
 import dev.sargunv.handheld.ui.design.PlatformTone
 import dev.sargunv.handheld.ui.design.ScreenGallery
 import dev.sargunv.handheld.ui.design.Space
@@ -141,12 +142,12 @@ private fun History(game: LibraryGame, shown: GameState) {
 }
 
 /**
- * The Game page's shortcuts: Play, which starts the game on its page, or Download or Retry for one
- * not on the device, unless it isn't [playable] here; Manual, for a game with one; and Open with.
- * While a game is [busy] launching or playing, they wait.
+ * The Game page's shortcuts: first, Play, which starts the game on its page, or Download or Retry
+ * for one not on the device, unless it isn't [playable] here; second, Open with, as on a shelf; and
+ * third, Manual, for a game with one. While a game is [busy] launching or playing, they wait.
  */
 @Composable
-private fun RowScope.GameShortcuts(
+private fun PlateScope.GameShortcuts(
   state: AppState,
   game: LibraryGame,
   status: RomStatus?,
@@ -158,6 +159,7 @@ private fun RowScope.GameShortcuts(
     when (status) {
       is RomStatus.OnDevice ->
         TouchButton(
+          PlateSlot.First,
           "Play",
           { state.requestPlay(game.key) },
           primary = true,
@@ -166,29 +168,41 @@ private fun RowScope.GameShortcuts(
         )
       RomStatus.NotOnDevice ->
         if (rom != null) {
-          TouchButton("Download", { state.data.downloads.enqueue(rom) }, primary = true)
+          TouchButton(
+            PlateSlot.First,
+            "Download",
+            { state.data.downloads.enqueue(rom) },
+            primary = true,
+          )
         }
       is RomStatus.Failed ->
         if (rom != null) {
-          TouchButton("Retry download", { state.data.downloads.retry(rom.id) }, primary = true)
+          TouchButton(
+            PlateSlot.First,
+            "Retry download",
+            { state.data.downloads.retry(rom.id) },
+            primary = true,
+          )
         }
       RomStatus.Queued,
       is RomStatus.Downloading,
       null -> Unit
     }
   }
+  TouchButton(
+    PlateSlot.Second,
+    "Open with",
+    { state.navigator.push(Screen.OpenWith(OpenWithScope.Game(game.key), game.title)) },
+    tag = "touch:open-with",
+    enabled = !busy,
+  )
   if (game is Rom && game.manualUrl != null) {
     TouchButton(
+      PlateSlot.Third,
       "Manual",
       { state.navigator.push(Screen.Manual(game.id, game.title)) },
       tag = "touch:manual",
       enabled = !busy,
     )
   }
-  TouchButton(
-    "Open with",
-    { state.navigator.push(Screen.OpenWith(OpenWithScope.Game(game.key), game.title)) },
-    tag = "touch:open-with",
-    enabled = !busy,
-  )
 }

@@ -37,6 +37,7 @@ import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.InfoRow
 import dev.sargunv.handheld.ui.design.LetterJump
 import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.ManualSheet
 import dev.sargunv.handheld.ui.design.NeighborHeader
 import dev.sargunv.handheld.ui.design.PageHeader
@@ -48,6 +49,7 @@ import dev.sargunv.handheld.ui.design.PictureTile
 import dev.sargunv.handheld.ui.design.PlaceholderCover
 import dev.sargunv.handheld.ui.design.PlaceholderLine
 import dev.sargunv.handheld.ui.design.PlaceholderTile
+import dev.sargunv.handheld.ui.design.PlateSlot
 import dev.sargunv.handheld.ui.design.PlatformTile
 import dev.sargunv.handheld.ui.design.ProgressBar
 import dev.sargunv.handheld.ui.design.QrCode
@@ -90,10 +92,15 @@ internal fun ComponentSheet() {
           Button("sheet:quiet", "Open with", {}, kind = ButtonKind.Quiet)
           Button("sheet:disabled", "Stop", {}, enabled = false)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-          TouchButton("Play", {}, primary = true)
-          TouchButton("Game page", {})
-          TouchButton("Next", {}, hint = Action.NextShelf)
+        // The lower screen's plate, with a shortcut in each of its slots.
+        Box(Modifier.fillMaxWidth().height(100.dp)) {
+          LowerPage(
+            shortcuts = {
+              TouchButton(PlateSlot.First, "Play", {}, primary = true)
+              TouchButton(PlateSlot.Second, "Game page", {})
+              TouchButton(PlateSlot.Third, "Next", {}, hint = Action.NextShelf)
+            },
+          ) {}
         }
       }
       Section("Rows") {
