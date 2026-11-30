@@ -453,8 +453,8 @@ private val FailedSize = 18.dp
 /** How far a mark's dark edge reaches past it. */
 private val MarkEdge = 2.dp
 
-/** The room between a corner mark and a made cover's title. */
-private val MarkGap = 4.dp
+/** The room between a corner mark and a made cover's title, so the two read apart. */
+private val MarkGap = Space.s
 
 /** The mark of a game's state, over its cover. */
 @Composable

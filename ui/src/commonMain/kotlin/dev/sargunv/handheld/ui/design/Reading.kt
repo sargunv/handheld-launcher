@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -131,7 +132,7 @@ private const val NoteOutMillis = 400
  * A manual's pages along the edge of the booklet, for touch: a tick for each of its [count] pages,
  * those read in ink, and a tall mark at [page], from 0, which slides as the page turns. A tap or a
  * drag along it turns to the page under the finger with [onTurn]. A long manual's ticks would run
- * together, so it draws them as one line.
+ * together, so it draws them as one line. Until there are pages, it holds its place.
  *
  * @param tag its test tag.
  */
@@ -143,7 +144,10 @@ fun PageTrack(
   modifier: Modifier = Modifier,
   tag: String? = null,
 ) {
-  if (count <= 0) return
+  if (count <= 0) {
+    Spacer(modifier.fillMaxWidth().height(TrackHeight))
+    return
+  }
   val colors = Design.colors
   val turn by rememberUpdatedState(onTurn)
   val pages by rememberUpdatedState(count)

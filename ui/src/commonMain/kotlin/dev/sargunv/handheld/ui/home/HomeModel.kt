@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -17,14 +20,22 @@ import dev.sargunv.handheld.data.settings.HomeShelf
 import dev.sargunv.handheld.domain.CollectionKind
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LibraryGame
+import dev.sargunv.handheld.ui.design.Field
+import dev.sargunv.handheld.ui.design.LowerPage
+import dev.sargunv.handheld.ui.design.Text
+import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.game.AppCatalog
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.Description
 import dev.sargunv.handheld.ui.places.FocusRest
 import dev.sargunv.handheld.ui.places.Focused
+import dev.sargunv.handheld.ui.places.Place
 import dev.sargunv.handheld.ui.places.descriptionOf
 import dev.sargunv.handheld.ui.places.key
+import dev.sargunv.handheld.ui.places.label
+import dev.sargunv.handheld.ui.places.rememberNow
 import dev.sargunv.handheld.ui.places.rested
+import dev.sargunv.handheld.ui.places.shownStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -189,9 +200,31 @@ internal class HomeModel(data: HandheldData, apps: AppCatalog, scope: CoroutineS
 internal fun homeModel(state: AppState): HomeModel =
   viewModel(factory = remember(state) { HomeModel.factory(state) })
 
-/** Home's lower screen: the description Home's holder keeps of the focused item. */
+/**
+ * Home's lower screen: the description Home's holder keeps of the focused item, or while nothing
+ * has focus, as before the first sync brings games, what Home is and where the library's sync is.
+ */
 @Composable
 internal fun HomeSecondary(state: AppState) {
   val description by homeModel(state).description.collectAsStateWithLifecycle()
-  Description(state, description)
+  if (description == Description.None) HomeIntro(state) else Description(state, description)
+}
+
+/** What Home holds, and where the library's sync is, such as "Syncing" or "Synced just now". */
+@Composable
+private fun HomeIntro(state: AppState) {
+  val romm = state.data.romm
+  val sync by romm.sync.collectAsStateWithLifecycle()
+  val lastSynced by romm.lastSynced.collectAsStateWithLifecycle()
+  val now = rememberNow(state.data.clock, lastSynced)
+  LowerPage {
+    Text(Place.Home.title, Modifier.semantics { heading() }, role = TextRole.Display, maxLines = 1)
+    Text(
+      "The games you played last, your platforms and collections, and the newest on your server",
+      role = TextRole.Body,
+      quiet = true,
+      maxLines = 3,
+    )
+    Field(shownStatus(sync, lastSynced, now) ?: sync.label, name = "Library", maxLines = 1)
+  }
 }

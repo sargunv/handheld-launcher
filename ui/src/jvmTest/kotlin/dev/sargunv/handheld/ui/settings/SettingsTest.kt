@@ -252,9 +252,9 @@ class SettingsTest {
   fun syncNowSyncsAgain() = runComposeUiTest {
     launch(OpenTarget.Settings(SettingsSection.RomM))
     awaitFocused("settings:RomM")
-    // The lower screen says how the last sync went.
+    // The lower screen says how the last sync went, and when.
     waitUntil(timeoutMillis = 5_000) {
-      onAllNodes(hasTestTag("settings:lower:sync") and hasText("Synced"))
+      onAllNodes(hasTestTag("settings:lower:sync") and hasText("Synced just now"))
         .fetchSemanticsNodes()
         .isNotEmpty()
     }

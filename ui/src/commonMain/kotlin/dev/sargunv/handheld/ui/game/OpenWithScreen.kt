@@ -9,13 +9,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.Rom
@@ -38,7 +45,15 @@ import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.Screen
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * What the Open with screens show: the platform the choice is about, the game's collections when
@@ -72,32 +87,86 @@ internal class OpenWithContext(
   fun name(choice: LaunchChoice) = appName(choice, apps, platform)
 }
 
-/** The [OpenWithContext] for [scope], once it's read. */
-@Composable
-internal fun rememberOpenWithContext(state: AppState, scope: OpenWithScope): OpenWithContext? {
-  val library = state.data.library
-  val context by
-    produceState<OpenWithContext?>(null, scope) {
-      val (platform, collections) =
-        when (scope) {
-          is OpenWithScope.Game -> {
-            val game = state.data.game(scope.game) ?: return@produceState
-            // A local game is in no collection.
-            game.platformSlug to (game as? Rom)?.let { library.collectionsOf(it.id) }.orEmpty()
-          }
-          is OpenWithScope.Platform -> scope.platform to emptyList()
-          is OpenWithScope.Collection -> {
-            val collection =
-              library.collections().first().find { it.launchId == scope.collection }
-                ?: return@produceState
-            scope.platform to listOf(collection)
-          }
-        }
-      val name = library.platforms().first().find { it.slug == platform }?.name ?: platform.value
-      value = OpenWithContext(scope, platform, name, collections, state.platform.apps.apps())
+/** The [OpenWithContext] for [scope], or null when what it's for is gone. */
+internal suspend fun openWithContext(
+  data: HandheldData,
+  apps: AppCatalog,
+  scope: OpenWithScope,
+): OpenWithContext? {
+  val library = data.library
+  val (platform, collections) =
+    when (scope) {
+      is OpenWithScope.Game -> {
+        val game = data.game(scope.game) ?: return null
+        // A local game is in no collection.
+        game.platformSlug to (game as? Rom)?.let { library.collectionsOf(it.id) }.orEmpty()
+      }
+      is OpenWithScope.Platform -> scope.platform to emptyList()
+      is OpenWithScope.Collection -> {
+        val collection =
+          library.collections().first().find { it.launchId == scope.collection } ?: return null
+        scope.platform to listOf(collection)
+      }
     }
-  return context
+  val name = library.platforms().first().find { it.slug == platform }?.name ?: platform.value
+  return OpenWithContext(scope, platform, name, collections, apps.apps())
 }
+
+/**
+ * What the Open with screen shows: its [context], once [loaded], which is null when what it's for
+ * is gone, and the [launch] rules as they stand.
+ */
+@Immutable
+internal data class OpenWithState(
+  val context: OpenWithContext?,
+  val launch: LaunchRules,
+  val loaded: Boolean,
+)
+
+/**
+ * The Open with screen's state holder, in the store of its back stack entry, which both screens
+ * read. [ready] says when its context has been read, so the screen can show whole.
+ */
+internal class OpenWithScreenModel(
+  data: HandheldData,
+  apps: AppCatalog,
+  scope: OpenWithScope,
+  holderScope: CoroutineScope,
+) : ViewModel(holderScope) {
+  private val context = MutableStateFlow<Remote<OpenWithContext?>>(Remote.Pending)
+
+  val state: StateFlow<OpenWithState> =
+    combine(context, data.settings.settings) { context, settings ->
+        OpenWithState(context.read, settings.launch, context is Remote.Read)
+      }
+      .stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        OpenWithState(null, data.settings.settings.value.launch, false),
+      )
+
+  val ready: StateFlow<Boolean> =
+    state.map { it.loaded }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+  init {
+    viewModelScope.launch {
+      context.value = Remote.Read(openWithContext(data, apps, scope))
+    }
+  }
+
+  companion object {
+    fun factory(state: AppState, scope: OpenWithScope) = viewModelFactory {
+      initializer {
+        OpenWithScreenModel(state.data, state.platform.apps, scope, state.holderScope())
+      }
+    }
+  }
+}
+
+/** The holder of the Open with screen for [scope], from the current entry's store. */
+@Composable
+internal fun openWithModel(state: AppState, scope: OpenWithScope): OpenWithScreenModel =
+  viewModel(factory = remember(state, scope) { OpenWithScreenModel.factory(state, scope) })
 
 /**
  * Picks the app games open in, for what the screen was opened from: one game from its menu, a
@@ -108,8 +177,9 @@ internal fun rememberOpenWithContext(state: AppState, scope: OpenWithScope): Ope
 @Composable
 internal fun OpenWithScreen(state: AppState, screen: Screen.OpenWith) {
   val scope = screen.scope
-  val context = rememberOpenWithContext(state, scope)
-  val launch = state.data.settings.settings.collectAsState().value.launch
+  val shown by openWithModel(state, scope).state.collectAsStateWithLifecycle()
+  val context = shown.context
+  val launch = shown.launch
   Column(Modifier.fillMaxSize()) {
     PageHeader(
       when (scope) {
@@ -221,8 +291,9 @@ private fun Choice(label: String, value: String, tag: String) {
  */
 @Composable
 internal fun OpenWithSecondary(state: AppState, screen: Screen.OpenWith) {
-  val context = rememberOpenWithContext(state, screen.scope) ?: return
-  val launch = state.data.settings.settings.collectAsState().value.launch
+  val shown by openWithModel(state, screen.scope).state.collectAsStateWithLifecycle()
+  val context = shown.context ?: return
+  val launch = shown.launch
   val chain = context.chain(launch)
   val opensIn = context.opensIn(launch)
   val subject =

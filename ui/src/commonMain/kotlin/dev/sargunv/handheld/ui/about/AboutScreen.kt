@@ -12,13 +12,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.entity.License
 import dev.sargunv.handheld.ui.design.Design
@@ -38,16 +45,63 @@ import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.places.AppState
-import dev.sargunv.handheld.ui.places.Focused
-import dev.sargunv.handheld.ui.places.describes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** The third-party components, or null until they're read. */
-@Composable
-private fun rememberLibraries(info: AppInfo): List<Library>? {
-  val libraries by produceState<List<Library>?>(null, info) { value = info.libraries() }
-  return libraries
+/**
+ * About's state holder, in the store of its back stack entry, or a licence's, which both screens
+ * read: the third-party [libraries], once read, and the one in question, [shown], which is the one
+ * focused on About, its first until focus lands, or the one whose licence shows.
+ */
+internal class AboutModel(info: AppInfo, licenceOf: String?, scope: CoroutineScope) :
+  ViewModel(scope) {
+  /** The components, or null until they're read. */
+  val libraries: StateFlow<List<Library>?> = flow {
+    emit(info.libraries())
+  }
+    .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+  private val focused = MutableStateFlow(licenceOf)
+
+  /** The component in question, or null while there's none. */
+  val shown: StateFlow<Library?> =
+    combine(libraries, focused) { libraries, id ->
+        libraries?.let { it.find { library -> library.uniqueId == id } ?: it.firstOrNull() }
+      }
+      .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+  /** Whether the components have been read, as [shown] has them. */
+  val ready: StateFlow<Boolean> =
+    combine(libraries, shown) { libraries, shown ->
+        libraries != null && (shown != null || libraries.isEmpty())
+      }
+      .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+  /** Notes that the component with [id] has focus. */
+  fun focus(id: String) {
+    focused.value = id
+  }
+
+  companion object {
+    fun factory(state: AppState, licenceOf: String?) = viewModelFactory {
+      initializer { AboutModel(state.platform.appInfo, licenceOf, state.holderScope()) }
+    }
+  }
 }
+
+/**
+ * The holder of About, or with [licenceOf], of that component's licence, from the current entry's
+ * store.
+ */
+@Composable
+internal fun aboutModel(state: AppState, licenceOf: String? = null): AboutModel =
+  viewModel(factory = remember(state, licenceOf) { AboutModel.factory(state, licenceOf) })
 
 /**
  * About: the app's name and version, its licence and where its source is, and the third-party
@@ -55,7 +109,8 @@ private fun rememberLibraries(info: AppInfo): List<Library>? {
  */
 @Composable
 internal fun AboutScreen(state: AppState, onLicence: (Library) -> Unit) {
-  val libraries = rememberLibraries(state.platform.appInfo)
+  val model = aboutModel(state)
+  val libraries = model.libraries.collectAsStateWithLifecycle().value
   Column(Modifier.fillMaxSize()) {
     PageHeader("About")
     TwoPanes(
@@ -104,7 +159,7 @@ internal fun AboutScreen(state: AppState, onLicence: (Library) -> Unit) {
                   ListRow(
                     "component:${library.uniqueId}",
                     library.name,
-                    Modifier.describes(state, Focused.OnComponent(library)),
+                    Modifier.onFocusChanged { if (it.isFocused) model.focus(library.uniqueId) },
                     value = library.version,
                     detail = library.licenses.joinToString(", ") { it.id }.ifEmpty { null },
                     onConfirm = { onLicence(library) },
@@ -133,7 +188,7 @@ private val License.id: String
  */
 @Composable
 internal fun LicenceScreen(state: AppState, componentId: String, name: String) {
-  val library = rememberLibraries(state.platform.appInfo)?.find { it.uniqueId == componentId }
+  val library by aboutModel(state, componentId).shown.collectAsStateWithLifecycle()
   val list = rememberLazyListState()
   val scope = rememberCoroutineScope()
   val step = with(LocalDensity.current) { (Space.xxl * 3).toPx() }
@@ -198,12 +253,8 @@ private val ParagraphBreak = Regex("""\n\s*\n""")
  */
 @Composable
 internal fun AboutSecondary(state: AppState, licenceOf: String? = null) {
-  val libraries = rememberLibraries(state.platform.appInfo)
-  val library =
-    when (licenceOf) {
-      null -> (state.focused as? Focused.OnComponent)?.library
-      else -> libraries?.find { it.uniqueId == licenceOf }
-    } ?: return
+  val shown by aboutModel(state, licenceOf).shown.collectAsStateWithLifecycle()
+  val library = shown ?: return
   Column(verticalArrangement = Arrangement.spacedBy(Space.l)) {
     Text(library.name, Modifier.semantics { heading() }, role = TextRole.Title)
     library.description?.ifBlank { null }?.let { Text(it, role = TextRole.Body, maxLines = 6) }

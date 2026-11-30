@@ -21,6 +21,8 @@ import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.gameCount
 import dev.sargunv.handheld.ui.places.label
+import dev.sargunv.handheld.ui.places.rememberNow
+import dev.sargunv.handheld.ui.places.shownStatus
 import dev.sargunv.handheld.ui.places.signedIn
 
 /** The lower screen on Settings: a picture of the focused section's state. */
@@ -78,6 +80,8 @@ internal fun SettingsSecondary(state: AppState) {
 private fun RommPicture(state: AppState) {
   val account = state.data.romm.state.collectAsState().value as? RommAccount ?: return
   val sync by state.data.romm.sync.collectAsState()
+  val lastSynced by state.data.romm.lastSynced.collectAsState()
+  val now = rememberNow(state.data.clock, lastSynced)
   val uploads by state.data.romm.uploadAccess.collectAsState()
   val platforms = state.settingsView.platforms
   val credentials = account.credentials
@@ -85,7 +89,11 @@ private fun RommPicture(state: AppState) {
     listOfNotNull(
       Fact("Server", credentials.baseUrl),
       Fact("Account", credentials.username),
-      Fact("Last sync", sync.label, tag = "settings:lower:sync"),
+      Fact(
+        "Last sync",
+        shownStatus(sync, lastSynced, now) ?: sync.label,
+        tag = "settings:lower:sync",
+      ),
       platforms?.let { list ->
         val games = gameCount(list.sumOf { it.romCount })
         val count = if (list.size == 1) "1 platform" else "${list.size} platforms"
