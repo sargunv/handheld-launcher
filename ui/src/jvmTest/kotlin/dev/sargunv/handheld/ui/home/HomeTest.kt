@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -19,10 +20,13 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.sargunv.handheld.data.downloads.StorageTarget
 import dev.sargunv.handheld.data.settings.HomeSettings
@@ -175,8 +179,30 @@ class HomeTest {
     press(Key.ButtonX)
     awaitTag("menu:open-with")
     onNodeWithTag("menu:open-with").assertHasClickAction()
-    onNodeWithTag("RecentlyPlayed:2").assertHasNoClickAction()
+    onNodeWithTag("RecentlyPlayed:2").assertIsNotEnabled()
     onNodeWithTag("places:tab:Settings").assertHasNoClickAction()
+  }
+
+  @Test
+  fun aLongPressFocusesACoverAndOpensItsMenu() = runComposeUiTest {
+    launch()
+    awaitFocused("RecentlyPlayed:2")
+    // Home handles the menu around the shelf, not on the cover.
+    onNodeWithTag("RecentlyPlayed:1").performTouchInput { longClick() }
+    awaitTag("menu:open-with")
+    press(Key.ButtonB)
+    awaitFocused("RecentlyPlayed:1")
+  }
+
+  @Test
+  fun tappingAHintSendsItsAction() = runComposeUiTest {
+    launch()
+    awaitTag("RecentlyPlayed:2")
+    press(listOf(Key.DirectionDown, Key.DirectionDown, Key.ButtonA))
+    awaitFocused("game:1")
+    onNodeWithTag("hint:Back").performClick()
+    onNodeWithTag("place:Home").assertExists()
+    awaitFocused("collection:Regular:1")
   }
 
   @Test

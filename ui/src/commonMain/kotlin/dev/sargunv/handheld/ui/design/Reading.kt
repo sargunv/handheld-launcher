@@ -7,8 +7,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.sargunv.handheld.ui.input.Hint
-import dev.sargunv.handheld.ui.input.buttonFor
 
 /**
  * A page of a manual, as the paper it was printed on: [bitmap], or a blank sheet of the page's
@@ -100,30 +99,28 @@ fun PageNote(
       .graphicsLayer { this.alpha = alpha }
       .liftShadow(colors.lift, Shapes.panel)
       .background(colors.raised, Shapes.panel)
-      .padding(horizontal = Space.l, vertical = Space.s),
-    horizontalArrangement = Arrangement.spacedBy(Space.l),
+      // The last hint's touch reaches to the plate's edge, so its glyph and label end where they
+      // did.
+      .padding(start = Space.l, end = Space.l - NoteReach)
+      // As high as its position with room above and below, which the hints' touches fill.
+      .height(IntrinsicSize.Min),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(
       position,
-      positionModifier.semantics { liveRegion = LiveRegionMode.Polite },
+      positionModifier
+        .padding(end = Space.l - NoteReach, top = Space.s, bottom = Space.s)
+        .semantics { liveRegion = LiveRegionMode.Polite },
       role = TextRole.Item,
       maxLines = 1,
     )
-    for (hint in hints) {
-      val button = buttonFor(hint.action)
-      // The button and what it does make one element for accessibility services.
-      Row(
-        Modifier.semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        if (button != null) ButtonGlyph(button, axis = hint.axis)
-        Text(hint.label, role = TextRole.Small, quiet = true, maxLines = 1)
-      }
-    }
+    // Only while it shows, since a finger can't see the faded note to aim at.
+    HintKeys(hints, height = null, NoteReach, enabled = shown)
   }
 }
+
+/** How far a hint's touch on the note reaches past its glyph and label, meeting the next one's. */
+private val NoteReach = Space.l / 2
 
 private const val NoteInMillis = 120
 private const val NoteOutMillis = 400

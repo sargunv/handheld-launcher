@@ -4,10 +4,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusEventModifierNode
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -16,6 +20,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.currentValueOf
@@ -65,6 +70,39 @@ internal class ActionDecoder(private val heldKeys: HeldKeys) {
 internal val LocalActionDecoder = staticCompositionLocalOf<ActionDecoder?> { null }
 
 /**
+ * Sends [Action]s as if their buttons were pressed, for what a touch presses, such as a hint. One
+ * lives at the root of each window's content, as [LocalActionSender].
+ */
+@Stable
+class ActionSender internal constructor(private val focusManager: FocusManager) {
+  /** The [onAction]s that focus is in: the focused element's, and those around it. */
+  private val focusedHandlers = mutableSetOf<OnActionNode>()
+
+  internal fun enter(node: OnActionNode) {
+    focusedHandlers += node
+  }
+
+  internal fun leave(node: OnActionNode) {
+    focusedHandlers -= node
+  }
+
+  /**
+   * Sends [action] where a press of its button would go: to the [onAction]s around the focused
+   * element, the innermost first, until one consumes it. A focus scope with no items holds focus
+   * itself, so then it starts from the scope. A direction nobody consumes moves focus. While
+   * nothing has focus, it does nothing.
+   */
+  fun send(action: Action) {
+    val innermost = focusedHandlers.maxByOrNull { it.depth() }
+    val consumed = innermost != null && (innermost.onAction(action) || innermost.sendAbove(action))
+    if (!consumed) action.direction?.let { focusManager.moveFocus(it.focusDirection) }
+  }
+}
+
+/** The window's [ActionSender], or null outside an [ActionInputRoot]. */
+internal val LocalActionSender = staticCompositionLocalOf<ActionSender?> { null }
+
+/**
  * The root of a window's controller-driven content. It decodes key events into [Action]s for every
  * [onAction] below it, and moves focus for the directions nobody else handled. It consumes every
  * key that maps to an action, so an action nobody handles does nothing.
@@ -79,10 +117,11 @@ fun ActionInputRoot(
 ) {
   val decoder = remember(heldKeys) { ActionDecoder(heldKeys) }
   val focusManager = LocalFocusManager.current
+  val sender = remember(focusManager) { ActionSender(focusManager) }
   val windowFocused = LocalWindowInfo.current.isWindowFocused
   LaunchedEffect(heldKeys, windowFocused) { if (!windowFocused) heldKeys.releaseAll() }
 
-  CompositionLocalProvider(LocalActionDecoder provides decoder) {
+  CompositionLocalProvider(LocalActionDecoder provides decoder, LocalActionSender provides sender) {
     Box(
       modifier.onKeyEvent { event ->
         // A mapped key means its action and nothing else, even on its key up or a repeat, and even
@@ -110,10 +149,10 @@ internal val Direction.focusDirection: FocusDirection
     }
 
 /**
- * Calls [onAction] for each [Action] that reaches this element while it or a descendant has focus.
- * Return true to consume the action; unconsumed actions continue to the ancestors, and unconsumed
- * directions move focus. Other actions go straight to the next [onAction] above, so no other key
- * handler in between acts on their keys.
+ * Calls [onAction] for each [Action] that reaches this element while it or a descendant has focus,
+ * from a key or from the window's [ActionSender]. Return true to consume the action; unconsumed
+ * actions continue to the ancestors, and unconsumed directions move focus. Other actions go
+ * straight to the next [onAction] above, so no other key handler in between acts on their keys.
  */
 fun Modifier.onAction(onAction: (Action) -> Boolean): Modifier = this then OnActionElement(onAction)
 
@@ -126,9 +165,41 @@ private data class OnActionElement(val onAction: (Action) -> Boolean) :
   }
 }
 
-private class OnActionNode(var onAction: (Action) -> Boolean) :
-  Modifier.Node(), KeyInputModifierNode, CompositionLocalConsumerModifierNode, TraversableNode {
-  override val traverseKey = OnActionTraverseKey
+internal class OnActionNode(var onAction: (Action) -> Boolean) :
+  Modifier.Node(),
+  KeyInputModifierNode,
+  FocusEventModifierNode,
+  CompositionLocalConsumerModifierNode,
+  TraversableNode {
+  override val traverseKey: Any = OnActionTraverseKey
+
+  /** The sender that knows focus is in this element, while it is. */
+  private var sender: ActionSender? = null
+
+  override fun onFocusEvent(focusState: FocusState) {
+    if (focusState.hasFocus) {
+      if (sender == null) sender = currentValueOf(LocalActionSender)?.also { it.enter(this) }
+    } else {
+      leave()
+    }
+  }
+
+  override fun onDetach() = leave()
+
+  private fun leave() {
+    sender?.leave(this)
+    sender = null
+  }
+
+  /** How many [onAction]s are around this one. */
+  fun depth(): Int {
+    var depth = 0
+    traverseAncestors(OnActionTraverseKey) {
+      depth++
+      true
+    }
+    return depth
+  }
 
   override fun onKeyEvent(event: KeyEvent): Boolean {
     val decoder = currentValueOf(LocalActionDecoder) ?: return false
@@ -139,11 +210,54 @@ private class OnActionNode(var onAction: (Action) -> Boolean) :
     // Hand the action to the handlers above directly, rather than letting the key go on. Other key
     // handlers on the way, such as a lazy list's paging on PageUp and PageDown, would act on a key
     // that means an action here.
-    traverseAncestors(OnActionTraverseKey) { node -> !(node as OnActionNode).onAction(action) }
+    sendAbove(action)
     return true
   }
 
   override fun onPreKeyEvent(event: KeyEvent): Boolean = false
 }
 
+/**
+ * Hands [action] to the [onAction]s around this node until one consumes it, and says whether one
+ * did.
+ */
+private fun DelegatableNode.sendAbove(action: Action): Boolean {
+  var consumed = false
+  traverseAncestors(OnActionTraverseKey) { node ->
+    consumed = (node as OnActionNode).onAction(action)
+    !consumed
+  }
+  return consumed
+}
+
 private object OnActionTraverseKey
+
+/**
+ * Keeps the keys that mean actions from the key handlers between this element and the [onAction]s
+ * around it, such as a clickable's, which would act on Enter and the d-pad's centre itself, on
+ * their key up. The actions still reach the [onAction]s around it, as they would without it. Put it
+ * after such a handler.
+ */
+internal fun Modifier.keepActionKeys(): Modifier = this then KeepActionKeysElement
+
+private data object KeepActionKeysElement : ModifierNodeElement<KeepActionKeysNode>() {
+  override fun create() = KeepActionKeysNode()
+
+  override fun update(node: KeepActionKeysNode) = Unit
+}
+
+private class KeepActionKeysNode :
+  Modifier.Node(), KeyInputModifierNode, CompositionLocalConsumerModifierNode {
+  override fun onKeyEvent(event: KeyEvent): Boolean {
+    val decoder = currentValueOf(LocalActionDecoder) ?: return false
+    if (actionFor(event.key) == null) return false
+    // Key ups and repeats that mean nothing stop here too, as they would at the root.
+    val action = decoder.decode(event) ?: return true
+    // Directions go on as keys, which no handler in between acts on, so the root moves focus.
+    if (action.direction != null) return false
+    sendAbove(action)
+    return true
+  }
+
+  override fun onPreKeyEvent(event: KeyEvent): Boolean = false
+}

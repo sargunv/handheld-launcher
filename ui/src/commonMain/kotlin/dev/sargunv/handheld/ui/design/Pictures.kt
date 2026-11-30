@@ -92,7 +92,10 @@ fun PictureTile(
   Column(
     modifier
       .semantics(mergeDescendants = true) { selected = marked }
-      .then(if (onTap != null) Modifier.touchOnly(onTap = onTap) else Modifier)
+      .then(
+        if (onTap != null) Modifier.touchOnly(indication = pressWash(), onTap = onTap)
+        else Modifier,
+      )
       .then(if (marked) Modifier.border(2.dp, colors.ink, Shapes.control) else Modifier)
       .background(colors.raised, Shapes.control)
       .padding(Space.s),
