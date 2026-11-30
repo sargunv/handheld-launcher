@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ComfortableBringIntoViewSpecTest {
-  private val spec = ComfortableBringIntoViewSpec
+  private val spec = ComfortableBringIntoViewSpec()
 
   @Test
   fun itemWellInsideTheViewportDoesntScroll() {
@@ -65,6 +65,17 @@ class ComfortableBringIntoViewSpecTest {
     assertEquals(
       -40f,
       spec.calculateScrollDistance(offset = -100f, size = 160f, containerSize = 100f),
+    )
+  }
+
+  @Test
+  fun rowScrollsOnlyWithinItsItemsMarginOfAnEnd() {
+    val row = ComfortableBringIntoViewSpec(itemsMargin = 1.5f)
+    // 150 of room is kept at each end: an item ending at 800 rests, one ending at 900 scrolls.
+    assertEquals(0f, row.calculateScrollDistance(offset = 700f, size = 100f, containerSize = 1000f))
+    assertEquals(
+      50f,
+      row.calculateScrollDistance(offset = 800f, size = 100f, containerSize = 1000f),
     )
   }
 }

@@ -147,7 +147,7 @@ fun PageTrack(
   val colors = Design.colors
   val turn by rememberUpdatedState(onTurn)
   val pages by rememberUpdatedState(count)
-  val mark by animateFloatAsState(page.toFloat(), switchSpec(), label = "page")
+  val mark by animateFloatAsState(page.toFloat(), Design.motion.switchSpec(), label = "page")
   fun pageAt(x: Float, width: Int) = (x / width * pages).toInt().coerceIn(0, pages - 1)
   Canvas(
     modifier

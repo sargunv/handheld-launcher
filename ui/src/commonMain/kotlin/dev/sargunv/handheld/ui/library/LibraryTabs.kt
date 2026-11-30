@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
@@ -25,6 +24,7 @@ import dev.sargunv.handheld.ui.design.PlatformTile
 import dev.sargunv.handheld.ui.design.ShelfFill
 import dev.sargunv.handheld.ui.design.ShelfGrid
 import dev.sargunv.handheld.ui.design.Tabs
+import dev.sargunv.handheld.ui.design.Turning
 import dev.sargunv.handheld.ui.design.rememberShelfGridState
 import dev.sargunv.handheld.ui.design.stackWidth
 import dev.sargunv.handheld.ui.focus.FocusScope
@@ -63,14 +63,12 @@ internal fun LibraryTabs(state: AppState, source: GridSource?, gridStates: Savea
       status = tabFacts(state.libraryView, tab),
       tabModifier = { Modifier.testTag("library:tab:${LibraryTab.entries[it].name}") },
     )
-    Box(Modifier.fillMaxWidth().weight(1f)) {
-      // Each tab is a focus scope of its own, which takes focus as it shows.
-      key(tab) {
-        if (source != null) {
-          GameGridPane(state, gridStates, source, title = tab.title, backHint = "Home")
-        } else {
-          ShelfList(state, tab)
-        }
+    // Each tab is a focus scope of its own, which takes focus as it shows.
+    Turning(tab, order = { it.ordinal }, Modifier.fillMaxWidth().weight(1f)) {
+      if (source != null) {
+        GameGridPane(state, gridStates, source, title = tab.title, backHint = "Home")
+      } else {
+        ShelfList(state, tab)
       }
     }
   }

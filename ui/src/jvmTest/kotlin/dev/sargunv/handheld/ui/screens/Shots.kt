@@ -532,7 +532,7 @@ private fun Stage.rememberManual(): GameManual? {
 
 /** A paused game's picture, filling the screen as the session draws it. */
 @Composable
-private fun GameFrame() {
+internal fun GameFrame() {
   Box(Modifier.fillMaxSize().background(Color.Black)) {
     Image(
       remember { fakeFrame(1) },
@@ -573,7 +573,7 @@ private val PlayAchievements =
       },
   )
 
-private object Session : QuickMenuSession {
+internal object Session : QuickMenuSession {
   override val title = FakeLibrary.AdvanceWars.title
   override val hardcore = false
   override val achievementsOn = true

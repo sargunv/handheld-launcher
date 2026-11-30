@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.SaveableStateHolder
@@ -22,6 +23,7 @@ import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.ui.about.AboutScreen
 import dev.sargunv.handheld.ui.about.AboutSecondary
 import dev.sargunv.handheld.ui.about.LicenceScreen
+import dev.sargunv.handheld.ui.design.GameStart
 import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.design.PageName
@@ -78,6 +80,8 @@ fun MainPrimary(state: AppState) {
     }
   }
   LaunchedEffect(state) { state.followAdoptions() }
+  val playing by state.platform.launcher.playing.collectAsState()
+  GameStart(starting = playing != null)
   NavigationHost(
     state.navigator,
     // Y opens search from any screen; a dialog that's open keeps it.

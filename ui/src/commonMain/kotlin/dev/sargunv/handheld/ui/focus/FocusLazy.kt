@@ -1,5 +1,7 @@
 package dev.sargunv.handheld.ui.focus
 
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -31,8 +33,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.sargunv.handheld.ui.design.Design
+import dev.sargunv.handheld.ui.design.Durations
 import dev.sargunv.handheld.ui.design.LiftRoom
+import dev.sargunv.handheld.ui.design.Motion
 import dev.sargunv.handheld.ui.design.liftRoom
+import dev.sargunv.handheld.ui.design.motion
 
 /**
  * A lazy row of [focusItem]s. Focus stays in view with room to spare, comes back to the item that
@@ -48,7 +53,7 @@ fun FocusLazyRow(
   content: LazyListScope.() -> Unit,
 ) {
   // A row's padding at its sides, the page's margin, leaves its covers room to lift.
-  FocusList(SideWalls, state) { listModifier ->
+  FocusList(SideWalls, state, itemsMargin = RowItemsMargin) { listModifier ->
     LazyRow(
       modifier = modifier.then(listModifier),
       state = state,
@@ -119,6 +124,9 @@ fun FocusLazyVerticalGrid(
 
 private val SideWalls = setOf(FocusDirection.Left, FocusDirection.Right)
 
+/** How many items' room a row keeps between focus and its ends before it scrolls. */
+private const val RowItemsMargin = 1.5f
+
 /**
  * Focus memory and comfortable scrolling for a lazy [list] with [state], whose ends have [top] and
  * [bottom] room for a lift: see [liftRoom]. The list pads its content by as much.
@@ -130,8 +138,12 @@ private fun FocusList(
   state: ScrollableState,
   top: Dp = 0.dp,
   bottom: Dp = 0.dp,
+  itemsMargin: Float? = null,
   list: @Composable (Modifier) -> Unit,
 ) {
+  val scroll = Design.motion.travel<Float>(Durations.Scroll)
+  val bringIntoView =
+    remember(itemsMargin, scroll) { ComfortableBringIntoViewSpec(itemsMargin, scroll) }
   val saved = rememberSaveable { mutableStateOf<String?>(null) }
   val scope = LocalFocusScope.current
   val memory = remember(saved, scope) { FocusMemory(saved) { scope?.isRecording ?: true } }
@@ -149,7 +161,7 @@ private fun FocusList(
       .let { if (top > 0.dp || bottom > 0.dp) it.liftRoom(state, top, bottom) else it }
   CompositionLocalProvider(
     LocalFocusMemory provides memory,
-    LocalBringIntoViewSpec provides ComfortableBringIntoViewSpec,
+    LocalBringIntoViewSpec provides bringIntoView,
   ) {
     LiftRoom(top, bottom) { list(listModifier) }
   }
@@ -172,14 +184,22 @@ private fun PaddingValues.plusVertical(top: Dp, bottom: Dp): PaddingValues {
 }
 
 /**
- * Scrolls a focused item into view with a margin of a fifth of the viewport on each side, so the
- * neighbors it leads to are already showing. The list's own bounds still apply, so the first and
- * last items sit at the ends. An item larger than the viewport stays put while it covers the
- * viewport, and otherwise scrolls only until it does.
+ * Scrolls a focused item into view with a margin of a fifth of the viewport on each side, or of
+ * [itemsMargin] items when given, as a row of covers keeps, so the neighbors it leads to are
+ * already showing and the list moves only when focus nears an end. The list's own bounds still
+ * apply, so the first and last items sit at the ends. An item larger than the viewport stays put
+ * while it covers the viewport, and otherwise scrolls only until it does. The scroll runs as
+ * [animation], and a new target, as when a direction is held, takes over the running scroll rather
+ * than waiting for it.
  */
 @OptIn(ExperimentalFoundationApi::class)
-internal object ComfortableBringIntoViewSpec : BringIntoViewSpec {
-  private const val MARGIN_FRACTION = 0.2f
+internal class ComfortableBringIntoViewSpec(
+  private val itemsMargin: Float? = null,
+  private val animation: AnimationSpec<Float> = tween(Durations.Scroll, easing = Motion.Arrive),
+) : BringIntoViewSpec {
+  @Suppress("OVERRIDE_DEPRECATION")
+  override val scrollAnimationSpec: AnimationSpec<Float>
+    get() = animation
 
   override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
     if (size > containerSize) {
@@ -190,8 +210,8 @@ internal object ComfortableBringIntoViewSpec : BringIntoViewSpec {
         else -> 0f
       }
     }
-    val margin =
-      minOf(containerSize * MARGIN_FRACTION, ((containerSize - size) / 2).coerceAtLeast(0f))
+    val wanted = itemsMargin?.let { size * it } ?: (containerSize * MARGIN_FRACTION)
+    val margin = minOf(wanted, ((containerSize - size) / 2).coerceAtLeast(0f))
     val leading = offset - margin
     val trailing = offset + size - (containerSize - margin)
     return when {
@@ -199,5 +219,9 @@ internal object ComfortableBringIntoViewSpec : BringIntoViewSpec {
       trailing > 0 -> trailing
       else -> 0f
     }
+  }
+
+  private companion object {
+    const val MARGIN_FRACTION = 0.2f
   }
 }

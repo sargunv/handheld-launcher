@@ -36,6 +36,34 @@ internal fun Modifier.plate(below: Boolean): Modifier {
 }
 
 /**
+ * Draws this element as a plate along the screen's start edge, as a side menu is: the plate's fill,
+ * its lit edge on the side toward the screen, and the one shadow it casts onto what's beside it.
+ */
+@Composable
+internal fun Modifier.sidePlate(): Modifier {
+  val colors = Design.colors
+  val stage = LocalStage.current
+  return drawBehind {
+    val reach = SideCast.toPx()
+    val cast = colors.cast
+    drawRect(
+      Brush.horizontalGradient(
+        0f to cast.copy(alpha = cast.alpha * 0.62f),
+        0.35f to cast.copy(alpha = cast.alpha * 0.24f),
+        1f to cast.copy(alpha = 0f),
+        startX = size.width,
+        endX = size.width + reach,
+      ),
+      topLeft = Offset(size.width, 0f),
+      size = Size(reach, size.height),
+    )
+    drawRect(stage.furniture(colors, colors.plate))
+    val line = 1.dp.toPx()
+    drawRect(colors.edge, topLeft = Offset(size.width - line, 0f), size = Size(line, size.height))
+  }
+}
+
+/**
  * Draws a shelf's front behind this element: a solid strip [height] high, [top] down from the
  * element's top and across its whole width, lit along its top edge, with the shadow it casts on the
  * ground under it. What stands on the shelf stands on the strip's top edge.
@@ -74,6 +102,7 @@ private fun DrawScope.cast(color: Color, edgeY: Float, reach: Float, down: Boole
 
 private val PlateCast = 14.dp
 private val ShelfCast = 11.dp
+private val SideCast = 24.dp
 
 /** The plate along the top of a page with tabs or neighbors, for L and R. */
 internal val TopPlateHeight = 48.dp

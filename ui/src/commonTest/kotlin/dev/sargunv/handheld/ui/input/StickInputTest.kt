@@ -61,7 +61,8 @@ class DirectionRepeaterTest {
     assertEquals(listOf("Right"), events)
     advanceTimeBy(2.milliseconds)
     assertEquals(listOf("Right", "Right+"), events)
-    advanceTimeBy(200.milliseconds)
+    // Eight a second.
+    advanceTimeBy(250.milliseconds)
     assertEquals(listOf("Right", "Right+", "Right+", "Right+"), events)
 
     repeater.hold(Direction.Right)

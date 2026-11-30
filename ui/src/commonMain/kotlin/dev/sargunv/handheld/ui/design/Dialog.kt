@@ -1,5 +1,6 @@
 package dev.sargunv.handheld.ui.design
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -13,11 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.currentCompositionLocalContext
@@ -31,12 +32,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.GraphicsContext
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -48,10 +59,12 @@ import dev.sargunv.handheld.ui.input.Direction
 import dev.sargunv.handheld.ui.input.focusDirection
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.navigation.BackHandler
+import kotlinx.coroutines.launch
 
 /**
  * A dialog over the screen, on a raised panel. It shows over the whole of its [DesignScreen],
- * whichever page opens it, so its scrim dims the page's header and hints too.
+ * whichever page opens it, so its scrim dims the page's header and hints too. It grows from the
+ * focused item that opened it as the scrim comes up, and fades as it closes.
  *
  * While open it holds focus: directions can't leave it, the content behind it can't be tapped or
  * act on the actions the dialog doesn't handle, and [Action.Back], the system back gesture or a tap
@@ -78,9 +91,9 @@ fun Dialog(
   DialogFrame(
     onDismissRequest,
     modifier.widthIn(max = 560.dp).padding(Space.xxl),
-    Shapes.panel,
     initialFocus,
     alignment,
+    side = false,
   ) {
     // Content taller than the screen scrolls, and focus moving through it brings each item into
     // view. The title stays.
@@ -96,9 +109,10 @@ fun Dialog(
 }
 
 /**
- * The main menu's look: a panel along the screen's start edge, the full height, headed by [title].
- * It behaves as a [Dialog], and shows over the whole screen as one does. Content taller than the
- * panel scrolls under the title.
+ * The main menu's look: a solid plate along the screen's start edge, the full height, headed by
+ * [title], which slides in from that edge and casts its shadow onto the screen beside it. It
+ * behaves as a [Dialog], and shows over the whole screen as one does. Content taller than the plate
+ * scrolls under the title.
  */
 @Composable
 fun SideMenu(
@@ -111,9 +125,9 @@ fun SideMenu(
   DialogFrame(
     onDismissRequest,
     modifier.fillMaxHeight().width(300.dp),
-    RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp),
     initialFocus,
     Alignment.CenterStart,
+    side = true,
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
       Text(
@@ -189,12 +203,41 @@ internal class DialogLayer {
     }
   }
 
-  /** The open dialogs, the newest on top. */
+  /** Pictures of the dialogs that have just closed, as they last looked, fading away. */
+  private val leaving = mutableStateListOf<GraphicsLayer>()
+
+  /** Shows [picture], a dialog that just closed, fading away, then releases it in [graphics]. */
+  fun leave(picture: GraphicsLayer, graphics: GraphicsContext) {
+    leaving += picture
+    releases[picture] = graphics
+  }
+
+  private val releases = mutableMapOf<GraphicsLayer, GraphicsContext>()
+
+  /** The open dialogs, the newest on top, and over them the ones closing. */
   @Composable
   fun Dialogs() {
     for (dialog in open) {
       key(dialog) { CompositionLocalProvider(dialog.locals) { dialog.content() } }
     }
+    for (picture in leaving) key(picture) { Leaving(picture) }
+  }
+
+  @Composable
+  private fun Leaving(picture: GraphicsLayer) {
+    val motion = Design.motion
+    val shown = remember { Animatable(1f) }
+    LaunchedEffect(picture) {
+      shown.animateTo(0f, motion.leave(Durations.Close / 2))
+      leaving -= picture
+      releases.remove(picture)?.releaseGraphicsLayer(picture)
+    }
+    Box(
+      Modifier.fillMaxSize().drawBehind {
+        picture.alpha = shown.value
+        drawLayer(picture)
+      },
+    )
   }
 }
 
@@ -218,26 +261,74 @@ private fun OverScreen(content: @Composable () -> Unit) {
 private fun DialogFrame(
   onDismissRequest: () -> Unit,
   modifier: Modifier,
-  shape: Shape,
   initialFocus: String?,
   alignment: Alignment,
+  side: Boolean,
   content: @Composable BoxScope.() -> Unit,
 ) = OverScreen {
   val dismiss by rememberUpdatedState(onDismissRequest)
   val focusManager = LocalFocusManager.current
   val colors = Design.colors
+  val motion = Design.motion
+  val stage = LocalStage.current
+  // It grows from the item focused as it opens, the one it's for.
+  val origin = remember { stage?.focusPoint }
+  var panelBounds by remember { mutableStateOf<Rect?>(null) }
+  val shown = remember { Animatable(0f) }
+  val scrim = remember { Animatable(0f) }
+  LaunchedEffect(Unit) {
+    launch { scrim.animateTo(1f, motion.arrive(Durations.Scrim)) }
+    shown.animateTo(1f, motion.arrive(if (side) Durations.Panel else Durations.Menu))
+  }
+  // How it last looked, which stays a moment, fading, once it closes.
+  val layer = LocalDialogLayer.current
+  val graphics = LocalGraphicsContext.current
+  val picture = remember(graphics) { graphics.createGraphicsLayer() }
+  DisposableEffect(picture) {
+    onDispose {
+      if (layer != null) layer.leave(picture, graphics) else graphics.releaseGraphicsLayer(picture)
+    }
+  }
   Box(
-    Modifier.fillMaxSize().background(colors.atmosphere.scrim).pointerInput(Unit) {
-      detectTapGestures { dismiss() }
-    },
+    Modifier.fillMaxSize()
+      .drawWithContent {
+        picture.record { this@drawWithContent.drawContent() }
+        drawLayer(picture)
+      }
+      .drawBehind { drawRect(colors.atmosphere.scrim, alpha = scrim.value) }
+      .pointerInput(Unit) { detectTapGestures { dismiss() } },
     contentAlignment = alignment,
   ) {
     BackHandler(onBack = { dismiss() }) {
       FocusScope(
         modifier =
           modifier
-            .liftShadow(colors.lift, shape)
-            .background(colors.raised, shape)
+            .onPlaced { coordinates ->
+              val root = stage?.root?.takeIf { it.isAttached }
+              panelBounds = root?.localBoundingBoxOf(coordinates, clipBounds = false)
+            }
+            .graphicsLayer {
+              val p = shown.value
+              when {
+                motion.reduced -> alpha = p
+                // A side menu slides in from its edge.
+                side -> translationX = -size.width * (1f - p)
+                else -> {
+                  alpha = p
+                  scaleX = GrowFrom + (1f - GrowFrom) * p
+                  scaleY = scaleX
+                  transformOrigin = growOrigin(origin, panelBounds)
+                }
+              }
+            }
+            .then(
+              if (side) {
+                Modifier.sidePlate()
+              } else {
+                Modifier.liftShadow(colors.lift, Shapes.panel)
+                  .background(colors.raised, Shapes.panel)
+              },
+            )
             .padding(Space.xl)
             // A screen reader's dismiss gesture closes it, like a tap outside.
             .semantics {
@@ -268,6 +359,23 @@ private fun DialogFrame(
       }
     }
   }
+}
+
+/** How large a menu starts as it grows from its item, as a share of its size. */
+private const val GrowFrom = 0.85f
+
+/**
+ * Where a panel at [panel] on the screen grows from: the item at [origin], as a share of the
+ * panel's size, which may lie outside it; its middle when either isn't known.
+ */
+private fun growOrigin(origin: Offset?, panel: Rect?): TransformOrigin {
+  if (origin == null || panel == null || panel.width <= 0f || panel.height <= 0f) {
+    return TransformOrigin.Center
+  }
+  return TransformOrigin(
+    (origin.x - panel.left) / panel.width,
+    (origin.y - panel.top) / panel.height,
+  )
 }
 
 /**
