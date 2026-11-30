@@ -27,6 +27,7 @@ import dev.sargunv.handheld.data.settings.LibrarySort
 import dev.sargunv.handheld.data.settings.LibraryTab
 import dev.sargunv.handheld.data.settings.Settings
 import dev.sargunv.handheld.ui.assertFocused
+import dev.sargunv.handheld.ui.awaitFocused
 import dev.sargunv.handheld.ui.awaitTag
 import dev.sargunv.handheld.ui.awaitText
 import dev.sargunv.handheld.ui.collection
@@ -35,6 +36,7 @@ import dev.sargunv.handheld.ui.json
 import dev.sargunv.handheld.ui.lastPlayed
 import dev.sargunv.handheld.ui.launchApp
 import dev.sargunv.handheld.ui.page
+import dev.sargunv.handheld.ui.places.OpenTarget
 import dev.sargunv.handheld.ui.platform
 import dev.sargunv.handheld.ui.press
 import dev.sargunv.handheld.ui.rom
@@ -45,6 +47,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.rules.TemporaryFolder
 
@@ -286,6 +289,44 @@ class LibraryTest {
     press(Key.ButtonSelect)
     assertFocused("options:sort")
     onNodeWithTag("options:filter").assertDoesNotExist()
+  }
+
+  @Test
+  fun onDeviceStartsOnItsFirstGameWhateverArrivesFirst() = runComposeUiTest {
+    val storage = temp.newFolder()
+    File(storage, "ROMs/p1").mkdirs()
+    // Alpha's file, by the server's name for it, and a local game.
+    File(storage, "ROMs/p1/Yankee.bin").writeText("game")
+    val local = File(storage, "ROMs/p1/Mystery.bin").apply { writeText("other") }
+    val roms = CompletableDeferred<Unit>()
+    val server = fakeRomm { path, request ->
+      json(
+        when (path) {
+          "platforms" -> "[${platform(1, "p1", "Game Boy", 1)}]"
+          "roms" ->
+            if (request.lastPlayed) page(emptyList())
+            else {
+              roms.await()
+              page(listOf(rom(1, "Alpha", 1, "p1", "Yankee.bin")))
+            }
+          "roms/identifiers" -> "[1]"
+          "collections",
+          "collections/smart" -> "[]"
+          else -> return@fakeRomm respondError(HttpStatusCode.NotFound)
+        },
+      )
+    }
+    launchApp(
+      temp,
+      server,
+      storage = listOf(StorageTarget(storage.path, "Test storage")),
+      open = OpenTarget.Library(LibraryTab.OnDevice),
+    )
+    // Before the server's games arrive, both files are local games, and focus takes the first.
+    awaitFocused("game:local:${local.path}")
+    roms.complete(Unit)
+    // Then Alpha shows, first, and focus moves to it rather than staying on the local game.
+    awaitFocused("game:1")
   }
 
   @Test

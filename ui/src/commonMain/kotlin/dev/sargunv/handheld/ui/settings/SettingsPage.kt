@@ -15,6 +15,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -38,6 +39,7 @@ import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.SyncHintBar
 import dev.sargunv.handheld.ui.places.signedIn
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 
 /** The sections of Settings, in the order the page lists them. */
 enum class SettingsSection(val title: String) {
@@ -132,14 +134,16 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
       for (jump in view.jumps) focusScope?.focus(jump.key)
     }
     // Signing in to RetroAchievements or out of it replaces the rows that had focus, so focus goes
-    // to the rows that take their place, below the A button's.
+    // to the rows that take their place, below the A button's. Signing out is confirmed in a
+    // dialog, which may still hold focus when the account goes, so this waits for it to close.
     val raSignedIn = raAccount != null
     val raSignedInBefore = remember { mutableStateOf(raSignedIn) }
     LaunchedEffect(raSignedIn) {
       val changed = raSignedIn != raSignedInBefore.value
       raSignedInBefore.value = raSignedIn
       val focused = section == SettingsSection.BuiltInPlayer && !inList
-      if (changed && focused && focusScope?.isActive == true) {
+      if (changed && focused && focusScope != null) {
+        snapshotFlow { focusScope.isActive }.first { it }
         focusScope.focus(if (raSignedIn) "settings:ra:account" else "settings:ra:username")
       }
     }

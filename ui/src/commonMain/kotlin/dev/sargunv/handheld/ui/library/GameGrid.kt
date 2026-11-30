@@ -1,5 +1,6 @@
 package dev.sargunv.handheld.ui.library
 
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -232,7 +234,8 @@ private const val PlaceholderCount = 18
 
 /**
  * The covers of [games], each on its row's shelf. One [platform]'s covers are one shape, so they're
- * larger, and their rows fill the width.
+ * larger, and their rows fill the width. Until the player acts in it, the grid stays at its start,
+ * with focus on its first game, as its games come in.
  */
 @Composable
 private fun GameGrid(
@@ -245,12 +248,35 @@ private fun GameGrid(
   val grid = rememberShelfGridState()
   val scope = LocalFocusScope.current
   val currentGames by rememberUpdatedState(games)
+  // Whether the player has acted in the grid: see below.
+  var acted by rememberSaveable { mutableStateOf(false) }
+  // The game the grid itself last put focus on. Focus moving to another is the player's.
+  var placed by remember { mutableStateOf<String?>(null) }
   LaunchedEffect(view, scope) {
     view.jumps.receiveAsFlow().collectLatest { letter ->
       val current = currentGames
       val target = current.index[letter] ?: return@collectLatest
+      acted = true
       grid.scrollToItem(target)
       scope?.focus(gameTag(current.shown[target]))
+    }
+  }
+  // The device's games and the server's arrive apart, so before they settle the grid can show some
+  // of them, such as only the local games. Focus that landed on the first of those would stay
+  // there, and the grid would scroll to keep it in view, so where the grid starts would depend on
+  // which arrived first. Any action on a cover, a tap, a jump, focus moving off the game the grid
+  // put
+  // it on, or a drag of the grid is the player's and ends this.
+  val first = gameTag(games.shown.first())
+  LaunchedEffect(first, acted, scope?.isActive) {
+    if (acted || scope?.isActive != true) return@LaunchedEffect
+    placed = first
+    grid.scrollToItem(0)
+    scope.focus(first)
+  }
+  LaunchedEffect(grid) {
+    grid.list.interactionSource.interactions.collect {
+      if (it is DragInteraction.Start) acted = true
     }
   }
   val metrics = Design.metrics
@@ -269,7 +295,12 @@ private fun GameGrid(
       key = gameTag(game),
       art = coverArt(game, games.platforms[game.platformId]),
       height = height,
-      modifier = Modifier.onFocusChanged { if (it.isFocused) view.focusGame(game.key) },
+      modifier =
+        Modifier.onFocusChanged {
+          if (!it.isFocused) return@onFocusChanged
+          view.focusGame(game.key)
+          if (placed.let { placed -> placed != null && placed != gameTag(game) }) acted = true
+        },
       facts = gameFacts(game, games.platforms[game.platformId] ?: game.platformSlug.value),
       mark = coverMark(game, status),
       description =
@@ -278,8 +309,12 @@ private fun GameGrid(
           is LocalGame -> "${game.title}, ${NOT_ON_SERVER.lowercase()}"
         },
       stateDescription = status.where,
-      onConfirm = { state.navigator.push(Screen.Game(game.key, game.title)) },
+      onConfirm = {
+        acted = true
+        state.navigator.push(Screen.Game(game.key, game.title))
+      },
       onAction = { action ->
+        acted = true
         if (action == Action.Menu) onMenu(game)
         action == Action.Menu
       },

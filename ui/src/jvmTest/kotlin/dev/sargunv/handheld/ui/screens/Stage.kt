@@ -269,6 +269,13 @@ internal class Stage(
     await(what) { onAllNodes(matcher).fetchSemanticsNodes().firstOrNull() }
   }
 
+  /** Waits until each of [matchers] matches an element, all at once. */
+  fun awaitNodes(what: String, vararg matchers: SemanticsMatcher) {
+    await(what) {
+      Unit.takeIf { matchers.all { onAllNodes(it).fetchSemanticsNodes().isNotEmpty() } }
+    }
+  }
+
   fun awaitTag(tag: String) = awaitNode("element $tag", hasTestTag(tag))
 
   fun awaitText(text: String) = awaitNode("text \"$text\"", hasText(text, substring = true))
