@@ -6,8 +6,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -15,10 +20,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.ViewModelProvider
 import androidx.navigation3.runtime.NavEntry
 import dev.sargunv.handheld.data.downloads.RomStatus
+import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
+import dev.sargunv.handheld.ui.about.AboutModel
 import dev.sargunv.handheld.ui.about.AboutScreen
 import dev.sargunv.handheld.ui.about.AboutSecondary
 import dev.sargunv.handheld.ui.about.LicenceScreen
@@ -27,12 +35,16 @@ import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.design.PageName
 import dev.sargunv.handheld.ui.downloads.DownloadsPlace
 import dev.sargunv.handheld.ui.downloads.DownloadsSecondary
+import dev.sargunv.handheld.ui.downloads.downloadsModel
+import dev.sargunv.handheld.ui.game.DetailsModel
 import dev.sargunv.handheld.ui.game.DetailsScreen
 import dev.sargunv.handheld.ui.game.DetailsSecondary
+import dev.sargunv.handheld.ui.game.GameModel
 import dev.sargunv.handheld.ui.game.GameScreen
 import dev.sargunv.handheld.ui.game.GameSecondary
 import dev.sargunv.handheld.ui.game.OpenWithScope
 import dev.sargunv.handheld.ui.game.OpenWithScreen
+import dev.sargunv.handheld.ui.game.OpenWithScreenModel
 import dev.sargunv.handheld.ui.game.OpenWithSecondary
 import dev.sargunv.handheld.ui.home.HomePlace
 import dev.sargunv.handheld.ui.home.HomeSecondary
@@ -41,15 +53,22 @@ import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.library.LibraryPlace
 import dev.sargunv.handheld.ui.library.LibrarySecondary
 import dev.sargunv.handheld.ui.library.progress
+import dev.sargunv.handheld.ui.manual.ManualModel
 import dev.sargunv.handheld.ui.manual.ManualScreen
 import dev.sargunv.handheld.ui.manual.ManualSecondary
 import dev.sargunv.handheld.ui.navigation.BackHandler
 import dev.sargunv.handheld.ui.navigation.HoldersOf
 import dev.sargunv.handheld.ui.navigation.NavigationHost
+import dev.sargunv.handheld.ui.navigation.Navigator
 import dev.sargunv.handheld.ui.saves.SaveHistoryScreen
+import dev.sargunv.handheld.ui.search.SearchModel
 import dev.sargunv.handheld.ui.search.SearchScreen
+import dev.sargunv.handheld.ui.search.SearchSecondary
 import dev.sargunv.handheld.ui.settings.SettingsPage
 import dev.sargunv.handheld.ui.settings.SettingsSecondary
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 
@@ -108,28 +127,79 @@ fun MainPrimary(state: AppState) {
  * The signed-in app's bottom screen: it describes the focused item. It's a composition of its own,
  * on its own display on a handheld with two, so it reads the current entry's holders from the
  * navigator, the same ones the upper screen has.
+ *
+ * A screen shows here once its holder has what its page needs, so the page is whole from its first
+ * frame. Until then, the page that showed stays. Back finds the screen under it as its holder kept
+ * it, so that shows at once.
  */
 @Composable
 fun MainSecondary(state: AppState) {
-  val screen = state.navigator.current
+  val current = state.navigator.current
+  // Keyed, so a new screen's readiness never starts from the last one's.
+  val ready = key(current) { remember(state) { state.lowerReady(current) }.collectAsState().value }
+  var last by remember { mutableStateOf(current) }
+  val screen = if (ready) current else last
+  SideEffect { last = screen }
   HoldersOf(state.navigator, screen) { LowerScreen(state, screen) }
 }
+
+/**
+ * Whether [screen]'s holder has what the lower screen's page needs, as its first read. A screen
+ * whose page is made from what's in memory always has.
+ */
+private fun AppState.lowerReady(screen: Screen): StateFlow<Boolean> {
+  val owner = navigator.owner(Navigator.contentKey(screen))
+  return when (screen) {
+    is Screen.Game ->
+      ViewModelProvider.create(owner, GameModel.factory(this, screen.key))[GameModel::class].ready
+    is Screen.SaveHistory -> {
+      val key = GameKey.Romm(screen.romId)
+      ViewModelProvider.create(owner, GameModel.factory(this, key))[GameModel::class].ready
+    }
+    is Screen.Details ->
+      ViewModelProvider.create(owner, DetailsModel.factory(this, screen.key))[DetailsModel::class]
+        .ready
+    is Screen.OpenWith ->
+      ViewModelProvider.create(owner, OpenWithScreenModel.factory(this, screen.scope))[
+          OpenWithScreenModel::class]
+        .ready
+    is Screen.Manual ->
+      ViewModelProvider.create(owner, ManualModel.factory(this, screen.romId))[ManualModel::class]
+        .ready
+    Screen.About ->
+      ViewModelProvider.create(owner, AboutModel.factory(this, null))[AboutModel::class].ready
+    is Screen.Licence ->
+      ViewModelProvider.create(owner, AboutModel.factory(this, screen.componentId))[
+          AboutModel::class]
+        .ready
+    Screen.Search ->
+      ViewModelProvider.create(owner, SearchModel.factory(this))[SearchModel::class].ready
+    Screen.Places -> Ready
+  }
+}
+
+private val Ready = MutableStateFlow(true).asStateFlow()
+
+/**
+ * The tag of a part of the lower screen that RomM says, once asked, such as a game's achievements.
+ * It fills the place held for it, so nothing else moves as it comes.
+ */
+internal const val SERVER_PART = "server-part"
 
 @Composable
 private fun LowerScreen(state: AppState, screen: Screen) {
   // Each draws its own page, with the shortcuts it has on the page's plate.
   Box(Modifier.fillMaxSize().testTag(LOWER_SCREEN)) {
     when (screen) {
-      is Screen.Game -> GameSecondary(state, screen)
+      is Screen.Game -> GameSecondary(state, screen.key)
       is Screen.OpenWith -> LowerPage { OpenWithSecondary(state, screen) }
       is Screen.Details -> LowerPage { DetailsSecondary(state, screen) }
       is Screen.Manual -> ManualSecondary(state, screen)
       // The game's screenshots and history, as on its page, which plays it.
-      is Screen.SaveHistory ->
-        GameSecondary(state, Screen.Game(screen.romId, screen.title), playable = false)
+      is Screen.SaveHistory -> GameSecondary(state, GameKey.Romm(screen.romId), playable = false)
       Screen.About -> LowerPage { AboutSecondary(state) }
       is Screen.Licence -> LowerPage { AboutSecondary(state, screen.componentId) }
-      Screen.Search -> FocusedGameDescription(state)
+      Screen.Search -> SearchSecondary(state)
       Screen.Places ->
         when (state.place) {
           Place.Downloads -> DownloadsSecondary(state)
@@ -143,13 +213,6 @@ private fun LowerScreen(state: AppState, screen: Screen) {
 
 /** The lower screen's tag, which tools find it by. */
 internal const val LOWER_SCREEN = "lower"
-
-/** The description of the game [AppState.focused] names, on a screen without a holder yet. */
-@Composable
-private fun FocusedGameDescription(state: AppState) {
-  val game = (state.focused as? Focused.OnGame)?.game
-  if (game == null) LowerPage {} else Description(state, rememberGameDescription(state, game))
-}
 
 /**
  * Puts the ROM's screens in place of a local game's in the back stack once the adopt step has
@@ -231,6 +294,8 @@ internal fun coverDescription(game: LibraryGame, status: RomStatus): String {
  */
 @Composable
 private fun PlacesScreen(state: AppState, places: SaveableStateHolder, homeKey: String) {
+  // Made with the places, so Downloads has its queue's games the first time it shows.
+  downloadsModel(state)
   BackHandler(
     onBack = { state.showPlace(Place.Home) },
     Modifier.fillMaxSize(),

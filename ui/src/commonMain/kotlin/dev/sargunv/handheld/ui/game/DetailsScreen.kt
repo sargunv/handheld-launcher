@@ -12,9 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -22,11 +21,22 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.downloads.RomStatus
+import dev.sargunv.handheld.data.downloads.StorageTarget
 import dev.sargunv.handheld.data.downloads.formatSize
+import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
 import dev.sargunv.handheld.domain.Rom
+import dev.sargunv.handheld.domain.launch.LaunchRules
+import dev.sargunv.handheld.ui.AppPlatform
 import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.Fact
 import dev.sargunv.handheld.ui.design.FactList
@@ -44,8 +54,125 @@ import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.input.onAction
 import dev.sargunv.handheld.ui.places.AppState
 import dev.sargunv.handheld.ui.places.Screen
-import kotlinx.coroutines.flow.flowOf
+import dev.sargunv.handheld.ui.places.gameInMemory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/**
+ * What Details shows of its game: the [game], once read, the [path] of its file on the device and
+ * the [volume] it's on, the fields of its [header], and where it opens ([context] under [launch]).
+ * [loaded] says once the game and where it opens have been read.
+ */
+@Immutable
+internal data class DetailsState(
+  val game: LibraryGame?,
+  val path: String?,
+  val volume: StorageTarget?,
+  val header: List<RomHeaderField>,
+  val context: OpenWithContext?,
+  val launch: LaunchRules,
+  val loaded: Boolean,
+)
+
+/**
+ * Details' state holder, in the store of its back stack entry, which both screens read. The game
+ * comes from memory when a screen had it. [ready] says once the game and where it opens are read,
+ * so the lower screen can show whole; the header comes after, as it reads the file.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class DetailsModel(
+  data: HandheldData,
+  platform: AppPlatform,
+  key: GameKey,
+  inMemory: LibraryGame?,
+  scope: CoroutineScope,
+) : ViewModel(scope) {
+  private val game = MutableStateFlow(inMemory)
+  private val context = MutableStateFlow<Remote<OpenWithContext?>>(Remote.Pending)
+
+  private val path: Flow<String?> =
+    combine(game, data.statuses) { game, statuses ->
+        when (game) {
+          is Rom -> (statuses?.get(game.id) as? RomStatus.OnDevice)?.path
+          is LocalGame -> game.path
+          null -> null
+        }
+      }
+      .distinctUntilChanged()
+
+  // A header that can't be read shows nothing.
+  private val header: Flow<List<RomHeaderField>> =
+    combine(game, path) { game, path -> game as? Rom to path }
+      .distinctUntilChanged()
+      .mapLatest { (rom, path) ->
+        if (rom != null && path != null) platform.romHeaders.read(rom, path) else emptyList()
+      }
+      .onStart { emit(emptyList()) }
+
+  val state: StateFlow<DetailsState> =
+    combine(
+        combine(game, path, header, ::Triple),
+        context,
+        data.settings.settings,
+      ) { (game, path, header), context, settings ->
+        DetailsState(
+          game,
+          path,
+          path?.let(data.games::storageOf),
+          header,
+          context.read,
+          settings.launch,
+          context is Remote.Read,
+        )
+      }
+      .stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        DetailsState(
+          inMemory,
+          null,
+          null,
+          emptyList(),
+          null,
+          data.settings.settings.value.launch,
+          false,
+        ),
+      )
+
+  val ready: StateFlow<Boolean> =
+    state.map { it.loaded }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+  init {
+    viewModelScope.launch {
+      game.value = data.game(key) ?: game.value
+      context.value = Remote.Read(openWithContext(data, platform.apps, OpenWithScope.Game(key)))
+    }
+  }
+
+  companion object {
+    fun factory(state: AppState, key: GameKey) = viewModelFactory {
+      initializer {
+        DetailsModel(state.data, state.platform, key, state.gameInMemory(key), state.holderScope())
+      }
+    }
+  }
+}
+
+/** The holder of the Details of [key], from the current entry's store. */
+@Composable
+internal fun detailsModel(state: AppState, key: GameKey): DetailsModel =
+  viewModel(factory = remember(state, key) { DetailsModel.factory(state, key) })
 
 /**
  * A game's Details, the one page that shows its machinery: its file and where it is, what the copy
@@ -54,7 +181,8 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun DetailsScreen(state: AppState, screen: Screen.Details) {
-  val game by produceState<LibraryGame?>(null, screen.key) { value = state.data.game(screen.key) }
+  val shown by detailsModel(state, screen.key).state.collectAsStateWithLifecycle()
+  val game = shown.game
   PlatformTone(game?.platformSlug)
   val scroll = rememberScrollState()
   val scope = rememberCoroutineScope()
@@ -83,7 +211,7 @@ internal fun DetailsScreen(state: AppState, screen: Screen.Details) {
           .verticalScroll(scroll)
           .padding(horizontal = metrics.pageMargin, vertical = Space.xl),
       ) {
-        game?.let { DetailsContent(state, it) }
+        game?.let { DetailsContent(it, shown) }
       }
       HintBar(
         buildList {
@@ -98,11 +226,10 @@ internal fun DetailsScreen(state: AppState, screen: Screen.Details) {
 
 /** Details' sections, side by side on a wide screen, one under the other on a narrow one. */
 @Composable
-private fun DetailsContent(state: AppState, game: LibraryGame) {
-  val path = rememberPath(state, game)
-  val file = @Composable { FileSection(state, game, path) }
-  val header = @Composable { HeaderSection(state, game, path) }
-  val launch = @Composable { LaunchSection(state, game) }
+private fun DetailsContent(game: LibraryGame, shown: DetailsState) {
+  val file = @Composable { FileSection(game, shown.path, shown.volume) }
+  val header = @Composable { HeaderSection(shown.header) }
+  val launch = @Composable { LaunchSection(game, shown.context, shown.launch) }
   if (Design.metrics.isNarrow) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.xxl)) {
       file()
@@ -120,24 +247,9 @@ private fun DetailsContent(state: AppState, game: LibraryGame) {
   }
 }
 
-/** Where [game]'s file is on the device, or null when it isn't there. */
-@Composable
-private fun rememberPath(state: AppState, game: LibraryGame): String? {
-  val status by
-    remember(game) {
-        when (game) {
-          is Rom -> state.data.downloads.status(game)
-          is LocalGame -> flowOf(RomStatus.OnDevice(game.path))
-        }
-      }
-      .collectAsState(null)
-  return (status as? RomStatus.OnDevice)?.path
-}
-
 /** The game's file: its name, size and hashes, and where it is on the device. */
 @Composable
-private fun FileSection(state: AppState, game: LibraryGame, path: String?) {
-  val volume = remember(path) { path?.let { state.data.games.storageOf(it) } }
+private fun FileSection(game: LibraryGame, path: String?, volume: StorageTarget?) {
   val facts = buildList {
     when (game) {
       is Rom -> {
@@ -176,13 +288,7 @@ private fun FileSection(state: AppState, game: LibraryGame, path: String?) {
 
 /** What the copy on the device says about itself in its header, when there's one to read. */
 @Composable
-private fun HeaderSection(state: AppState, game: LibraryGame, path: String?) {
-  val rom = game as? Rom ?: return
-  // A header that can't be read shows nothing.
-  val header by
-    produceState(emptyList<RomHeaderField>(), rom, path) {
-      value = path?.let { state.platform.romHeaders.read(rom, it) }.orEmpty()
-    }
+private fun HeaderSection(header: List<RomHeaderField>) {
   if (header.isEmpty()) return
   Section("Header", Modifier.testTag("details:header")) {
     FactList(header.map { Fact(it.key.label, it.valueText()) })
@@ -191,9 +297,8 @@ private fun HeaderSection(state: AppState, game: LibraryGame, path: String?) {
 
 /** Where the game opens, and every level of the rules that decide it. */
 @Composable
-private fun LaunchSection(state: AppState, game: LibraryGame) {
-  val context = rememberOpenWithContext(state, OpenWithScope.Game(game.key)) ?: return
-  val launch = state.data.settings.settings.collectAsState().value.launch
+private fun LaunchSection(game: LibraryGame, context: OpenWithContext?, launch: LaunchRules) {
+  context ?: return
   val chain = context.chain(launch)
   Section("Opens in", fact = decidingRule(chain, context.collections, context.platformName)) {
     Text(
@@ -213,10 +318,9 @@ private fun LaunchSection(state: AppState, game: LibraryGame) {
 /** The lower screen for Details: what the game's file says of its platform, and where it opens. */
 @Composable
 internal fun DetailsSecondary(state: AppState, screen: Screen.Details) {
-  val game by produceState<LibraryGame?>(null, screen.key) { value = state.data.game(screen.key) }
-  val current = game ?: return
-  val context = rememberOpenWithContext(state, OpenWithScope.Game(current.key)) ?: return
-  val launch = state.data.settings.settings.collectAsState().value.launch
+  val shown by detailsModel(state, screen.key).state.collectAsStateWithLifecycle()
+  val context = shown.context ?: return
+  val launch = shown.launch
   Text(screen.title, Modifier.semantics { heading() }, role = TextRole.Title, maxLines = 2)
   FactList(
     listOfNotNull(

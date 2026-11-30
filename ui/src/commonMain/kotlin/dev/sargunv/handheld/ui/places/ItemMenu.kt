@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import dev.sargunv.handheld.domain.Collection
 import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.ui.design.Dialog
@@ -16,9 +14,7 @@ import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.game.GameItemMenu
 import dev.sargunv.handheld.ui.game.OpenWithScope
-import dev.sargunv.handheld.ui.library.collectionPlatforms
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.combine
 
 /**
  * The menu of [item], an item on a shelf or in a grid outside its own page, as X opens it on Home
@@ -43,7 +39,6 @@ internal fun ItemMenu(
       val choices = rememberOpenWithChoices(state, item.collection)
       OpenWithMenu(state, item.collection.name, onDismissRequest) { choices }
     }
-    is Focused.OnComponent -> Unit
   }
 }
 
@@ -71,25 +66,22 @@ internal fun openWithChoices(platform: Platform) =
 
 /**
  * Open with for [collection]'s games, one for each platform among them, since games open by
- * platform; null while they load.
+ * platform, from the collection's shelf in memory; null until the shelves have been read.
  */
 @Composable
 internal fun rememberOpenWithChoices(
   state: AppState,
   collection: Collection,
 ): List<OpenWithChoice>? {
-  val library = state.data.library
-  val platforms by
-    remember(library, collection) {
-        combine(library.platforms(), library.romPlatforms(), library.collectionRoms()) {
-          platforms,
-          romPlatforms,
-          members ->
-          collectionPlatforms(collection, platforms, romPlatforms, members)
-        }
-      }
-      .collectAsState(null)
-  return platforms?.let { openWithChoices(collection, it) }
+  val shelves by state.data.shelves.collections.collectAsState()
+  return shelves?.let { all ->
+    val platforms =
+      all
+        .find { it.collection.kind == collection.kind && it.collection.id == collection.id }
+        ?.platforms
+        .orEmpty()
+    openWithChoices(collection, platforms)
+  }
 }
 
 /** Open with for [collection]'s games on each platform [among] them. */

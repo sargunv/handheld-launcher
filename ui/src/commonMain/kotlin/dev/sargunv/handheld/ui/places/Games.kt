@@ -1,7 +1,6 @@
 package dev.sargunv.handheld.ui.places
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,11 +16,8 @@ import dev.sargunv.handheld.ui.library.progress
 
 /** Each platform's name by its id, as the library last synced them. */
 @Composable
-internal fun rememberPlatformNames(state: AppState): Map<Long, String> {
-  val library = state.data.library
-  val platforms by remember(library) { library.platforms() }.collectAsState(emptyList())
-  return remember(platforms) { platforms.associate { it.id to it.name } }
-}
+internal fun rememberPlatformNames(state: AppState): Map<Long, String> =
+  state.data.platformNames.collectAsStateWithLifecycle().value.orEmpty()
 
 /** [game]'s platform's name from [names], or its slug while the platforms aren't known. */
 internal fun platformName(game: LibraryGame, names: Map<Long, String>): String =
