@@ -8,12 +8,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeLeft
@@ -143,6 +148,20 @@ class ManualTest {
     waitForIdle()
     assertTrue(sheet.fetchSemanticsNode().boundsInRoot.width > before.width * 2)
     onNodeWithTag("manual:position").assert(hasText("Page 1 of 3"))
+  }
+
+  @Test
+  fun aScreenReaderTurnsThePagesOnTheTrack() = runComposeUiTest {
+    openManual()
+    val track = onNodeWithTag("manual:track")
+    track.assert(
+      SemanticsMatcher.expectValue(
+        SemanticsProperties.ProgressBarRangeInfo,
+        ProgressBarRangeInfo(0f, 0f..2f, steps = 1),
+      ),
+    )
+    track.performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
+    awaitText("3 of 3")
   }
 
   @Test

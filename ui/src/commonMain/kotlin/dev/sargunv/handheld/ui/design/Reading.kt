@@ -31,12 +31,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import dev.sargunv.handheld.ui.input.Hint
+import kotlin.math.roundToInt
 
 /**
  * A page of a manual, as the paper it was printed on: [bitmap], or a blank sheet of the page's
@@ -129,7 +134,8 @@ private const val NoteOutMillis = 400
  * A manual's pages along the edge of the booklet, for touch: a tick for each of its [count] pages,
  * those read in ink, and a tall mark at [page], from 0, which slides as the page turns. A tap or a
  * drag along it turns to the page under the finger with [onTurn]. A long manual's ticks would run
- * together, so it draws them as one line. Until there are pages, it holds its place.
+ * together, so it draws them as one line. Until there are pages, it holds its place. Accessibility
+ * services see a slider, which reads the page and turns to another.
  *
  * @param tag its test tag.
  */
@@ -155,7 +161,21 @@ fun PageTrack(
       .fillMaxWidth()
       .height(TrackHeight)
       .then(if (tag != null) Modifier.testTag(tag) else Modifier)
-      .semantics { contentDescription = "Page ${page + 1} of $count" }
+      // A slider to accessibility services, which read the page and turn to another, a page a step.
+      .semantics {
+        contentDescription = "Pages"
+        stateDescription = "Page ${page + 1} of $count"
+        progressBarRangeInfo =
+          ProgressBarRangeInfo(
+            page.toFloat(),
+            0f..(count - 1).toFloat(),
+            steps = (count - 2).coerceAtLeast(0),
+          )
+        setProgress { value ->
+          turn(value.roundToInt().coerceIn(0, pages - 1))
+          true
+        }
+      }
       .pointerInput(Unit) { detectTapGestures { turn(pageAt(it.x, size.width)) } }
       .pointerInput(Unit) {
         detectHorizontalDragGestures(onDragStart = { turn(pageAt(it.x, size.width)) }) { change, _
