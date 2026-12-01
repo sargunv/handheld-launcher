@@ -47,13 +47,13 @@ import dev.sargunv.handheld.ui.design.SideMenu
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.StandingCover
 import dev.sargunv.handheld.ui.design.TabPlate
-import dev.sargunv.handheld.ui.design.TabTier
 import dev.sargunv.handheld.ui.design.Tabs
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
 import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.design.TouchButton
 import dev.sargunv.handheld.ui.design.TwoPanes
+import dev.sargunv.handheld.ui.design.rememberTabsState
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import java.io.File
@@ -234,17 +234,8 @@ private fun GridSample() {
   PlatformTone(PlatformSlug("ngc"))
   val metrics = Design.metrics
   Column(Modifier.fillMaxSize()) {
-    TabPlate {
-      Tabs(
-        listOf("Home", "Library", "Downloads", "Settings"),
-        1,
-        {},
-        tier = TabTier.Places,
-        previous = Action.PreviousPlace,
-        next = Action.NextPlace,
-      )
-      Tabs(listOf(PS2, NGC, "Game Boy Advance"), 1, {})
-    }
+    val shelves = listOf(PS2, NGC, "Game Boy Advance")
+    TabPlate { Tabs(shelves, rememberTabsState(1, shelves.size) {}) }
     CoverGrid(
       GridGames,
       key = { "grid:${it.first.id}" },

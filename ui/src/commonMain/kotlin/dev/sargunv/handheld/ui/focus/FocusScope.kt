@@ -1,7 +1,9 @@
 package dev.sargunv.handheld.ui.focus
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -37,11 +39,15 @@ import kotlinx.coroutines.flow.first
  * under a dialog doesn't take focus from it.
  */
 @Stable
-class FocusScopes internal constructor() {
+class FocusScopes
+internal constructor(
+  /** Whether these are the scopes of content that shows without focus: none of them is active. */
+  internal val parked: Boolean = false,
+) {
   private val stack = mutableStateListOf<FocusScopeState>()
 
   internal val active: FocusScopeState?
-    get() = stack.lastOrNull()
+    get() = if (parked) null else stack.lastOrNull()
 
   internal fun add(scope: FocusScopeState) {
     val dialog = stack.indexOfFirst { it.isModal && !scope.isInside(it) }
@@ -189,6 +195,8 @@ internal constructor(
   suspend fun focus(key: String) {
     memory.awaitItem(key)
     memory.select(key)
+    // Parked, it only remembers the item, which it focuses once it's active.
+    if (scopes?.parked == true) return
     restorePending = false
     memory.focusRemembered()
   }
@@ -266,5 +274,29 @@ internal fun FocusScope(
         .focusTarget(),
       content = content,
     )
+  }
+}
+
+/**
+ * [content] that shows without holding focus while [parked], such as a page sliding past beside the
+ * one that shows: no scope in it becomes active, so nothing in it takes focus, and moving focus
+ * doesn't enter it. Each scope remembers its item meanwhile, and focuses it once [parked] is false.
+ */
+@Composable
+fun FocusParking(parked: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+  val scopes = LocalFocusScopes.current
+  val parking = remember { FocusScopes(parked = true) }
+  CompositionLocalProvider(
+    LocalFocusScopes provides if (parked && scopes != null) parking else scopes,
+  ) {
+    Box(
+      modifier
+        .fillMaxSize()
+        .focusProperties { onEnter = { if (parked) cancelFocusChange() } }
+        .focusGroup(),
+      propagateMinConstraints = true,
+    ) {
+      content()
+    }
   }
 }

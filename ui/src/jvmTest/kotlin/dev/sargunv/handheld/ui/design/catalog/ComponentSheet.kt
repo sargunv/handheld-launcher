@@ -57,7 +57,6 @@ import dev.sargunv.handheld.ui.design.Section as PageSection
 import dev.sargunv.handheld.ui.design.SettingRow
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.TabPlate
-import dev.sargunv.handheld.ui.design.TabTier
 import dev.sargunv.handheld.ui.design.Tabs
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextField
@@ -66,6 +65,7 @@ import dev.sargunv.handheld.ui.design.Thumbnail
 import dev.sargunv.handheld.ui.design.ToastPanel
 import dev.sargunv.handheld.ui.design.ToggleRow
 import dev.sargunv.handheld.ui.design.TouchButton
+import dev.sargunv.handheld.ui.design.rememberTabsState
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.Hint
 import dev.sargunv.handheld.ui.input.PadButton
@@ -204,19 +204,16 @@ internal fun ComponentSheet() {
     Column(Modifier.weight(1f).padding(end = Space.xxl)) {
       Section("Headers") {
         PageHeader("Library", status = "Syncing")
+        val places = listOf("Home", "On device", "Platforms", "Collections", "All games")
         TabPlate {
           Tabs(
-            listOf("Home", "Library", "Downloads", "Settings"),
-            1,
-            {},
-            tier = TabTier.Places,
-            previous = Action.PreviousPlace,
-            next = Action.NextPlace,
-            badge = { if (it == 2) "3" else null },
+            places + listOf("Downloads", "Settings"),
+            rememberTabsState(2, places.size + 2) {},
+            badge = { if (it == places.size) "3" else null },
           )
-          Tabs(listOf("On device", "Platforms", "Collections", "All games"), 1, {})
         }
-        TabPlate { Tabs(listOf("PlayStation 2", "Nintendo GameCube", "Game Boy Advance"), 1, {}) }
+        val shelves = listOf("PlayStation 2", "Nintendo GameCube", "Game Boy Advance")
+        TabPlate { Tabs(shelves, rememberTabsState(1, shelves.size) {}) }
         HintBar(
           listOf(
             Hint(Action.Confirm, "Open"),

@@ -35,8 +35,8 @@ import kotlin.math.roundToInt
 
 /**
  * A controller [button] drawn as it looks on the device, as in a hint: a face button's letter in a
- * circle, a shoulder button's or trigger's in its bumper, Select and Start in a small pill, and a
- * d-pad direction as a cross with that arm pressed. Accessibility services read the button's name.
+ * circle, a shoulder button's in its bumper, Select and Start in a small pill, and a d-pad
+ * direction as a cross with that arm pressed. Accessibility services read the button's name.
  *
  * @param axis for a d-pad direction, presses its opposite too, for a hint that goes both ways, such
  *   as Up and Down to scroll.
@@ -54,10 +54,8 @@ fun ButtonGlyph(
     PadButton.B,
     PadButton.X,
     PadButton.Y -> OutlinedGlyph(button.label, CircleShape, pressed, modifier, FaceSize)
-    PadButton.L1,
-    PadButton.L2 -> OutlinedGlyph(button.label, LeftShoulder, pressed, modifier, ShoulderSize)
-    PadButton.R1,
-    PadButton.R2 -> OutlinedGlyph(button.label, RightShoulder, pressed, modifier, ShoulderSize)
+    PadButton.L1 -> OutlinedGlyph(button.label, LeftShoulder, pressed, modifier, ShoulderSize)
+    PadButton.R1 -> OutlinedGlyph(button.label, RightShoulder, pressed, modifier, ShoulderSize)
     PadButton.Select,
     PadButton.Start ->
       OutlinedGlyph(button.label, Shapes.pill, pressed, modifier, padding = Space.s)

@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation3.runtime.NavEntry
 import dev.sargunv.handheld.data.downloads.RomStatus
+import dev.sargunv.handheld.data.settings.LibraryTab
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LibraryGame
 import dev.sargunv.handheld.domain.LocalGame
@@ -33,9 +34,12 @@ import dev.sargunv.handheld.ui.about.LicenceScreen
 import dev.sargunv.handheld.ui.design.GameStart
 import dev.sargunv.handheld.ui.design.LowerPage
 import dev.sargunv.handheld.ui.design.PageName
+import dev.sargunv.handheld.ui.design.TabPages
 import dev.sargunv.handheld.ui.design.TabPlate
-import dev.sargunv.handheld.ui.design.TabTier
 import dev.sargunv.handheld.ui.design.Tabs
+import dev.sargunv.handheld.ui.design.TabsState
+import dev.sargunv.handheld.ui.design.Turning
+import dev.sargunv.handheld.ui.design.rememberTabsState
 import dev.sargunv.handheld.ui.downloads.DownloadsPlace
 import dev.sargunv.handheld.ui.downloads.DownloadsSecondary
 import dev.sargunv.handheld.ui.downloads.downloadsModel
@@ -53,10 +57,12 @@ import dev.sargunv.handheld.ui.home.HomePlace
 import dev.sargunv.handheld.ui.home.HomeSecondary
 import dev.sargunv.handheld.ui.input.Action
 import dev.sargunv.handheld.ui.input.onAction
-import dev.sargunv.handheld.ui.library.LibraryHeader
-import dev.sargunv.handheld.ui.library.LibraryPlace
+import dev.sargunv.handheld.ui.library.LibraryPage
 import dev.sargunv.handheld.ui.library.LibrarySecondary
+import dev.sargunv.handheld.ui.library.ShelfPages
+import dev.sargunv.handheld.ui.library.ShelfTabs
 import dev.sargunv.handheld.ui.library.progress
+import dev.sargunv.handheld.ui.library.rememberOpenShelves
 import dev.sargunv.handheld.ui.manual.ManualModel
 import dev.sargunv.handheld.ui.manual.ManualScreen
 import dev.sargunv.handheld.ui.manual.ManualSecondary
@@ -75,13 +81,25 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 
-/** The top-level pages, which the tabs along the top switch, and L2 and R2. */
-enum class Place(val title: String) {
+/**
+ * The tabs along the top, in the order L and R switch them: Home, the Library's views of the
+ * library, which [libraryTab] names, then Downloads and Settings.
+ */
+enum class Place(val title: String, val libraryTab: LibraryTab? = null) {
   Home("Home"),
-  Library("Library"),
+  OnDevice(LibraryTab.OnDevice),
+  Platforms(LibraryTab.Platforms),
+  Collections(LibraryTab.Collections),
+  AllGames(LibraryTab.AllGames),
   Downloads("Downloads"),
-  Settings("Settings"),
+  Settings("Settings");
+
+  constructor(tab: LibraryTab) : this(tab.title, tab)
 }
+
+/** The tab that shows the Library's [this]. */
+val LibraryTab.place: Place
+  get() = Place.entries.first { it.libraryTab == this }
 
 /** The signed-in app's top screen. */
 @Composable
@@ -207,10 +225,13 @@ private fun LowerScreen(state: AppState, screen: Screen) {
       Screen.Search -> SearchSecondary(state)
       Screen.Places ->
         when (state.place) {
-          Place.Downloads -> DownloadsSecondary(state)
-          Place.Library -> LibrarySecondary(state)
-          Place.Settings -> LowerPage {}
           Place.Home -> HomeSecondary(state)
+          Place.OnDevice,
+          Place.Platforms,
+          Place.Collections,
+          Place.AllGames -> LibrarySecondary(state)
+          Place.Downloads -> DownloadsSecondary(state)
+          Place.Settings -> LowerPage {}
         }
     }
   }
@@ -294,22 +315,29 @@ internal fun coverDescription(game: LibraryGame, status: RomStatus): String {
 }
 
 /**
- * The top-level places, one at a time under the tabs that switch them, with L2 and R2. The
- * Library's own tabs show under the places, on the same plate. Back on any place but Home goes to
- * Home; on Home it does nothing.
+ * The tabs along the top and their pages, which L and R, a tap on a tab, a drag of the tabs or a
+ * swipe across the page switch, stopping at the ends. Inside a platform or a collection, its
+ * neighbors take the tabs' place. Back on any tab but Home goes to Home; on Home it does nothing.
  */
 @Composable
 private fun PlacesScreen(state: AppState, places: SaveableStateHolder, homeKey: String) {
   // Made with the places, so Downloads has its queue's games the first time it shows.
   downloadsModel(state)
+  // Each grid of games, sort and filter keeps its own focus and scroll position.
+  val gridStates = rememberSaveableStateHolder()
+  val tabs =
+    rememberTabsState(state.place.ordinal, Place.entries.size) {
+      state.showPlace(Place.entries[it])
+    }
+  val shelves = rememberOpenShelves(state)
   BackHandler(
     onBack = { state.showPlace(Place.Home) },
     Modifier.fillMaxSize().onAction { action ->
-      // At either end, L2 and R2 stay where they are.
+      // At either end, L and R stay where they are.
       val step =
         when (action) {
-          Action.PreviousPlace -> -1
-          Action.NextPlace -> 1
+          Action.PreviousShelf -> -1
+          Action.NextShelf -> 1
           else -> return@onAction false
         }
       Place.entries.getOrNull(state.place.ordinal + step)?.let(state::showPlace)
@@ -318,20 +346,24 @@ private fun PlacesScreen(state: AppState, places: SaveableStateHolder, homeKey: 
     enabled = state.place != Place.Home,
   ) {
     Column(Modifier.fillMaxSize()) {
-      TabPlate {
-        PlaceTabs(state)
-        if (state.place == Place.Library) LibraryHeader(state)
-      }
+      TabPlate { if (shelves != null) ShelfTabs(shelves) else PlaceTabs(state, tabs) }
       // The tab names the place; this says it as the page's heading.
       PageName(state.place.title, Modifier.testTag("place:${state.place.name}"))
-      Box(Modifier.fillMaxWidth().weight(1f)) {
-        places.SaveableStateProvider(if (state.place == Place.Home) homeKey else state.place.name) {
-          when (state.place) {
-            Place.Home -> HomePlace(state)
-            Place.Library -> LibraryPlace(state)
-            Place.Downloads ->
-              DownloadsPlace(state) { state.navigator.push(Screen.Game(it.romId, it.title)) }
-            Place.Settings -> SettingsPage(state) { state.navigator.push(Screen.About) }
+      // A shelf's games open from its tile, and Back returns to it.
+      Turning(
+        shelves != null,
+        order = { if (it) 1 else 0 },
+        Modifier.fillMaxWidth().weight(1f),
+        into = true,
+      ) { open ->
+        if (open && shelves != null) {
+          ShelfPages(state, shelves, gridStates)
+        } else {
+          TabPages(tabs, Modifier.fillMaxSize(), key = { Place.entries[it] }) { index ->
+            val place = Place.entries[index]
+            places.SaveableStateProvider(if (place == Place.Home) homeKey else place.name) {
+              PlacePage(state, place, gridStates)
+            }
           }
         }
       }
@@ -339,18 +371,29 @@ private fun PlacesScreen(state: AppState, places: SaveableStateHolder, homeKey: 
   }
 }
 
+/** The page of [place]. */
+@Composable
+private fun PlacePage(state: AppState, place: Place, gridStates: SaveableStateHolder) {
+  when (place) {
+    Place.Home -> HomePlace(state)
+    Place.OnDevice,
+    Place.Platforms,
+    Place.Collections,
+    Place.AllGames -> LibraryPage(state, checkNotNull(place.libraryTab), gridStates)
+    Place.Downloads ->
+      DownloadsPlace(state) { state.navigator.push(Screen.Game(it.romId, it.title)) }
+    Place.Settings -> SettingsPage(state) { state.navigator.push(Screen.About) }
+  }
+}
+
 /** The places' tabs, which count the download queue on Downloads'. */
 @Composable
-private fun PlaceTabs(state: AppState) {
+private fun PlaceTabs(state: AppState, tabs: TabsState) {
   val queued = state.data.downloads.queue.collectAsState().value.size
   val places = Place.entries
   Tabs(
     places.map { it.title },
-    selected = state.place.ordinal,
-    onSelect = { state.showPlace(places[it]) },
-    tier = TabTier.Places,
-    previous = Action.PreviousPlace,
-    next = Action.NextPlace,
+    tabs,
     badge = { if (places[it] == Place.Downloads && queued > 0) "$queued" else null },
     description = {
       if (places[it] == Place.Downloads && queued > 0) "${places[it].title}, $queued in the queue"

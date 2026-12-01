@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -33,7 +35,7 @@ import dev.sargunv.handheld.ui.design.Design
 import dev.sargunv.handheld.ui.design.EmptyState
 import dev.sargunv.handheld.ui.design.PlaceholderCover
 import dev.sargunv.handheld.ui.design.PlatformTone
-import dev.sargunv.handheld.ui.design.Turning
+import dev.sargunv.handheld.ui.design.TabPages
 import dev.sargunv.handheld.ui.design.rememberShelfGridState
 import dev.sargunv.handheld.ui.focus.FocusScope
 import dev.sargunv.handheld.ui.focus.LocalFocusScope
@@ -54,33 +56,24 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
- * The games of [source]'s shelf, open from its tab, under the strip of the tab's shelves that
- * [LibraryHeader] shows. L and R step between shelves, stopping at the ends, and Back returns to
+ * The games of the [open] shelf, opened from its tab or Home, under the strip of its tab's shelves
+ * that [ShelfTabs] shows, with each shelf's games on a page of its own. L and R step between
+ * shelves, stopping at the ends, as do a swipe across and a drag of the strip, and Back returns to
  * the tab, or Home when Home opened it. A platform's games take its tone.
  */
 @Composable
-internal fun ShelfGames(
-  state: AppState,
-  source: GridSource.OfShelf,
-  gridStates: SaveableStateHolder,
-) {
+internal fun ShelfPages(state: AppState, open: OpenShelves, gridStates: SaveableStateHolder) {
   val view = state.libraryView
-  val tab = view.tab
-  val shelves = view.shelves(tab).orEmpty()
-  val shelf = source.shelf
-  val at = shelves.indexOf(shelf)
+  val tab = open.tab
+  val shelves = open.shelves
+  val shelf = shelves[open.at]
 
   fun moveTo(next: LibraryShelf?) {
     if (next != null) view.focusShelf(tab, next.key)
   }
 
   fun close() {
-    if (view.openedFrom == OpenedFrom.Home) {
-      // Leaving the Library closes the shelf too.
-      state.showPlace(Place.Home)
-    } else {
-      view.close()
-    }
+    if (view.openedFrom == OpenedFrom.Home) state.showPlace(Place.Home) else view.close()
   }
 
   PlatformTone((shelf as? LibraryShelf.OfPlatform)?.platform?.slug)
@@ -96,15 +89,17 @@ internal fun ShelfGames(
       true
     },
   ) {
-    GameGridPane(
-      state = state,
-      gridStates = gridStates,
-      source = source,
-      title = shelf.title,
-      backHint = if (view.openedFrom == OpenedFrom.Home) "Home" else "Back",
-      facts = view.shelfSummary?.facts,
-      turn = at,
-    )
+    TabPages(open.tabs, Modifier.fillMaxSize(), key = { shelves[it].key }) { index ->
+      val page = shelves[index]
+      GameGridPane(
+        state = state,
+        gridStates = gridStates,
+        source = GridSource.OfShelf(page),
+        title = page.title,
+        backHint = if (view.openedFrom == OpenedFrom.Home) "Home" else "Back",
+        facts = view.summaries(tab)?.find { it.shelf == page }?.facts,
+      )
+    }
   }
 }
 
@@ -122,10 +117,10 @@ internal fun GameGridPane(
   title: String,
   backHint: String,
   facts: String?,
-  turn: Int = 0,
 ) {
   val view = state.libraryView
-  val grid = view.grid
+  DisposableEffect(view, source) { onDispose(view.want(source)) }
+  val grid = view.gridOf(source)
   val sync by state.data.romm.sync.collectAsState()
   var optionsOpen by remember { mutableStateOf(false) }
   var menuFor by remember { mutableStateOf<LibraryGame?>(null) }
@@ -144,10 +139,10 @@ internal fun GameGridPane(
       val shownView = view.viewOf(source)
       val filter = if (source.filters) shownView.filter else LibraryFilter.All
       val stateKey = "${source.key}/${shownView.sort}/$filter"
-      // L and R turn to the neighboring shelf's games; a new sort or filter shows at once.
-      Turning(stateKey, order = { turn }, Modifier.fillMaxWidth().weight(1f)) {
+      // A new sort or filter shows at once.
+      key(stateKey) {
         gridStates.SaveableStateProvider(stateKey) {
-          FocusScope(Modifier.fillMaxSize()) {
+          FocusScope(Modifier.fillMaxWidth().weight(1f)) {
             when {
               grid == null -> Unit
               grid.games.isEmpty() && sync.beforeFirstSync && source.fromServer -> PlaceholderGrid()
@@ -244,7 +239,9 @@ private fun GameGrid(
   var acted by rememberSaveable { mutableStateOf(false) }
   // The game the grid itself last put focus on. Focus moving to another is the player's.
   var placed by remember { mutableStateOf<String?>(null) }
-  LaunchedEffect(view, scope) {
+  // Only the grid that shows takes the jumps, not one sliding past.
+  LaunchedEffect(view, scope, scope?.isActive) {
+    if (scope?.isActive == false) return@LaunchedEffect
     view.jumps.receiveAsFlow().collectLatest { letter ->
       val current = currentGames
       val target = current.index[letter] ?: return@collectLatest

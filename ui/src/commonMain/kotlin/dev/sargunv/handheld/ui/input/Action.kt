@@ -16,23 +16,24 @@ enum class Action {
   Search,
   /** Opens the current page's options (the Select button), such as a grid's sort and filter. */
   Options,
-  /** Switches to the page's previous tab, or steps to the previous platform or collection. */
+  /**
+   * Switches to the previous tab along the top, or steps to the previous platform or collection.
+   */
   PreviousShelf,
-  /** Switches to the page's next tab, or steps to the next platform or collection. */
+  /** Switches to the next tab along the top, or steps to the next platform or collection. */
   NextShelf,
-  /** Switches to the previous top-level place, such as Library to Home. */
-  PreviousPlace,
-  /** Switches to the next top-level place, such as Home to Library. */
-  NextPlace,
   /**
    * Starts over on Home (the Start button), as the system's HOME does. Before sign-in, it shows
    * Settings over the sign-in, and closes it again.
    */
   Home;
 
-  /** Whether holding the input repeats this action. Only movement repeats. */
+  /**
+   * Whether holding the input repeats this action: movement does, and so does stepping with L and
+   * R, along tabs or pages. The rest act once per press.
+   */
   val repeats: Boolean
-    get() = direction != null
+    get() = direction != null || this == PreviousShelf || this == NextShelf
 
   /** The direction this action moves focus in, or null if it doesn't move focus. */
   val direction: Direction?
@@ -64,8 +65,6 @@ enum class PadButton {
   Y,
   L1,
   R1,
-  L2,
-  R2,
   Select,
   Start,
   DpadUp,
@@ -84,8 +83,6 @@ fun actionFor(button: PadButton): Action? =
     PadButton.Select -> Action.Options
     PadButton.L1 -> Action.PreviousShelf
     PadButton.R1 -> Action.NextShelf
-    PadButton.L2 -> Action.PreviousPlace
-    PadButton.R2 -> Action.NextPlace
     PadButton.Start -> Action.Home
     PadButton.DpadUp -> Action.Up
     PadButton.DpadDown -> Action.Down

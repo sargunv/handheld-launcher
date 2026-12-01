@@ -170,7 +170,7 @@ private val Reels =
       "tab",
       setUp = {
         app(OpenTarget.Library(LibraryTab.Collections))
-        awaitTag("library:tab:Collections")
+        awaitTag("places:tab:Collections")
         awaitFocusedPrefix("library:")
       },
     ) {
@@ -193,9 +193,9 @@ private val Reels =
       press(Key.ButtonB, 400)
     },
     Reel("place", setUp = { home() }) {
-      press(Key.ButtonR2, 500)
-      press(Key.ButtonR2, 500)
-      press(Key.ButtonL2, 500)
+      press(Key.ButtonR1, 500)
+      press(Key.ButtonR1, 500)
+      press(Key.ButtonL1, 500)
     },
     Reel("quick", setUp = { quickMenuReel() }) {
       quickMenuOpen.value = true

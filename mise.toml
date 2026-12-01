@@ -150,7 +150,7 @@ run = 'f="$(mktemp -d)/screen.png" && adb exec-out screencap -p > "$f" && echo "
 
 [tasks."android:action"]
 description = "Send a semantic action to the app on the connected device"
-usage = 'arg "<action>" help="up, down, left, right, confirm, back, menu, search, options, previous-shelf, next-shelf, previous-place, next-place or home"'
+usage = 'arg "<action>" help="up, down, left, right, confirm, back, menu, search, options, previous-shelf, next-shelf or home"'
 # Keyboard keys mean the same action whichever button confirms.
 run = """
 case "$usage_action" in
@@ -165,8 +165,6 @@ case "$usage_action" in
   options) key=F2 ;;
   previous-shelf) key=PAGE_UP ;;
   next-shelf) key=PAGE_DOWN ;;
-  previous-place) key=LEFT_BRACKET ;;
-  next-place) key=RIGHT_BRACKET ;;
   home) key=F1 ;;
   *) echo "unknown action: $usage_action" >&2; exit 2 ;;
 esac
@@ -175,7 +173,7 @@ adb shell input -d 0 keyevent "KEYCODE_$key"
 
 [tasks."android:open"]
 description = "Show a screen of the app on the connected device straight away"
-usage = 'arg "<target>" help="place:home, place:library, place:downloads, place:settings, game:<romId>, local:<path>, library, library:tab:<tab> (on-device, platforms, collections, all-games), library:<platform-slug>, library:collection:<id>, library:collection:smart:<id>, settings or settings:<section> (romm, open-with, built-in-player, storage, about)"'
+usage = 'arg "<target>" help="place:<tab> (home, on-device, platforms, collections, all-games, downloads, settings), game:<romId>, local:<path>, library (its tab last shown), library:tab:<tab> (on-device, platforms, collections, all-games), library:<platform-slug>, library:collection:<id>, library:collection:smart:<id>, settings or settings:<section> (romm, open-with, built-in-player, storage, about)"'
 # The device's shell reads the command again, so a path with spaces is quoted for it, with bash's
 # printf.
 shell = "bash -c"

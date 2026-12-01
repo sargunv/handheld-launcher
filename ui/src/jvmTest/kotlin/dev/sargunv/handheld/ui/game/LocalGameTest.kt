@@ -20,8 +20,6 @@ import dev.sargunv.handheld.data.Vault
 import dev.sargunv.handheld.data.auth.RommCredentials
 import dev.sargunv.handheld.data.cache.LibraryCache
 import dev.sargunv.handheld.data.downloads.StorageTarget
-import dev.sargunv.handheld.data.settings.LibrarySettings
-import dev.sargunv.handheld.data.settings.LibraryTab
 import dev.sargunv.handheld.data.settings.Settings
 import dev.sargunv.handheld.domain.GameKey
 import dev.sargunv.handheld.domain.LocalGame
@@ -35,6 +33,7 @@ import dev.sargunv.handheld.ui.lastPlayed
 import dev.sargunv.handheld.ui.launchApp
 import dev.sargunv.handheld.ui.page
 import dev.sargunv.handheld.ui.places.OpenTarget
+import dev.sargunv.handheld.ui.places.Place
 import dev.sargunv.handheld.ui.platform
 import dev.sargunv.handheld.ui.press
 import dev.sargunv.handheld.ui.rom
@@ -153,12 +152,12 @@ class LocalGameTest {
       open = open,
     )
 
-  /** Launches, and goes to the Library once the sync has filled it. */
-  private fun ComposeUiTest.openLibrary(tab: LibraryTab = LibraryTab.Platforms) {
-    launch(settings = Settings(library = LibrarySettings(tab = tab)))
+  /** Launches, and goes to the Library's [place] with R once the sync has filled it. */
+  private fun ComposeUiTest.openLibrary(place: Place = Place.Platforms) {
+    launch()
     awaitTag("shelf:RecentlyAdded")
-    press(Key.ButtonR2)
-    awaitTag("place:Library")
+    press(List(place.ordinal) { Key.ButtonR1 })
+    awaitTag("place:${place.name}")
   }
 
   /** Launches, and opens Homebrew's page from the Game Boy's games. */
@@ -200,7 +199,7 @@ class LocalGameTest {
 
   @Test
   fun localGamesAreOnTheDeviceAndInAllGames() = runComposeUiTest {
-    openLibrary(LibraryTab.OnDevice)
+    openLibrary(Place.OnDevice)
     assertFocused(demoTag)
     onNodeWithTag(homebrewTag).assertExists()
     // Game 1 isn't on the device.

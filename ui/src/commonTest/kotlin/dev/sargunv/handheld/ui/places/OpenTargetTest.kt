@@ -14,6 +14,7 @@ class OpenTargetTest {
     assertEquals(OpenTarget.AtPlace(Place.Downloads), OpenTarget.parse("place:downloads"))
     assertEquals(OpenTarget.AtPlace(Place.Home), OpenTarget.parse("place:Home"))
     assertEquals(OpenTarget.AtPlace(Place.Settings), OpenTarget.parse("place:settings"))
+    assertEquals(OpenTarget.AtPlace(Place.AllGames), OpenTarget.parse("place:all-games"))
     assertEquals(OpenTarget.Game(42), OpenTarget.parse("game:42"))
     assertEquals(
       OpenTarget.Local("/storage/emulated/0/ROMs/gb/My: Game.gb"),
@@ -42,6 +43,7 @@ class OpenTargetTest {
   @Test
   fun rejectsWhatNamesNoTarget() {
     assertNull(OpenTarget.parse("place:search"))
+    assertNull(OpenTarget.parse("place:library"))
     assertNull(OpenTarget.parse("place"))
     assertNull(OpenTarget.parse("game:mario"))
     assertNull(OpenTarget.parse("game"))
