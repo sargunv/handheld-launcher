@@ -18,6 +18,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.KeyInputModifierNode
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
@@ -75,6 +76,13 @@ internal val LocalActionDecoder = staticCompositionLocalOf<ActionDecoder?> { nul
  */
 @Stable
 class ActionSender internal constructor(private val focusManager: FocusManager) {
+  /**
+   * Whether focus last moved at a touch, such as a tap on an item, rather than at a button. A list
+   * scrolls an item a tap focused only as far as it shows whole, so it doesn't slide under the
+   * finger, and keeps its room ahead of focus for the controller.
+   */
+  internal var touched = false
+
   /** The [onAction]s that focus is in: the focused element's, and those around it. */
   private val focusedHandlers = mutableSetOf<OnActionNode>()
 
@@ -93,6 +101,7 @@ class ActionSender internal constructor(private val focusManager: FocusManager) 
    * nothing has focus, it does nothing.
    */
   fun send(action: Action) {
+    if (action.direction != null) touched = false
     val innermost = focusedHandlers.maxByOrNull { it.depth() }
     val consumed = innermost != null && (innermost.onAction(action) || innermost.sendAbove(action))
     if (!consumed) action.direction?.let { focusManager.moveFocus(it.focusDirection) }
@@ -123,16 +132,22 @@ fun ActionInputRoot(
 
   CompositionLocalProvider(LocalActionDecoder provides decoder, LocalActionSender provides sender) {
     Box(
-      modifier.onKeyEvent { event ->
-        // A mapped key means its action and nothing else, even on its key up or a repeat, and even
-        // when nothing handled the action. Left unconsumed, the platform would act on it too: Tab
-        // traverses focus, and Android turns unhandled gamepad buttons into fallback keys such as
-        // Back.
-        val action = decoder.decode(event) ?: return@onKeyEvent actionFor(event.key) != null
-        // At an edge this does nothing, and focus stays where it was.
-        action.direction?.let { focusManager.moveFocus(it.focusDirection) }
-        true
-      },
+      modifier
+        // Any key, before anything handles it, is a button rather than a touch.
+        .onPreviewKeyEvent {
+          sender.touched = false
+          false
+        }
+        .onKeyEvent { event ->
+          // A mapped key means its action and nothing else, even on its key up or a repeat, and
+          // even when nothing handled the action. Left unconsumed, the platform would act on it
+          // too: Tab traverses focus, and Android turns unhandled gamepad buttons into fallback
+          // keys such as Back.
+          val action = decoder.decode(event) ?: return@onKeyEvent actionFor(event.key) != null
+          // At an edge this does nothing, and focus stays where it was.
+          action.direction?.let { focusManager.moveFocus(it.focusDirection) }
+          true
+        },
     ) {
       content()
     }

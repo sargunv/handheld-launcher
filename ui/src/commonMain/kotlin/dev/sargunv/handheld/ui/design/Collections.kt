@@ -161,7 +161,7 @@ enum class ShelfFill {
  * label when there are [labels]. A row is a shelf of mixed shapes, with a gap between items and a
  * ragged end, unless it [fill]s the width. Left and Right don't leave a row. When items join or
  * leave before the focused one, as a sync brings games, its row stays where it was on the screen,
- * so focus stays on it.
+ * so focus stays on it. A grid longer than the screen has a scrollbar in the page's margin.
  */
 @Composable
 fun <T> ShelfGrid(
@@ -207,35 +207,39 @@ fun <T> ShelfGrid(
       if (row > 0) state.list.requestScrollToItem(row)
     }
     CompositionLocalProvider(LocalShelfLedge provides ledge) {
-      FocusLazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        state = state.list,
-        contentPadding = PaddingValues(top = metrics.liftRoom + Space.s, bottom = Space.xl),
-        walls = SideWalls,
-      ) {
-        items(rows.size, key = { key(items[rows[it].items.first]) }) { index ->
-          val row = rows[index]
-          Row(
-            Modifier.fillMaxWidth()
-              .height(standing + ledge.front + ledge.room)
-              .shelfFront(standing, ledge.front)
-              .focusProperties {
-                onExit = { if (requestedFocusDirection in SideWalls) cancelFocusChange() }
-              }
-              .focusGroup()
-              .padding(horizontal = metrics.pageMargin),
-            horizontalArrangement = Arrangement.spacedBy(row.gap),
-          ) {
-            for (i in row.items) {
-              // Each item keeps its own state and focus as others join or leave its row.
-              val itemKey = key(items[i])
-              identity(itemKey) {
-                Box(
-                  Modifier.width(widths[i] + row.grows).onFocusChanged {
-                    if (it.hasFocus) state.focusedKey = itemKey
-                  },
-                ) {
-                  item(items[i])
+      // A long grid's scrollbar runs where a pane's does, near the screen's side.
+      ScrollbarBox(state.list, Modifier.fillMaxSize(), line = metrics.listMargin / 2) { drags ->
+        FocusLazyColumn(
+          modifier = Modifier.fillMaxSize(),
+          state = state.list,
+          contentPadding = PaddingValues(top = metrics.liftRoom + Space.s, bottom = Space.xl),
+          walls = SideWalls,
+          scrollbarDrags = drags,
+        ) {
+          items(rows.size, key = { key(items[rows[it].items.first]) }) { index ->
+            val row = rows[index]
+            Row(
+              Modifier.fillMaxWidth()
+                .height(standing + ledge.front + ledge.room)
+                .shelfFront(standing, ledge.front)
+                .focusProperties {
+                  onExit = { if (requestedFocusDirection in SideWalls) cancelFocusChange() }
+                }
+                .focusGroup()
+                .padding(horizontal = metrics.pageMargin),
+              horizontalArrangement = Arrangement.spacedBy(row.gap),
+            ) {
+              for (i in row.items) {
+                // Each item keeps its own state and focus as others join or leave its row.
+                val itemKey = key(items[i])
+                identity(itemKey) {
+                  Box(
+                    Modifier.width(widths[i] + row.grows).onFocusChanged {
+                      if (it.hasFocus) state.focusedKey = itemKey
+                    },
+                  ) {
+                    item(items[i])
+                  }
                 }
               }
             }

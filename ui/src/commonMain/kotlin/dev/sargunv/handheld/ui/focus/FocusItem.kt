@@ -17,6 +17,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -76,6 +77,7 @@ fun Modifier.focusItem(
   val list = LocalFocusMemory.current
   val sender = LocalActionSender.current
   val requester = remember { FocusRequester() }
+  val spot = remember(requester) { FocusSpot(requester) }
   val interactions = interactionSource ?: remember { MutableInteractionSource() }
   val focused by interactions.collectIsFocusedAsState()
   val pressed by interactions.collectIsPressedAsState()
@@ -87,19 +89,29 @@ fun Modifier.focusItem(
   DisposableEffect(scope, list, key, requester) {
     scope?.register(key, requester)
     list?.register(key, requester)
+    list?.place(spot)
     onDispose {
       scope?.unregister(key, requester)
       list?.unregister(key, requester)
+      list?.unplace(spot)
     }
+  }
+  // A tap focuses the item where it is: its list scrolls it only as far as it shows whole.
+  val focusAtTouch = {
+    sender?.touched = true
+    requester.requestFocus()
   }
 
   return this.testTag(key)
+    // Where it is, unlifted, so its list can find it on screen after a swipe.
+    .onPlaced { spot.coordinates = it }
     .semantics(mergeDescendants = true) { stateDescription?.let { this.stateDescription = it } }
     .focusRequester(requester)
     .onFocusChanged {
       if (it.isFocused) {
         scope?.onItemFocused(key, list)
         list?.onItemFocused(key)
+        list?.focusedSpot = spot
       }
     }
     .onAction { action ->
@@ -120,12 +132,12 @@ fun Modifier.focusItem(
       enabled = active,
       role = role,
       onLongClick = {
-        requester.requestFocus()
+        focusAtTouch()
         // Through the sender, since the menu is often an ancestor's, such as a shelf's.
         sender?.send(Action.Menu)
       },
       onClick = {
-        requester.requestFocus()
+        focusAtTouch()
         currentOnConfirm?.invoke()
       },
     )

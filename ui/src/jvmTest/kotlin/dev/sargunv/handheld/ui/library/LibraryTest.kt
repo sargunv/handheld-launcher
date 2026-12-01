@@ -10,8 +10,10 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -192,17 +194,22 @@ class LibraryTest {
   fun theOptionsSortAndJumpToALetter() = runComposeUiTest {
     openGameBoy()
     assertFocused("game:1")
-    // Sorting by recently added starts again at the newest game.
+    // Each sort is a row; tapping recently added chooses it, and it starts again at the newest
+    // game.
     press(Key.ButtonSelect)
-    assertFocused("options:sort")
-    press(listOf(Key.ButtonA, Key.ButtonB))
+    assertFocused("options:sort:name")
+    onNodeWithTag("options:sort:name").assertIsSelected()
+    onNodeWithTag("options:sort:recently-added").performTouchInput { click() }
+    onNodeWithTag("options:sort:recently-added").assertIsSelected()
+    onNodeWithTag("options:sort:name").assertIsNotSelected()
+    press(Key.ButtonB)
     assertFocused("game:2")
     // Sorting by name again comes back to the game that had focus then.
     press(listOf(Key.ButtonSelect, Key.ButtonA, Key.ButtonB))
     assertFocused("game:1")
-    // Past the sort and the filter come the letters: A, B and Z.
+    // Past the two sorts and the three filters come the letters: A, B and Z.
     press(Key.ButtonSelect)
-    press(listOf(Key.DirectionDown, Key.DirectionDown))
+    press(List(5) { Key.DirectionDown })
     press(listOf(Key.DirectionLeft, Key.DirectionLeft))
     assertFocused("options:jump:A")
     press(listOf(Key.DirectionRight, Key.DirectionRight, Key.ButtonA))
@@ -224,7 +231,8 @@ class LibraryTest {
     awaitTag("shelf:platform:2")
     assertFocused("game:4")
     // Filtering the NES leaves the Game Boy's sort and filter alone.
-    press(listOf(Key.ButtonSelect, Key.DirectionDown, Key.ButtonA, Key.ButtonB))
+    press(Key.ButtonSelect)
+    press(List(3) { Key.DirectionDown } + listOf(Key.ButtonA, Key.ButtonB))
     awaitText("None on this device")
     val views = data.settings.settings.value.library.views
     assertEquals(GridView(filter = LibraryFilter.OnDevice), views[LibraryGrid.OfPlatform(2)])
@@ -313,8 +321,8 @@ class LibraryTest {
     onNodeWithTag("game:1").assertDoesNotExist()
     // Every game here is on the device, so nothing filters them.
     press(Key.ButtonSelect)
-    assertFocused("options:sort")
-    onNodeWithTag("options:filter").assertDoesNotExist()
+    assertFocused("options:sort:name")
+    onNodeWithTag("options:filter:all").assertDoesNotExist()
   }
 
   @Test
@@ -438,7 +446,7 @@ class LibraryTest {
     onNodeWithTag("hint:Options").assertDoesNotExist()
     onNodeWithTag("hint:Search").assertExists()
     press(Key.ButtonSelect)
-    onNodeWithTag("options:sort").assertDoesNotExist()
+    onNodeWithTag("options:sort:name").assertDoesNotExist()
   }
 
   @Test
@@ -460,14 +468,16 @@ class LibraryTest {
     onNodeWithTag("onDevice:1", useUnmergedTree = true).assertDoesNotExist()
     onNodeWithTag("game:3").assert(onDevice("On this device"))
     onNodeWithTag("game:1").assert(onDevice("Not on this device"))
-    // Showing only the games on the device leaves Zulu.
-    press(listOf(Key.ButtonSelect, Key.DirectionDown, Key.ButtonA, Key.ButtonB))
+    // Showing only the games on the device leaves Zulu. Past the two sorts, it's the second filter.
+    press(Key.ButtonSelect)
+    press(List(3) { Key.DirectionDown } + listOf(Key.ButtonA, Key.ButtonB))
     assertFocused("game:3")
     onNodeWithTag("game:1").assertDoesNotExist()
-    // The filter goes on to those not on the device, then all of them.
-    press(listOf(Key.ButtonSelect, Key.DirectionDown, Key.ButtonA))
+    // Then those not on the device, then all of them.
+    press(Key.ButtonSelect)
+    press(List(4) { Key.DirectionDown } + Key.ButtonA)
     onNodeWithTag("game:3").assertDoesNotExist()
-    press(listOf(Key.ButtonA, Key.ButtonB))
+    press(listOf(Key.DirectionUp, Key.DirectionUp, Key.ButtonA, Key.ButtonB))
     assertFocused("game:1")
   }
 
@@ -476,7 +486,8 @@ class LibraryTest {
     openGameBoy()
     assertFocused("game:1")
     onNodeWithTag("hint:Confirm").assertExists()
-    press(listOf(Key.ButtonSelect, Key.DirectionDown, Key.ButtonA, Key.ButtonB))
+    press(Key.ButtonSelect)
+    press(List(3) { Key.DirectionDown } + listOf(Key.ButtonA, Key.ButtonB))
     awaitText("None on this device")
     onNodeWithTag("hint:Confirm").assertDoesNotExist()
     // The lower screen goes on to the platform once focus has rested.

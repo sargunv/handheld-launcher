@@ -3,6 +3,8 @@ package dev.sargunv.handheld.ui.manual
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +17,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -24,9 +27,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.toSize
 import co.touchlab.kermit.Logger
 import dev.sargunv.handheld.data.HandheldData
 import dev.sargunv.handheld.data.manuals.Manuals
@@ -38,6 +48,7 @@ import dev.sargunv.handheld.ui.design.ManualSheet
 import dev.sargunv.handheld.ui.labelled
 import java.io.File
 import java.io.IOException
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -184,8 +195,8 @@ private data class PageRequest(val page: Int, val zoomed: Boolean, val width: In
  * no margin, or zoomed to the reader's width, where it scrolls. The pages lie side by side, so a
  * swipe turns them, with the page following the finger and the next coming in beside it, and a turn
  * from anywhere else, such as the controller, slides the same way. A tap on the reader's start or
- * end half turns back or on, and a double tap zooms, so it works on a touch-only screen too, such
- * as the lower screen during play.
+ * end half turns back or on, a double tap zooms, and a pinch zooms in further, so it works on a
+ * touch-only screen too, such as the lower screen during play.
  *
  * It downloads the manual through the signed-in client the first time, and keeps it, so it opens
  * offline after. Nothing in it takes focus: a screen turns its pages with the manual's
@@ -280,10 +291,32 @@ private fun Pages(reader: ManualReaderState, view: ManualView.Open, scroll: Manu
   }
 }
 
-/** Page [index] of [count], fitted whole or [zoomed] to the width, where it scrolls. */
+/**
+ * Page [index] of [count], fitted whole or [zoomed] to the width, where it scrolls. Either way, a
+ * pinch zooms in further, about the fingers, and a finger then pans the page. Panned to its side, a
+ * swipe on toward it turns the page, as it does unzoomed. A tap still turns the page, and a double
+ * tap toggles the zoom to the width, each of which leaves the pinch.
+ */
 @Composable
 private fun PageAt(index: Int, count: Int, page: DrawnPage, zoomed: Boolean, scroll: ManualScroll) {
   val description = "Page ${index + 1} of $count"
+  val pinch = remember(zoomed) { Pinch() }
+  val transform = rememberTransformableState { centroid, zoom, pan, _ ->
+    pinch.transform(centroid, zoom, pan)
+  }
+  val pinchable =
+    Modifier.fillMaxSize()
+      .onSizeChanged { pinch.size = it.toSize() }
+      .transformable(transform, canPan = pinch::canPan)
+      // Zoomed in, the page stays within its own place as it slides past its neighbors.
+      .clipToBounds()
+      .graphicsLayer {
+        transformOrigin = TransformOrigin(0f, 0f)
+        scaleX = pinch.scale
+        scaleY = pinch.scale
+        translationX = pinch.offset.x
+        translationY = pinch.offset.y
+      }
   if (zoomed) {
     // Not saved with the page, so a page turned back to starts at its top again.
     val pageScroll = remember { ScrollState(0) }
@@ -291,15 +324,57 @@ private fun PageAt(index: Int, count: Int, page: DrawnPage, zoomed: Boolean, scr
       scroll.show(index, pageScroll)
       onDispose { scroll.hide(index, pageScroll) }
     }
-    Box(Modifier.fillMaxSize().verticalScroll(pageScroll)) {
+    Box(pinchable.verticalScroll(pageScroll)) {
       ManualSheet(page.bitmap, page.aspect, Modifier.fillMaxWidth(), description)
     }
   } else {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(pinchable, contentAlignment = Alignment.Center) {
       ManualSheet(page.bitmap, page.aspect, description = description)
     }
   }
 }
+
+/**
+ * How far a pinch has zoomed a page of [size] past where it rests, from 1 to [MaxPinch], and how
+ * far its top left [offset] has panned, so the page always covers its place.
+ */
+@Stable
+private class Pinch {
+  var scale by mutableFloatStateOf(1f)
+    private set
+
+  var offset by mutableStateOf(Offset.Zero)
+    private set
+
+  var size = Size.Zero
+
+  /** Zooms by [zoom] about [centroid], where the fingers are, and pans by [pan]. */
+  fun transform(centroid: Offset, zoom: Float, pan: Offset) {
+    val next = (scale * zoom).coerceIn(1f, MaxPinch)
+    val moved = centroid - (centroid - offset) * (next / scale) + pan
+    scale = next
+    offset =
+      Offset(
+        moved.x.coerceIn(size.width * (1 - next), 0f),
+        moved.y.coerceIn(size.height * (1 - next), 0f),
+      )
+  }
+
+  /**
+   * Whether a drag of [pan] pans the page rather than turning it: zoomed in, along the page, or
+   * across it toward a side that isn't showing yet.
+   */
+  fun canPan(pan: Offset): Boolean =
+    when {
+      scale <= 1f -> false
+      abs(pan.y) > abs(pan.x) -> true
+      pan.x > 0 -> offset.x < 0f
+      else -> offset.x > size.width * (1 - scale)
+    }
+}
+
+/** The furthest a pinch zooms in, past where the page rests. */
+private const val MaxPinch = 4f
 
 /**
  * Opens the PDF [file] and draws the page [reader] is at and the pages either side of it, at the
