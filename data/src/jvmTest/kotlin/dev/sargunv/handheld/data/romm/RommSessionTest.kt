@@ -44,6 +44,9 @@ class RommSessionTest {
 
   @Volatile private var refuses = false
 
+  /** How many more times the library's sync fails, as with the server out of reach. */
+  @Volatile private var failures = 0
+
   /** The scopes the account's role grants. */
   @Volatile private var accountScopes = """["me.read", "roms.read"]"""
 
@@ -63,6 +66,10 @@ class RommSessionTest {
         requests += request
         if (refuses) return@MockEngine respondError(HttpStatusCode.Unauthorized)
         when (request.apiPath) {
+          "platforms" if failures > 0 -> {
+            failures--
+            respondError(HttpStatusCode.ServiceUnavailable)
+          }
           "platforms" -> {
             held?.let {
               held = null
@@ -185,6 +192,28 @@ class RommSessionTest {
     val next = session(backgroundScope)
     firstAsked.await()
     assertEquals(syncedAt, next.lastSynced.value)
+  }
+
+  @Test
+  fun aFailedSyncTriesAgainUntilItSyncs() = runTest {
+    failures = 2
+    val session = session(backgroundScope)
+    val seen = statuses(session)
+    session.awaitSync(SyncStatus.Synced)
+
+    assertEquals(3, requests.count { it.apiPath == "platforms" })
+    assertEquals(
+      listOf(
+        SyncStatus.NotStarted,
+        SyncStatus.FirstSync,
+        SyncStatus.Failed,
+        SyncStatus.FirstSync,
+        SyncStatus.Failed,
+        SyncStatus.FirstSync,
+        SyncStatus.Synced,
+      ),
+      seen.value,
+    )
   }
 
   @Test
