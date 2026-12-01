@@ -11,10 +11,13 @@ import io.ktor.client.HttpClient
 import io.ktor.http.encodeURLParameter
 import java.io.File
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -153,18 +156,26 @@ class RommSession(
       .collectLatest {
         coroutineScope {
           launch { uploads.value = uploadAccess(account) }
-          syncStatus.value = if (librarySync.isFirst()) SyncStatus.FirstSync else SyncStatus.Syncing
-          syncStatus.value =
-            try {
-              librarySync.sync()
-              syncedAt.value = librarySync.syncedAt()
-              SyncStatus.Synced
-            } catch (_: RommException.Unauthorized) {
-              SyncStatus.Unauthorized
-            } catch (e: RommException) {
-              log.w(e) { "Library sync failed" }
-              SyncStatus.Failed
-            }
+          // A sync that fails tries again, sooner at first, as after the network drops for a
+          // moment, then now and then, until it syncs, or a new request or sign-in starts over.
+          var retries = 0
+          while (true) {
+            syncStatus.value =
+              if (librarySync.isFirst()) SyncStatus.FirstSync else SyncStatus.Syncing
+            syncStatus.value =
+              try {
+                librarySync.sync()
+                syncedAt.value = librarySync.syncedAt()
+                SyncStatus.Synced
+              } catch (_: RommException.Unauthorized) {
+                SyncStatus.Unauthorized
+              } catch (e: RommException) {
+                log.w(e) { "Library sync failed" }
+                SyncStatus.Failed
+              }
+            if (syncStatus.value != SyncStatus.Failed) break
+            delay(RetryDelays[minOf(retries++, RetryDelays.lastIndex)])
+          }
         }
       }
   }
@@ -191,5 +202,8 @@ private suspend fun uploadAccess(account: RommAccount): UploadAccess {
     else -> UploadAccess.NotGranted
   }
 }
+
+/** How long a failed sync waits before each try again; the last repeats. */
+private val RetryDelays = listOf(5.seconds, 15.seconds, 1.minutes, 5.minutes)
 
 private val log = Logger.withTag("RommSession")

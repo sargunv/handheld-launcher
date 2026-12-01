@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
+import dev.sargunv.handheld.data.romm.SyncStatus
 import dev.sargunv.handheld.ui.App
 import dev.sargunv.handheld.ui.dualscreen.DualScreenLayout
 import dev.sargunv.handheld.ui.input.HeldKeys
@@ -106,6 +107,9 @@ class MainActivity : ComponentActivity() {
     handheldApp.refreshAllFilesAccess()
     // Games may have been copied onto the device, or deleted, while the app was away.
     lifecycleScope.launch { handheldApp.data.games.rescan() }
+    // The network may be back since the last sync failed, so it tries again now, without waiting.
+    val romm = handheldApp.data.romm
+    if (romm.sync.value == SyncStatus.Failed) romm.syncNow()
   }
 
   override fun onPause() {
