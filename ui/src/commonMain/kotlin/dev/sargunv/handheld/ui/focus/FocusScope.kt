@@ -97,6 +97,16 @@ internal class FocusMemory(
   /** The list the remembered item is in, if it's in one. */
   private var savedList: FocusMemory? = null
 
+  /** Where the region's items and the lists inside it are, for a list to find one on screen. */
+  private val spots = mutableSetOf<FocusSpot>()
+
+  /** The items and the lists inside it that are composed now. */
+  val placed: Set<FocusSpot>
+    get() = spots
+
+  /** The item, or the list inside it, that had focus last, whether or not that was remembered. */
+  var focusedSpot: FocusSpot? = null
+
   /** Focuses the region: its first item, or the region itself when it has none. */
   val group = FocusRequester()
 
@@ -115,6 +125,15 @@ internal class FocusMemory(
 
   fun unregister(key: String, requester: FocusRequester) {
     if (items[key] === requester) items.remove(key)
+  }
+
+  fun place(spot: FocusSpot) {
+    spots += spot
+  }
+
+  fun unplace(spot: FocusSpot) {
+    spots -= spot
+    if (focusedSpot === spot) focusedSpot = null
   }
 
   fun onItemFocused(key: String, list: FocusMemory? = null) {
