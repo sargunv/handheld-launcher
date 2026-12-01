@@ -153,7 +153,7 @@ internal val Shots: List<Shot> =
     Shot("library", "options") {
       gameCubeGames()
       press(Key.ButtonSelect)
-      awaitFocused("options:sort")
+      awaitFocused("options:sort:name")
     },
     Shot("library", "platform-menu") {
       libraryTab(LibraryTab.Platforms, "library:platform:")

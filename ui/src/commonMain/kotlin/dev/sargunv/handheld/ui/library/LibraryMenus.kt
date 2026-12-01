@@ -6,10 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import dev.sargunv.handheld.data.settings.LibraryFilter
 import dev.sargunv.handheld.data.settings.LibrarySort
+import dev.sargunv.handheld.ui.design.ChoiceRows
 import dev.sargunv.handheld.ui.design.Dialog
 import dev.sargunv.handheld.ui.design.LetterJump
 import dev.sargunv.handheld.ui.design.ListRow
-import dev.sargunv.handheld.ui.design.SettingRow
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.game.OpenWithScope
 import dev.sargunv.handheld.ui.places.AppState
@@ -73,9 +73,10 @@ internal fun ShelfMenu(state: AppState, shelf: LibraryShelf, onDismissRequest: (
 }
 
 /**
- * A grid's options: its sort, its filter when [source] has one, the A–Z jump while it sorts by
- * name, and inside a platform or collection, its Open with. The sort and the filter change in
- * place, and the grid keeps them; the jump and Open with close the options.
+ * A grid's options: its sorts, its filters when [source] has them, each choice a row of its own,
+ * the A–Z jump while it sorts by name, and inside a platform or collection, its Open with. The sort
+ * and the filter change in place, and the grid keeps them; the jump and Open with close the
+ * options.
  */
 @Composable
 internal fun GridOptions(
@@ -90,18 +91,24 @@ internal fun GridOptions(
   val shelf = (source as? GridSource.OfShelf)?.shelf
   Dialog(onDismissRequest, title = title) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-      SettingRow(
+      ChoiceRows(
         "options:sort",
-        "Sort",
-        current.sort.title,
-        onConfirm = { view.setView(source, current.copy(sort = current.sort.next())) },
+        "Sort by",
+        LibrarySort.entries,
+        current.sort,
+        choiceKey = { it.key },
+        label = { it.title },
+        onChoose = { view.setView(source, current.copy(sort = it)) },
       )
       if (source.filters) {
-        SettingRow(
+        ChoiceRows(
           "options:filter",
           "Show",
-          current.filter.label,
-          onConfirm = { view.setView(source, current.copy(filter = current.filter.next())) },
+          LibraryFilter.entries,
+          current.filter,
+          choiceKey = { it.key },
+          label = { it.label },
+          onChoose = { view.setView(source, current.copy(filter = it)) },
         )
       }
       if (letters.isNotEmpty()) {
@@ -131,6 +138,6 @@ private val LibraryFilter.label: String
       LibraryFilter.NotOnDevice -> "Not on this device"
     }
 
-private fun LibrarySort.next() = LibrarySort.entries[(ordinal + 1) % LibrarySort.entries.size]
-
-private fun LibraryFilter.next() = LibraryFilter.entries[(ordinal + 1) % LibraryFilter.entries.size]
+/** A choice's part of its row's key, such as `recently-added`. */
+private val Enum<*>.key: String
+  get() = name.replace(Regex("(?<=.)([A-Z])"), "-$1").lowercase()

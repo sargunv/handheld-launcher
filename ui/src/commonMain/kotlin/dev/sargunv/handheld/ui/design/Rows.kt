@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -129,6 +131,49 @@ fun SettingRow(
     onConfirm = onConfirm,
     onAction = onAction,
   )
+}
+
+/**
+ * A setting with a few [choices], such as a grid's sort: its [name] as a quiet heading, then each
+ * choice as its own row, the [selected] one marked as current. Confirming a row, or tapping it,
+ * chooses it with [onChoose]. Accessibility services hear a group of radio buttons.
+ *
+ * @param key the rows' focus keys are `$key:<choice key>`.
+ * @param choiceKey a choice's part of its row's key, stable and unique among the choices.
+ * @param label what a choice's row says.
+ */
+@Composable
+fun <T> ChoiceRows(
+  key: String,
+  name: String,
+  choices: List<T>,
+  selected: T,
+  choiceKey: (T) -> String,
+  label: (T) -> String,
+  onChoose: (T) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier.fillMaxWidth().selectableGroup()) {
+    Text(
+      name,
+      Modifier.padding(start = RowTextInset, top = Space.s, bottom = Space.xs).semantics {
+        heading()
+      },
+      role = TextRole.Small,
+      quiet = true,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+      for (choice in choices) {
+        ListRow(
+          "$key:${choiceKey(choice)}",
+          label(choice),
+          selected = choice == selected,
+          role = Role.RadioButton,
+          onConfirm = { onChoose(choice) },
+        )
+      }
+    }
+  }
 }
 
 /**
