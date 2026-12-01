@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.sargunv.handheld.ui.design.ScrollingPane
 import dev.sargunv.handheld.ui.input.TestActionInputRoot
 import dev.sargunv.handheld.ui.press
 import kotlin.test.Test
@@ -127,5 +129,30 @@ class FocusLazyTest {
     // The controller keeps its margin again.
     press(Key.DirectionDown)
     assertTrue(list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0)
+  }
+
+  @Test
+  fun focusFollowsTheScrollbar() = runComposeUiTest {
+    val list = LazyListState()
+    show {
+      ScrollingPane(list, Modifier.height(200.dp).width(200.dp).testTag("pane")) { drags ->
+        FocusLazyColumn(state = list, scrollbarDrags = drags) {
+          items((0..29).map { "i$it" }) { Item(it) }
+        }
+      }
+    }
+    onNodeWithTag("i0").assertIsFocused()
+    onNodeWithTag("scrollbar").performTouchInput {
+      down(Offset(centerX, 24f))
+      moveBy(Offset(0f, 60f))
+      moveBy(Offset(0f, 60f))
+      up()
+    }
+    waitForIdle()
+    // The first item went with the drag; focus is on one that shows whole.
+    assertTrue(list.firstVisibleItemIndex > 0)
+    val bounds = onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+    val shown = onNodeWithTag("pane").fetchSemanticsNode().boundsInRoot
+    assertTrue(bounds.top >= shown.top && bounds.bottom <= shown.bottom)
   }
 }

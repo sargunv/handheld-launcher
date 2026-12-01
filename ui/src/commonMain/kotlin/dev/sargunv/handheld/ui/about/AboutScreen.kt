@@ -35,6 +35,7 @@ import dev.sargunv.handheld.ui.design.HintBar
 import dev.sargunv.handheld.ui.design.ListRow
 import dev.sargunv.handheld.ui.design.PageHeader
 import dev.sargunv.handheld.ui.design.RowTextInset
+import dev.sargunv.handheld.ui.design.ScrollingPane
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.Text
 import dev.sargunv.handheld.ui.design.TextRole
@@ -149,23 +150,29 @@ internal fun AboutScreen(state: AppState, onLicence: (Library) -> Unit) {
                 role = TextRole.Body,
                 quiet = true,
               )
-            else ->
-              FocusLazyColumn(
-                Modifier.weight(1f),
-                contentPadding = PaddingValues(bottom = Space.s),
-                verticalArrangement = Arrangement.spacedBy(Space.xxs),
-              ) {
-                items(libraries, key = { it.uniqueId }) { library ->
-                  ListRow(
-                    "component:${library.uniqueId}",
-                    library.name,
-                    Modifier.onFocusChanged { if (it.isFocused) model.focus(library.uniqueId) },
-                    value = library.version,
-                    detail = library.licenses.joinToString(", ") { it.id }.ifEmpty { null },
-                    onConfirm = { onLicence(library) },
-                  )
+            else -> {
+              val list = rememberLazyListState()
+              ScrollingPane(list, Modifier.weight(1f)) { drags ->
+                FocusLazyColumn(
+                  Modifier.fillMaxSize(),
+                  state = list,
+                  contentPadding = PaddingValues(bottom = Space.s),
+                  verticalArrangement = Arrangement.spacedBy(Space.xxs),
+                  scrollbarDrags = drags,
+                ) {
+                  items(libraries, key = { it.uniqueId }) { library ->
+                    ListRow(
+                      "component:${library.uniqueId}",
+                      library.name,
+                      Modifier.onFocusChanged { if (it.isFocused) model.focus(library.uniqueId) },
+                      value = library.version,
+                      detail = library.licenses.joinToString(", ") { it.id }.ifEmpty { null },
+                      onConfirm = { onLicence(library) },
+                    )
+                  }
                 }
               }
+            }
           }
         }
       },

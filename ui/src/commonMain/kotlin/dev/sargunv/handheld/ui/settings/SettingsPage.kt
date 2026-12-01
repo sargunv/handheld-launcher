@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -26,6 +27,7 @@ import dev.sargunv.handheld.data.downloads.StorageTarget
 import dev.sargunv.handheld.data.romm.RommAccount
 import dev.sargunv.handheld.domain.Platform
 import dev.sargunv.handheld.ui.design.ListRow
+import dev.sargunv.handheld.ui.design.ScrollingPane
 import dev.sargunv.handheld.ui.design.Space
 import dev.sargunv.handheld.ui.design.TwoPanes
 import dev.sargunv.handheld.ui.downloads.rememberStorageSpaces
@@ -170,26 +172,31 @@ internal fun SettingsPage(state: AppState, onAbout: () -> Unit) {
         },
         end = { modifier ->
           key(section) {
-            FocusLazyColumn(
-              modifier.focusRequester(pane).onFocusChanged { inPane = it.hasFocus },
-              contentPadding = PaddingValues(top = Space.l, bottom = Space.s),
-              verticalArrangement = Arrangement.spacedBy(Space.xxs),
-              walls = VerticalWalls,
-            ) {
-              when (section) {
-                SettingsSection.RomM ->
-                  (romm as? RommAccount)?.let { account ->
-                    romm(state, account, sync, uploadAccess, open) {
-                      state.signOut(keepQueue = true)
+            val list = rememberLazyListState()
+            ScrollingPane(list, modifier) { drags ->
+              FocusLazyColumn(
+                Modifier.fillMaxSize().focusRequester(pane).onFocusChanged { inPane = it.hasFocus },
+                state = list,
+                contentPadding = PaddingValues(top = Space.l, bottom = Space.s),
+                verticalArrangement = Arrangement.spacedBy(Space.xxs),
+                walls = VerticalWalls,
+                scrollbarDrags = drags,
+              ) {
+                when (section) {
+                  SettingsSection.RomM ->
+                    (romm as? RommAccount)?.let { account ->
+                      romm(state, account, sync, uploadAccess, open) {
+                        state.signOut(keepQueue = true)
+                      }
                     }
-                  }
-                SettingsSection.OpenWith ->
-                  openWith(state, settings, view.platforms, view.apps, open)
-                SettingsSection.BuiltInPlayer ->
-                  builtInPlayer(state, settings, raAccount, raAttempt, open)
-                SettingsSection.Storage ->
-                  storage(settings.storage, view.spaces, storageRefused, toggleStorage, open)
-                SettingsSection.About -> about(state, onAbout)
+                  SettingsSection.OpenWith ->
+                    openWith(state, settings, view.platforms, view.apps, open)
+                  SettingsSection.BuiltInPlayer ->
+                    builtInPlayer(state, settings, raAccount, raAttempt, open)
+                  SettingsSection.Storage ->
+                    storage(settings.storage, view.spaces, storageRefused, toggleStorage, open)
+                  SettingsSection.About -> about(state, onAbout)
+                }
               }
             }
           }
